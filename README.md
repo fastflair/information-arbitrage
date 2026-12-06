@@ -93,6 +93,7 @@ It reads the shared SQLite event log, so it works however the bots are run. Pane
 * **Signal funnel:** a radial cone where angle is sector and distance from the centre is score. Alerts (≥ 80) sit in the throat and are pinned and labelled.
   Faint outer dots are filings dropped as noise today, one dot per filing. Click any dot to open its score breakdown; **Table** shows the same data as a list.
 * **Whale tracker:** click any wallet (or a row in Whale trades) for its open positions, P&L, the signals it was part of, and its full trade history from Polymarket's free public API.
+* **Stocks & crypto bets:** under Whale tracker, watched wallets' trades in markets Polymarket itself tags as crypto, finance/companies or macro (Fed, economy), netted per outcome over 7 days. Filter by topic, click a row for its trades. Tags come from the free Gamma API (cached a week); 5- and 15-minute crypto up/down markets are left out.
 * **Selected signal:** every rule that added or subtracted points (blue adds, red subtracts) and the official filing link.
 * Signals tape, noise filter (kill rate and drop reasons), sector × hour heatmap, 24 h timeline, Congress radar, agents (bot health and stream rate),
   desk log, briefs sent, live whale trades, dip setups, backtest results, and data cost.

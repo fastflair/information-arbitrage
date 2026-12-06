@@ -126,3 +126,13 @@ test('whale alert gate: separate bar, 4+ wallets for consensus, muted never aler
   assert.equal(alertBlock(w({ kind: 'consensus', wallets: [1, 2, 3, 4], muted: 'sports market' }), cfg), 'sports market');
   assert.equal(alertBlock({ ...w({}), source: 'form4' } as Signal, cfg), null);
 });
+
+test('market topics from Polymarket tags: sports never counts, crypto > stocks > macro', async () => {
+  const { categorize } = await import('../src/data/marketTags.ts');
+  assert.equal(categorize(['bitcoin', 'hit-price', 'crypto-prices', 'crypto']), 'crypto');
+  assert.equal(categorize(['tech', 'finance', 'business', 'anthropic', 'corporate-financials']), 'stocks');
+  assert.equal(categorize(['fed', 'fomc', 'economy', 'fed-rates']), 'macro');
+  assert.equal(categorize(['crypto', 'trump', 'politics', 'crypto-legal']), 'crypto');
+  assert.equal(categorize(['sports', 'games', 'soccer']), 'other');
+  assert.equal(categorize(['politics', 'world', 'geopolitics']), 'other');
+});

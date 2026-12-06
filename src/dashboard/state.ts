@@ -3,6 +3,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Ctx } from '../context.ts';
 import { loadWatchlist } from '../bots/whales.ts';
+import type { MarketCategory } from '../data/marketTags.ts';
 import { BOTS, botEnabled, botIntervalMs } from '../pipeline.ts';
 
 const iso = (msAgo: number) => new Date(Date.now() - msAgo).toISOString();
@@ -48,6 +49,26 @@ export function buildState(ctx: Ctx) {
 
   const whaleTrades = q<Record<string, any>>(`SELECT w.wallet, COALESCE(l.name, substr(w.wallet, 1, 10)) name, w.side, ROUND(w.size * w.price) usd, w.price, w.outcome, w.title, w.ts FROM whale_trades w LEFT JOIN watchlist l ON l.wallet = w.wallet WHERE w.ts >= ? ORDER BY w.ts DESC LIMIT 25`, Math.floor(Date.now() / 1000) - 3600);
   const watchlist = loadWatchlist(db);
+  const names = new Map(watchlist.map((w) => [w.wallet, w.name || w.wallet.slice(0, 10)]));
+
+  // Whale bets on stock, crypto and macro markets (topics from Polymarket's event tags), last 7 days, per outcome.
+  const tagOf = new Map<string, { category: MarketCategory; shortTerm?: boolean }>();
+  for (const r of q<{ key: string; value: string }>("SELECT key, value FROM kv WHERE key LIKE 'mtag:%'")) tagOf.set(r.key.slice(5), JSON.parse(r.value));
+  const finRows = q<Record<string, any>>(`SELECT wallet, token_id, event_slug, slug, title, outcome, side, size, price, ts FROM whale_trades WHERE ts >= ? AND event_slug <> '' ORDER BY ts DESC`, Math.floor(Date.now() / 1000) - 7 * 86_400);
+  const groups = new Map<string, any>();
+  for (const t of finRows) {
+    const tag = tagOf.get(t.event_slug);
+    if (!tag || tag.category === 'other' || tag.shortTerm) continue;
+    const g = groups.get(t.token_id) ?? { tokenId: t.token_id, category: tag.category, title: t.title, outcome: t.outcome, slug: t.event_slug, buyUsd: 0, sellUsd: 0, buyShares: 0, wallets: new Set<string>(), lastTs: 0, trades: [] as any[] };
+    const usdv = t.size * t.price;
+    if (t.side === 'BUY') { g.buyUsd += usdv; g.buyShares += t.size; } else g.sellUsd += usdv;
+    g.wallets.add(t.wallet); g.lastTs = Math.max(g.lastTs, t.ts);
+    if (g.trades.length < 12) g.trades.push({ wallet: t.wallet, name: names.get(t.wallet) ?? t.wallet.slice(0, 10), side: t.side, usd: Math.round(usdv), price: t.price, ts: t.ts });
+    groups.set(t.token_id, g);
+  }
+  const finMarkets = [...groups.values()].map((g) => ({ ...g, buyUsd: Math.round(g.buyUsd), sellUsd: Math.round(g.sellUsd), net: Math.round(g.buyUsd - g.sellUsd), avgBuy: g.buyShares ? Math.round((g.buyUsd / g.buyShares) * 1000) / 1000 : null, wallets: g.wallets.size, buyShares: undefined }))
+    .sort((a, b) => b.lastTs - a.lastTs).slice(0, 60);
+  const finTagged = [...tagOf.values()].length;
 
   let backtest: unknown = null;
   if (existsSync(cfg.dataDir)) {
@@ -69,6 +90,7 @@ export function buildState(ctx: Ctx) {
     funnel, timeline, heat, noise, bots,
     congress: funnel.filter((s) => s.family === 'congress').slice(0, 14),
     dips: funnel.filter((s) => s.source === 'dip').slice(0, 10),
+    finance: { markets: finMarkets, taggedEvents: finTagged },
     whales: { signals: funnel.filter((s) => s.source === 'whale').slice(0, 10), trades: whaleTrades, watchlist: watchlist.slice(0, 40).map((w) => ({ wallet: w.wallet, name: w.name, rank: w.rank, tags: w.tags, pnl: w.pnl, winRate: w.stats?.winRate ?? null, edge: w.stats?.edge ?? null, resolved: w.stats?.closed ?? null })) },
     alerts: db.lastEvents('alert', 8),
     log: db.lastEvents('log', 40),

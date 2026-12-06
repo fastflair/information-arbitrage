@@ -7,6 +7,7 @@ import { readFile } from 'node:fs/promises';
 import type { Ctx } from '../context.ts';
 import { buildState } from './state.ts';
 import { isWallet, walletDetail } from './wallet.ts';
+import { tagRecentMarkets } from '../data/marketTags.ts';
 
 export function startDashboard(ctx: Ctx, port = ctx.cfg.dashboard?.port ?? 8788, host = ctx.cfg.dashboard?.host ?? '127.0.0.1') {
   const page = new URL('./index.html', import.meta.url);
@@ -44,4 +45,8 @@ export function startDashboard(ctx: Ctx, port = ctx.cfg.dashboard?.port ?? 8788,
       res.writeHead(500, { 'content-type': 'text/plain' }); res.end((e as Error).message);
     }
   }).listen(port, host, () => ctx.log(`dashboard: http://${host === '0.0.0.0' ? 'localhost' : host}:${port}`));
+  // Topic tags for the stocks/crypto panel: a few free Gamma lookups per minute, only for events not seen before.
+  let tagging = false;
+  const tag = async () => { if (tagging) return; tagging = true; try { await tagRecentMarkets(ctx); } catch { /* next pass */ } finally { tagging = false; } };
+  void tag(); setInterval(tag, 60_000).unref();
 }
