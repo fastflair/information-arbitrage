@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { findConviction, isMarketMakerLike, noiseMarket, positionOutcome, selectWatchlist, sharpStats, type PositionRow, type WhaleTrade } from '../src/bots/whales.ts';
+import { findConviction, isMarketMakerLike, noiseMarket, positionOutcome, selectWatchlist, sharpStats, skillStats, payoutPerShare, type PositionRow, type WhaleTrade } from '../src/bots/whales.ts';
 import { freshCandidate, toWhaleTrade } from '../src/bots/whaleStream.ts';
 import { evaluateDip, isDipSetup } from '../src/bots/dips.ts';
 import { findDipEntry, stats } from '../src/backtest.ts';
@@ -43,7 +43,7 @@ test('watchlist merges profit, gainers, sharp, pinned; drops blocked and market 
     c('0xa', 'ALL', 1, 5e6, 2e7), c('0xb', 'ALL', 2, 4e6, 1e9) /* MM */, c('0xbad', 'ALL', 3, 3e6, 1e7), c('0xc', 'ALL', 4, 2e6, 1e7),
     c('0xd', 'WEEK', 9, 20_000, 40_000) /* 50% ROI gainer */, c('0xe', 'DAY', 12, 5_000, 20_000), c('0xf', 'WEEK', 40, 900, 1000) /* too small */,
   ];
-  const stats = new Map([['0xc', { closed: 80, winRate: 0.7, avgEntry: 0.5, edge: 0.2 }], ['0xa', { closed: 80, winRate: 0.9, avgEntry: 0.88, edge: 0.02 }]]);
+  const stats = new Map([['0xc', { closed: 80, winRate: 0.7, avgEntry: 0.5, edge: 0.2, z: 3.6, edgeLow: 0.13 }], ['0xa', { closed: 80, winRate: 0.9, avgEntry: 0.88, edge: 0.02, z: 0.6, edgeLow: -0.03 }]]);
   const list = selectWatchlist(cands, stats, whalesCfg);
   const tags = Object.fromEntries(list.map((w) => [w.wallet, w.tags.join(',')]));
   assert.equal(tags['0xa'], 'pnl');
@@ -144,4 +144,24 @@ test('wallet activity: separate transactions in the window, fills of one order c
   assert.equal(countRecentTrades([{ transaction_hash: 'a', timestamp: now }, { transaction_hash: 'b', timestamp: now - 86_400 }], since), 2);
   assert.equal(countRecentTrades([{ transaction_hash: 'a', timestamp: now }, { transaction_hash: 'b', timestamp: since - 1 }], since), 1);
   assert.equal(countRecentTrades([], since), 0);
+});
+
+test('skill: win rate adjusted for entry prices; z separates skill from luck', () => {
+  const bets = (n: number, price: number, wins: number) => Array.from({ length: n }, (_, i) => ({ price, won: i < wins }));
+  // Buying favourites at 95¢ and winning 95%: high win rate, zero skill.
+  const fav = skillStats(bets(100, 0.95, 95));
+  assert.equal(fav.winRate, 0.95); assert.equal(fav.edge, 0); assert.equal(fav.z, 0);
+  // Coin flips at 50¢, winning 62 of 100: +12 points, z = 12 / 5 = 2.4 → skill.
+  const mid = skillStats(bets(100, 0.5, 62));
+  assert.equal(mid.edge, 0.12); assert.equal(mid.z, 2.4); assert.ok(mid.edgeLow! > 0);
+  // Longshots at 5¢, 9 wins of 100: +4 points but z ≈ 1.8 → not proven, edge floor near zero.
+  const long = skillStats(bets(100, 0.05, 9));
+  assert.ok(long.z! < 2); assert.ok(long.edgeLow! < 0.02);
+  assert.deepEqual(mid.bands!.map((b) => b.n), [0, 100, 0]);
+  assert.equal(skillStats([]).closed, 0);
+  // Longshots at 6¢ "won" by selling at 12¢: by labels 43% wins vs 6% expected; by payout only +6 points.
+  const flips = skillStats(Array.from({ length: 100 }, (_, i) => ({ price: 0.06, won: i < 43, payout: i < 43 ? 0.12 : 0.06 })));
+  assert.equal(flips.winRate, 0.43); assert.ok(flips.edge < 0.03, `edge ${flips.edge}`);
+  assert.equal(payoutPerShare({ status: 'CLOSED', avg_price: 0.3, total_pnl: 70, total_cost_usdc: 0, current_price: 1, total_size: 100 }, true), 1);
+  assert.equal(payoutPerShare({ status: 'CLOSED', avg_price: 0.06, total_pnl: 6, total_cost_usdc: 0, current_price: 0.1, total_size: 100 }, true), 0.12);
 });

@@ -20,7 +20,15 @@ export interface WhaleTrade {
   size: number; price: number; ts: number; title: string; slug: string; eventSlug: string;
 }
 export type WalletTag = 'pnl' | 'gainer' | 'sharp' | 'pinned';
-export interface SharpStats { closed: number; winRate: number; avgEntry: number; edge: number }
+export interface PriceBand { band: string; n: number; wins: number; paid?: number; expected: number }
+/**
+ * Price-adjusted skill over the last `sample` resolved bets. Each entry price is that bet's no-skill chance of winning, so
+ *   expected payout E = Σp           variance V = Σp(1−p)        (a 95¢ bet barely varies; a 50¢ bet is a coin flip)
+ *   actual payout   A = Σ paid/share (1 resolved win, 0 loss, sale price if sold early)
+ *   edge           (A − E) / n       z = (A − E) / √V            edgeLow = edge − 1.28·√V / n  (one-sided 90% floor)
+ * z ≥ 2 means luck alone gives a record this good less than ~2.5% of the time. Bands need ≥ 10 bets to say anything.
+ */
+export interface SharpStats { closed: number; winRate: number; avgEntry: number; edge: number; expectedWinRate?: number; z?: number; edgeLow?: number; bands?: PriceBand[] }
 export interface Watched { wallet: string; rank: number; name: string; pnl: number; volume: number; tags: WalletTag[]; stats: SharpStats | null; recentTrades?: number | null }
 interface Candidate { wallet: string; name: string; period: string; rank: number; pnl: number; volume: number }
 
@@ -29,7 +37,10 @@ type Opts = Ctx['cfg']['whales'];
 /** Leaderboard entries that look like market makers: huge volume for the profit. */
 export const isMarketMakerLike = (pnl: number, volume: number, maxRatio: number) => pnl <= 0 || volume / pnl > maxRatio;
 
-export interface PositionRow { status: string; avg_price: number; total_pnl: number; total_cost_usdc: number; current_price: number; end_date?: string | null; last_event_at?: number | string | null }
+export interface PositionRow { status: string; avg_price: number; total_pnl: number; total_cost_usdc: number; current_price: number; total_size?: number; end_date?: string | null; last_event_at?: number | string | null }
+
+/** Pure: what each share actually paid, 0–1: entry price + profit per share. A resolved win is 1, a loss 0, an early sale its sale price. */
+export const payoutPerShare = (p: PositionRow, won: boolean) => (p.total_size && p.total_size > 0 ? Math.min(1, Math.max(0, p.avg_price + p.total_pnl / p.total_size)) : won ? 1 : 0);
 
 /** Outcome of a position: won / lost / still open. Lost bets resolve to ~0 and usually stay "OPEN" (nothing to redeem). */
 export function positionOutcome(p: PositionRow, nowIso: string): 'won' | 'lost' | null {
@@ -49,12 +60,31 @@ export function positionOutcome(p: PositionRow, nowIso: string): 'won' | 'lost' 
 export function sharpStats(rows: PositionRow[], nowIso = new Date().toISOString(), sample = 100): SharpStats {
   const resolved = rows.map((p) => ({ p, o: positionOutcome(p, nowIso) })).filter((x) => x.o && Math.max(x.p.total_cost_usdc, Math.abs(x.p.total_pnl)) >= 1) // closed rows report cost 0
     .sort((a, b) => Number(b.p.last_event_at ?? 0) - Number(a.p.last_event_at ?? 0)).slice(0, sample);
-  const n = resolved.length;
-  if (!n) return { closed: 0, winRate: 0, avgEntry: 0, edge: 0 };
-  const wins = resolved.filter((x) => x.o === 'won').length;
-  const avgEntry = resolved.reduce((s, x) => s + x.p.avg_price, 0) / n;
-  const r = (x: number) => Math.round(x * 1000) / 1000;
-  return { closed: n, winRate: r(wins / n), avgEntry: r(avgEntry), edge: r(wins / n - avgEntry) };
+  return skillStats(resolved.map((x) => ({ price: x.p.avg_price, won: x.o === 'won', payout: payoutPerShare(x.p, x.o === 'won') })));
+}
+
+/** Pure: price-adjusted skill from (entry price, won?) pairs. See SharpStats. */
+export function skillStats(bets: Array<{ price: number; won: boolean; payout?: number }>): SharpStats {
+  const n = bets.length;
+  if (!n) return { closed: 0, winRate: 0, avgEntry: 0, edge: 0, expectedWinRate: 0, z: 0, edgeLow: 0, bands: [] };
+  const p = (b: { price: number }) => Math.min(0.99, Math.max(0.01, b.price));
+  const wins = bets.filter((b) => b.won).length;
+  // Skill is measured on payouts, not win/loss labels: a 6¢ longshot sold at 12¢ is worth 0.12, not a full win.
+  // The no-skill variance p(1−p) is the resolved-bet case, the widest, so z is conservative for early sales.
+  const pay = (b: { won: boolean; payout?: number }) => b.payout ?? (b.won ? 1 : 0);
+  const A = bets.reduce((a, b) => a + pay(b), 0);
+  const E = bets.reduce((a, b) => a + p(b), 0), V = bets.reduce((a, b) => a + p(b) * (1 - p(b)), 0);
+  const edge = (A - E) / n;
+  const r = (x: number) => Math.round(x * 1000) / 1000 + 0; // + 0 turns -0 into 0
+  const bandOf = (x: number) => (x < 0.3 ? 'longshots (<30¢)' : x <= 0.7 ? 'mid (30–70¢)' : 'favourites (>70¢)');
+  const bands = ['longshots (<30¢)', 'mid (30–70¢)', 'favourites (>70¢)'].map((band) => {
+    const bs = bets.filter((b) => bandOf(p(b)) === band);
+    return { band, n: bs.length, wins: bs.filter((b) => b.won).length, paid: Math.round(bs.reduce((a, b) => a + pay(b), 0) * 10) / 10, expected: Math.round(bs.reduce((a, b) => a + p(b), 0) * 10) / 10 };
+  });
+  return {
+    closed: n, winRate: r(wins / n), avgEntry: r(E / n), expectedWinRate: r(E / n), edge: r(edge),
+    z: Math.round(((A - E) / Math.sqrt(Math.max(V, 1e-9))) * 100) / 100 + 0, edgeLow: r(edge - (1.28 * Math.sqrt(V)) / n), bands,
+  };
 }
 
 /** Merge the three groups (+ pinned, − blocked) into one watchlist. Pure, so it is unit-tested. */
@@ -78,8 +108,9 @@ export function selectWatchlist(cands: Candidate[], stats: Map<string, SharpStat
   let gi = 0;
   for (const c of gainers) { if (seenG.has(c.wallet)) continue; seenG.add(c.wallet); if (++gi > o.topGainers) break; put(c, gi, 'gainer'); }
   // 3. Sharp: proven edge on recent closed positions.
-  const sharp = [...bestRank.values()].filter((c) => { const s = stats.get(c.wallet); return s && s.closed >= o.sharp.minClosed && s.edge >= o.sharp.minEdge && s.winRate >= o.sharp.minWinRate && s.avgEntry <= o.sharp.maxAvgEntry; })
-    .sort((a, b) => stats.get(b.wallet)!.edge - stats.get(a.wallet)!.edge);
+  // Skill, not raw win rate: price-adjusted edge, a skill score (z) that rules out luck, ranked by the conservative edge floor.
+  const sharp = [...bestRank.values()].filter((c) => { const s = stats.get(c.wallet); return s && s.closed >= o.sharp.minClosed && s.edge >= o.sharp.minEdge && (s.z ?? 0) >= (o.sharp.minZ ?? 2) && s.winRate >= (o.sharp.minWinRate ?? 0) && s.avgEntry <= o.sharp.maxAvgEntry; })
+    .sort((a, b) => (stats.get(b.wallet)!.edgeLow ?? stats.get(b.wallet)!.edge) - (stats.get(a.wallet)!.edgeLow ?? stats.get(a.wallet)!.edge));
   sharp.slice(0, o.sharp.maxWallets).forEach((c, i) => put(c, i + 1, 'sharp'));
   // 4. Pinned: always watched (rank 0 = hand-picked).
   for (const p of o.pinnedWallets) {
@@ -264,8 +295,8 @@ function muteReason(ctx: Ctx, g: TokenGroup, watch: Set<string>, nowSec: number)
 const recentlyFired = (db: DB, idPrefix: string, hours: number) =>
   !!db.raw.prepare("SELECT 1 FROM signals WHERE source = 'whale' AND id LIKE ? AND detected_at >= ?").get(`${idPrefix}%`, new Date(Date.now() - hours * 3_600_000).toISOString());
 
-const describe = (l: ReturnType<Label>) => [l.tags?.includes('sharp') && l.edge !== null && l.edge !== undefined ? `edge +${Math.round(l.edge * 100)}pts` : '', l.tags?.includes('gainer') ? 'top gainer' : '', l.tags?.includes('pnl') ? `profit #${l.rank}` : '', l.tags?.includes('pinned') ? 'pinned' : ''].filter(Boolean).join(', ') || 'watched';
-export type Label = (w: string) => { name: string; rank: number | null; tags?: string[]; edge?: number | null };
+const describe = (l: ReturnType<Label>) => [l.tags?.includes('sharp') && l.edge !== null && l.edge !== undefined ? `edge +${Math.round(l.edge * 100)}pts${l.z != null ? `, skill z ${l.z}` : ''}` : '', l.tags?.includes('gainer') ? 'top gainer' : '', l.tags?.includes('pnl') ? `profit #${l.rank}` : '', l.tags?.includes('pinned') ? 'pinned' : ''].filter(Boolean).join(', ') || 'watched';
+export type Label = (w: string) => { name: string; rank: number | null; tags?: string[]; edge?: number | null; z?: number | null };
 export function whaleSignal(kind: 'consensus' | 'conviction' | 'fresh', id: string, g: TokenGroup, label: Label, extra: Record<string, unknown> = {}): Signal {
   const names = g.wallets.map((x) => label(x.wallet).name);
   const at = new Date(g.firstTs * 1000).toISOString();
@@ -290,7 +321,7 @@ export function detectWhaleSignals(ctx: Ctx, nowSec: number, tokens?: Set<string
   const { cfg, db } = ctx;
   const watch = new Map(loadWatchlist(db).map((w) => [w.wallet, w]));
   const watchSet = new Set(watch.keys());
-  const label = (w: string) => ({ name: watch.get(w)?.name || w.slice(0, 8), rank: watch.get(w)?.rank ?? null, tags: watch.get(w)?.tags ?? [], edge: watch.get(w)?.stats?.edge ?? null });
+  const label = (w: string) => ({ name: watch.get(w)?.name || w.slice(0, 8), rank: watch.get(w)?.rank ?? null, tags: watch.get(w)?.tags ?? [], edge: watch.get(w)?.stats ? (watch.get(w)!.stats!.edgeLow ?? watch.get(w)!.stats!.edge) : null, z: watch.get(w)?.stats?.z ?? null });
   const rows = db.raw.prepare('SELECT * FROM whale_trades WHERE ts >= ?').all(nowSec - cfg.whales.windowMinutes * 60) as Array<Record<string, any>>;
   const trades: WhaleTrade[] = rows
     .map((r) => ({ tx: r.tx, tokenId: r.token_id, wallet: r.wallet, conditionId: r.condition_id, outcome: r.outcome, side: r.side, size: r.size, price: r.price, ts: r.ts, title: r.title, slug: r.slug, eventSlug: r.event_slug }))

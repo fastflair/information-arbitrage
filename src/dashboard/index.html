@@ -608,14 +608,15 @@ function renderWatchlist(s) {
   $('wlSub').textContent = `${s.header.watched} wallets${act.minTrades ? ` · each with ${act.minTrades}+ trades in ${act.days} days` : ''}`;
   if (!wl.length) return $('watchlist').replaceChildren(el('div', { class: 'empty' }, 'Watchlist builds on the first run (whales refresh).'));
   $('watchlist').replaceChildren(
-    el('table', {}, el('thead', {}, el('tr', {}, el('th', {}, 'Wallet'), el('th', {}, 'Group'), el('th', { class: 'num', title: `Separate trades in the last ${act.days} days` }, `${act.days}d trades`), el('th', { class: 'num' }, 'Win'), el('th', { class: 'num' }, 'Edge'))),
+    el('table', {}, el('thead', {}, el('tr', {}, el('th', {}, 'Wallet'), el('th', {}, 'Group'), el('th', { class: 'num', title: `Separate trades in the last ${act.days} days` }, `${act.days}d trades`), el('th', { class: 'num', title: 'Actual win rate vs the rate its entry prices predict with no skill' }, 'Win / exp.'), el('th', { class: 'num', title: 'Price-adjusted edge, in points' }, 'Edge'), el('th', { class: 'num', title: 'Skill score: standard deviations above luck (2+ = unlikely to be luck)' }, 'Skill'))),
       el('tbody', {}, wl.map((w) => el('tr', { class: 'clickable', tabindex: 0, title: 'Open trade history', onclick: () => openWallet(w.wallet), onkeydown: (e) => e.key === 'Enter' && openWallet(w.wallet) },
         el('td', {}, el('div', {}, (w.name || '').slice(0, 18)), el('div', { class: 'mono', style: 'color:var(--ink-3)' }, `${w.wallet.slice(0, 6)}…${w.wallet.slice(-4)} · ${usd(w.pnl)}`)),
         el('td', {}, w.tags.map((t) => el('span', { class: 'tag' }, t))),
         el('td', { class: 'num' }, w.recentTrades == null ? (w.tags.includes('pinned') ? 'pinned' : '—') : w.recentTrades >= 100 ? '100+' : w.recentTrades),
-        el('td', { class: 'num' }, w.winRate == null ? '—' : `${Math.round(w.winRate * 100)}%`),
-        el('td', { class: 'num' }, w.edge == null ? '—' : `${w.edge >= 0 ? '+' : ''}${Math.round(w.edge * 100)}`))))),
-    el('div', { style: 'color:var(--ink-3);font-size:11px;margin-top:8px' }, `Click a wallet for its positions and trade history. Edge = win rate − average entry price, in points, over the last 100 resolved bets (losing bets included). pnl = top profit · gainer = top % gain · sharp = proven edge. Wallets with fewer than ${act.minTrades} trades in ${act.days} days are excluded (pinned wallets exempt).`),
+        el('td', { class: 'num' }, w.winRate == null ? '—' : `${Math.round(w.winRate * 100)}%`, w.expected == null ? null : el('span', { style: 'color:var(--ink-3)' }, ` / ${Math.round(w.expected * 100)}%`)),
+        el('td', { class: 'num' }, w.edge == null ? '—' : `${w.edge >= 0 ? '+' : ''}${Math.round(w.edge * 100)}`),
+        el('td', { class: 'num' }, w.z == null ? '—' : w.z >= 2 ? `✓ ${w.z.toFixed(1)}` : w.z.toFixed(1)))))),
+    el('div', { style: 'color:var(--ink-3);font-size:11px;margin-top:8px' }, `Click a wallet for its positions and trade history. Win / exp. = actual win rate vs what its entry prices predict with no skill; Edge = average payout per share minus entry price, in points (early sales count at their sale price, not as wins), over the last 100 resolved bets (losing bets included); Skill = how many standard deviations above luck (✓ = 2+, luck under ~2.5%). pnl = top profit · gainer = top % gain · sharp = proven edge. Wallets with fewer than ${act.minTrades} trades in ${act.days} days are excluded (pinned wallets exempt).`),
   );
 }
 const liveTrades = [];
@@ -713,10 +714,17 @@ async function openWallet(address) {
       el('button', { class: 'tog', onclick: closeWallet, 'aria-label': 'Close' }, '✕ Close')),
     el('div', { class: 'dw-stats' },
       kpi('Leaderboard profit', d.pnl == null ? '—' : usd(d.pnl), d.rank ? `#${d.rank} in its ${d.tags[0] ?? 'watch'} group` : ''),
-      kpi('Win rate', pct(st?.winRate), st ? `${st.closed} resolved bets` : 'not measured'),
-      kpi('Edge', st ? `${st.edge >= 0 ? '+' : ''}${Math.round(st.edge * 100)} pts` : '—', st ? `avg entry ${st.avgEntry.toFixed(2)}` : ''),
+      kpi('Win rate', pct(st?.winRate), st ? `expected ${pct(st.expectedWinRate ?? st.avgEntry)} at its prices · ${st.closed} bets` : 'not measured'),
+      kpi('Edge', st ? `${st.edge >= 0 ? '+' : ''}${Math.round(st.edge * 100)} pts` : '—', st && st.edgeLow != null ? `90% floor ${st.edgeLow >= 0 ? '+' : ''}${Math.round(st.edgeLow * 100)} pts` : st ? `avg entry ${st.avgEntry.toFixed(2)}` : ''),
+      kpi('Skill (z)', st?.z == null ? '—' : `${st.z >= 2 ? '✓ ' : ''}${st.z.toFixed(1)}`, st?.z == null ? 'refreshes with the watchlist' : st.z >= 2 ? 'unlikely to be luck' : st.z >= 1 ? 'suggestive, not proven' : 'indistinguishable from luck'),
       kpi('Open positions', usd(posValue), `${d.positions.length} live markets`),
       kpi('Recent trades', fmt(d.trades.length), `${buys.length} buys · ${sells} sells`)),
+    st?.bands?.length ? el('div', {}, el('h3', {}, 'Wins vs expected, by entry price'),
+      el('table', {}, el('thead', {}, el('tr', {}, ['Bought at', 'Bets', 'Paid out', 'Expected', 'Verdict'].map((h, i) => el('th', { class: i && i < 4 ? 'num' : '' }, h)))),
+        el('tbody', {}, st.bands.map((b) => { const z = b.n ? ((b.paid ?? b.wins) - b.expected) / Math.sqrt(Math.max(0.25, b.expected * (1 - b.expected / b.n))) : 0;
+          return el('tr', {}, el('td', {}, b.band), el('td', { class: 'num' }, b.n), el('td', { class: 'num' }, (b.paid ?? b.wins).toFixed(1)), el('td', { class: 'num' }, b.expected.toFixed(1)),
+            el('td', { class: 'mute' }, b.n < 10 ? 'too few bets' : z >= 2 ? '✓ beats the price' : z <= -2 ? '✗ worse than the price' : 'within luck')); }))),
+      el('div', { style: 'color:var(--ink-3);font-size:11px;margin-top:4px' }, 'Paid out = what the shares returned, in winning-bet units (a resolved win = 1, a sale at 40¢ = 0.4). Expected = what its entry prices predict with no skill. Each band needs 10+ bets; 30+ to be confident.')) : null,
     el('h3', {}, 'Open positions · by current value'),
     d.positions.length ? el('div', { class: 'scroll', style: 'max-height:300px' }, el('table', {},
       el('thead', {}, el('tr', {}, ['Market', 'Shares', 'Avg', 'Now', 'Value', 'P&L'].map((h, i) => el('th', { class: i ? 'num' : '' }, h)))),

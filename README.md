@@ -36,7 +36,7 @@ SEC and House have no stream, so they are polled on intervals that respect their
 |---|---|
 | `pnl` | Top 50 by profit across the DAY/WEEK/MONTH/ALL leaderboards |
 | `gainer` | Top 50 by **% gain** (profit ÷ volume) on the DAY/WEEK boards, minimum $5K profit: hot hands, not just big bankrolls |
-| `sharp` | Proven **edge** on their last 100 resolved bets: win rate minus average entry price ≥ 5 points, ≥ 55% wins, ≥ 30 bets |
+| `sharp` | Proven **skill** on their last 100 resolved bets (≥ 30): price-adjusted edge ≥ 5 points **and** a skill score z ≥ 2, ranked by the edge's 90% floor |
 | `pinned` | Wallets you add yourself in `whales.pinnedWallets` (`[{"wallet":"0x…","name":"…"}]`); `blockedWallets` removes any |
 
 Wallets that look like market makers (volume more than 40× profit) are dropped. So are **inactive wallets**: fewer than 2 separate
@@ -44,6 +44,16 @@ trades in the last 30 days (`whales.minRecentTrades` / `recentTradeDays`; pinned
 from the leaderboards, and the dashboard shows each wallet's 30-day trade count. Win rate counts the **losing bets that stay "open" at $0**.
 The public API's closed-positions list leaves those out, so without them every wallet looks like a 90–100% winner.
 Edge, rather than raw win rate, is the skill measure: someone who buys at 95¢ wins about 95% of the time with no skill at all.
+
+**Adjusting for prices.** Each bet's entry price is its no-skill chance of winning, so the expected payout is Σp and
+the edge is the average of (what each share paid − what it cost). What it paid is 1 for a resolved win, 0 for a loss,
+and the sale price for a position sold early: a 6¢ longshot sold at 12¢ adds 6 points, not 94. Luck is measured per
+bet too: over 100 bets, a 50¢ bettor's record varies by about ±5 points by chance, a 95¢ bettor's by about ±2. The
+**skill score** z = (paid − expected) / √Σp(1−p) counts how many of those standard deviations a wallet is above luck;
+z ≥ 2 happens by chance less than ~2.5% of the time. The wallet drawer also breaks results down by entry price
+(longshots, mid, favourites); a band says little below 10 bets and needs about 30 to be convincing, which is
+why bands are shown but not used for selection. Caveats: 100 bets is a small sample, and an entry price is only a fair
+probability if the market was efficient when they bought.
 
 ```bash
 node --experimental-strip-types src/main.ts whales refresh   # rebuild now (~30 s); the running monitor picks it up within 10 min

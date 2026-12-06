@@ -65,7 +65,8 @@
       "sampleSize": 100,
       "minClosed": 30,
       "minEdge": 0.05,
-      "minWinRate": 0.55,
+      "minZ": 2,
+      "minWinRate": 0,
       "maxAvgEntry": 0.85,
       "maxWallets": 50
     },

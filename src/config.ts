@@ -19,7 +19,7 @@ export interface AppConfig {
     enabled: boolean; realtime: boolean; intervalMinutes: number; watchlistRefreshHours: number; minRecentTrades: number; recentTradeDays: number;
     leaderboardPeriods: Array<'DAY' | 'WEEK' | 'MONTH' | 'ALL'>; candidatesPerPeriod: number; topPnl: number; topGainers: number;
     gainerPeriods: string[]; minGainerPnl: number; maxVolumeToPnl: number;
-    sharp: { enabled: boolean; maxChecked: number; sampleSize: number; minClosed: number; minEdge: number; minWinRate: number; maxAvgEntry: number; maxWallets: number };
+    sharp: { enabled: boolean; maxChecked: number; sampleSize: number; minClosed: number; minEdge: number; minZ: number; minWinRate: number; maxAvgEntry: number; maxWallets: number };
     pinnedWallets: Array<{ wallet: string; name?: string }>; blockedWallets: string[];
     windowMinutes: number; minWallets: number; alertMinWallets: number; minUsdPerWallet: number; convictionMinUsd: number; minPrice: number; maxPrice: number; cooldownHours: number;
     /** Whale alerts need this score (stock signals use the top-level minScore). */
