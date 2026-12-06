@@ -1,4 +1,5 @@
 /** The product sold on CAPPZ: a scored digest (last N hours) or a ticker dossier, with an optional LLM summary. */
+import { alertBar } from './bots/convergence.ts';
 import type { Ctx } from './context.ts';
 import { isoDaysAgo } from './context.ts';
 import type { Scored } from './types.ts';
@@ -25,7 +26,8 @@ export async function buildDigest(ctx: Ctx, raw: unknown, opts: { includeCongres
   } else {
     const hours = Math.min(Math.max(Number(input.hours) || 24, 1), 24 * 30);
     const minScore = Math.min(Math.max(Number(input.minScore ?? ctx.cfg.minScore), 0), 100);
-    items = ctx.db.recent(new Date(Date.now() - hours * 3_600_000).toISOString(), minScore, sources);
+    items = ctx.db.recent(new Date(Date.now() - hours * 3_600_000).toISOString(), minScore, sources)
+      .filter((x) => !x.reasons.some((r) => r.startsWith('+0 not alerted')) && (input.minScore !== undefined || x.score >= alertBar(x, ctx.cfg)));
     scope = `last ${hours}h, score ≥ ${minScore}`;
   }
   const alerts = items.slice(0, 50).map(publicView);

@@ -124,6 +124,20 @@
   #tip .row { display: flex; gap: 8px; align-items: center; }
   #tip .key { width: 12px; height: 2px; display: inline-block; }
   svg text { fill: var(--ink-2); font: 10px var(--sans); }
+
+  /* Wallet drawer */
+  #drawerBack { position: fixed; inset: 0; background: rgba(4,6,10,.6); z-index: 20; display: none; }
+  #drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(760px, 96vw); background: var(--surface); border-left: 1px solid var(--axis); z-index: 21; transform: translateX(100%); transition: transform .18s ease-out; overflow-y: auto; padding: 16px 18px 28px; }
+  #drawer.open { transform: none; }
+  @media (prefers-reduced-motion: reduce) { #drawer { transition: none; } }
+  #drawer h3 { margin: 18px 0 8px; font-size: 11px; letter-spacing: .09em; text-transform: uppercase; color: var(--ink-2); font-weight: 600; }
+  .dw-head { display: flex; align-items: flex-start; gap: 12px; }
+  .dw-head .nm { font-size: 20px; font-weight: 700; }
+  .dw-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; margin-top: 12px; }
+  .dw-stats .kpi { min-width: 0; }
+  .side-buy, .side-sell { font-weight: 600; }
+  .side-sell { color: var(--ink-2); }
+  .pnl-pos { color: var(--ink); } .pnl-neg { color: var(--neg); }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 </style>
 </head>
@@ -145,7 +159,7 @@
   </section>
 
   <section class="card span-6 funnel-card">
-    <h2>Signal funnel <span class="sub">angle = sector · distance from centre = score (alert zone ≥ <span id="thr">80</span>) · last 7 days</span>
+    <h2>Signal funnel <span class="sub">angle = sector · distance from centre = score (stock alerts ≥ <span id="thr">80</span>, whales ≥ <span id="wthr">90</span>) · last 7 days</span>
       <button class="tog" id="funnelTable" aria-pressed="false">Table</button></h2>
     <canvas id="funnel" role="img" aria-label="Radial funnel of scored signals; use the Table button for an accessible list"></canvas>
     <div class="stage-rail" id="stages"></div>
@@ -221,6 +235,8 @@
     <div id="costs"></div>
   </section>
 </div>
+<div id="drawerBack"></div>
+<aside id="drawer" role="dialog" aria-modal="true" aria-labelledby="dwName" tabindex="-1"></aside>
 <div id="tip" role="tooltip"></div>
 
 <script>
@@ -249,7 +265,9 @@ const ago = (iso) => { if (!iso) return 'never'; const s = (Date.now() - Date.pa
 const fmt = (n) => (n ?? 0).toLocaleString();
 const hash = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0) / 4294967296; };
 const srcCell = (source, kind) => el('span', { class: 'src' }, el('span', { class: 'dot', style: `background:var(${FAM[famOf(source)]})` }), source === 'whale' && kind ? `whale · ${kind}` : source);
-const verdict = (s, thr) => s.alerted ? el('span', { class: 'badge alert' }, '▲ ALERT') : s.score >= thr ? el('span', { class: 'badge pass' }, '✓ ' + thr + '+') : el('span', { class: 'badge' }, 'stored');
+const mutedWhy = (s) => { const r = (s.reasons || []).find((x) => x.startsWith('+0 not alerted: ')); return r ? r.slice(16) : null; };
+const barOf = (s) => (s.source === 'whale' ? STATE?.whaleMinScore : STATE?.minScore) ?? 80;
+const verdict = (s) => { const m = mutedWhy(s), thr = barOf(s); return s.alerted ? el('span', { class: 'badge alert' }, '▲ ALERT') : m ? el('span', { class: 'badge', title: m }, '– muted') : s.score >= thr ? el('span', { class: 'badge pass' }, '✓ ' + thr + '+') : el('span', { class: 'badge' }, 'stored'); };
 
 const tip = $('tip');
 function showTip(x, y, nodes) { tip.replaceChildren(...nodes); tip.style.display = 'block'; const r = tip.getBoundingClientRect(); tip.style.left = Math.min(x + 14, innerWidth - r.width - 8) + 'px'; tip.style.top = Math.min(y + 14, innerHeight - r.height - 8) + 'px'; }
@@ -272,13 +290,13 @@ function renderHeader(s) {
   $('kpis').replaceChildren(
     kpi('Scanned today', fmt(h.scanned24), 'filings + PTR rows'),
     kpi('Signals 24h', fmt(h.signals24), 'survived the filter'),
-    kpi(`Scored ${s.minScore}+`, fmt(h.scored80), 'alert-grade'),
+    kpi('Alert-grade', fmt(h.scored80), `stocks ${s.minScore}+ · whales ${s.whaleMinScore}+`),
     kpi('Alerts sent', fmt(h.alerts24), h.telegram ? 'to Telegram' : 'to console'),
     kpi('Poly trades', fmt(h.polyTrades), `today · ${h.watched} wallets watched`),
     kpi('LLM tokens', fmt(h.llmTokens), h.llmModel),
     kpi('Data fees', '$0', 'all public feeds'),
   );
-  $('thr').textContent = s.minScore;
+  $('thr').textContent = s.minScore; $('wthr').textContent = s.whaleMinScore;
 }
 setInterval(() => { $('clock').textContent = new Date().toLocaleTimeString([], { hour12: false }); }, 1000);
 
@@ -400,7 +418,7 @@ cvs.addEventListener('pointermove', (ev) => {
     el('div', { class: 'row' }, el('span', { class: 'key', style: `background:var(${FAM[q.fam]})` }), el('span', {}, q.ticker ? `$${q.ticker} · ${q.subject}` : q.subject)),
     el('div', { class: 'k' }, `${q.actor} · ${FAM_LABEL[q.fam]}${q.kind ? ' · ' + q.kind : ''}`),
     el('div', { class: 'k' }, `${range(q.usdMin, q.usdMax)} · ${q.sector} · ${ago(q.at)}`),
-    el('div', { class: 'k' }, q.alerted ? '▲ alert sent' : q.score >= STATE.minScore ? '✓ alert-grade' : 'stored (below threshold)'),
+    el('div', { class: 'k' }, q.alerted ? '▲ alert sent' : mutedWhy(q) ? `– muted: ${mutedWhy(q)}` : q.score >= barOf(q) ? '✓ alert-grade' : `stored (below the ${barOf(q)} bar)`),
   ]);
 });
 cvs.addEventListener('pointerleave', () => { hoverPt = null; hideTip(); });
@@ -414,7 +432,7 @@ $('funnelTable').addEventListener('click', (e) => {
 function renderFunnelTable(s) {
   const rows = [...s.funnel].sort((a, b) => b.score - a.score).slice(0, 300);
   $('funnelTableView').replaceChildren(el('table', {}, el('thead', {}, el('tr', {}, ['Score', 'Source', 'Sector', 'Signal', 'Size', 'Status'].map((h, i) => el('th', { class: i === 0 || i === 4 ? 'num' : '' }, h)))),
-    el('tbody', {}, rows.map((x) => el('tr', { class: 'clickable', onclick: () => select(x) }, el('td', { class: 'num' }, x.score), el('td', {}, srcCell(x.source, x.kind)), el('td', { class: 'mute' }, x.sector), el('td', {}, x.ticker ? `$${x.ticker} · ${x.actor}` : x.subject), el('td', { class: 'num' }, range(x.usdMin, x.usdMax)), el('td', {}, verdict(x, s.minScore)))))));
+    el('tbody', {}, rows.map((x) => el('tr', { class: 'clickable', onclick: () => select(x) }, el('td', { class: 'num' }, x.score), el('td', {}, srcCell(x.source, x.kind)), el('td', { class: 'mute' }, x.sector), el('td', {}, x.ticker ? `$${x.ticker} · ${x.actor}` : x.subject), el('td', { class: 'num' }, range(x.usdMin, x.usdMax)), el('td', {}, verdict(x)))))));
 }
 function renderStages(s) {
   const nz = s.noise, f = s.funnel, thr = s.minScore;
@@ -423,7 +441,7 @@ function renderStages(s) {
     stage('IN', fmt(nz.form4.scanned + nz.house.transactions + nz.poly.trades), 'filings, PTR rows, trades today'),
     stage('F1 · open-market buys only', fmt(nz.form4.kept + nz.house.kept), 'Form 4 + Congress kept'),
     stage('F2 · scored (7 d)', fmt(f.length), 'all sources'),
-    stage(`F3 · score ≥ ${thr}`, fmt(f.filter((x) => x.score >= thr).length), ''),
+    stage(`F3 · over the alert bar`, fmt(f.filter((x) => !mutedWhy(x) && x.score >= barOf(x)).length), `${thr} stocks · ${s.whaleMinScore} whales`),
     stage('OUT · alerts', fmt(f.filter((x) => x.alerted).length), ''),
   );
 }
@@ -435,9 +453,9 @@ function renderSelected() {
   if (!q) { $('selected').replaceChildren(el('div', { class: 'empty' }, 'No signals yet. Bots are polling; the whale stream fills this first.')); return; }
   const parts = (q.reasons || []).map((r) => { const m = /^([+-]\d+)\s+(.*)$/.exec(r); return m ? { v: Number(m[1]), label: m[2] } : null; }).filter(Boolean);
   const max = Math.max(20, ...parts.map((p) => Math.abs(p.v)));
-  const thr = STATE.minScore;
+  const thr = barOf(q), muted = mutedWhy(q);
   $('selected').replaceChildren(
-    el('div', { style: 'display:flex;align-items:baseline;gap:10px' }, el('div', { class: 'hero' }, String(q.score)), el('div', { class: 'hero-sub' }, `/ 100 · ${q.alerted ? '▲ alert sent' : q.score >= thr ? '✓ alert-grade' : `${thr - q.score} short of alert`}`)),
+    el('div', { style: 'display:flex;align-items:baseline;gap:10px' }, el('div', { class: 'hero' }, String(q.score)), el('div', { class: 'hero-sub' }, `/ 100 · ${q.alerted ? '▲ alert sent' : muted ? `– muted: ${muted}` : q.score >= thr ? '✓ alert-grade' : `${thr - q.score} short of the ${thr} alert bar`}`)),
     el('div', { class: 'meter', 'aria-hidden': 'true' }, el('div', { class: 'fill', style: `width:${q.score}%;background:var(${FAM[q.fam || famOf(q.source)]})` }), el('div', { class: 'thr', style: `left:${thr}%` })),
     el('div', { style: 'margin:10px 0 2px;font-weight:600' }, q.ticker ? `$${q.ticker} — ${q.subject}` : q.subject),
     el('div', { class: 'mute', style: 'color:var(--ink-2);font-size:12px' }, `${q.actor}${q.role ? ' · ' + q.role : ''}`),
@@ -458,7 +476,7 @@ function renderSignalsTape(s) {
     el('tbody', {}, rows.map((x) => el('tr', { class: 'clickable', onclick: () => select(x) },
       el('td', { class: 'mute' }, hhmm(x.at)), el('td', {}, srcCell(x.source, x.kind)),
       el('td', {}, x.ticker ? el('span', {}, el('b', {}, `$${x.ticker}`), ` ${x.actor}`) : (x.subject || '').slice(0, 60)),
-      el('td', { class: 'num' }, range(x.usdMin, x.usdMax)), el('td', { class: 'num' }, x.score), el('td', {}, verdict(x, s.minScore)))))));
+      el('td', { class: 'num' }, range(x.usdMin, x.usdMax)), el('td', { class: 'num' }, x.score), el('td', {}, verdict(x)))))));
 }
 function renderNoise(s) {
   const f = s.noise.form4, hz = s.noise.house, p = s.noise.poly;
@@ -555,19 +573,19 @@ function renderWatchlist(s) {
   if (!wl.length) return $('watchlist').replaceChildren(el('div', { class: 'empty' }, 'Watchlist builds on the first run (whales refresh).'));
   $('watchlist').replaceChildren(
     el('table', {}, el('thead', {}, el('tr', {}, el('th', {}, 'Wallet'), el('th', {}, 'Group'), el('th', { class: 'num' }, 'Win'), el('th', { class: 'num' }, 'Edge'))),
-      el('tbody', {}, wl.map((w) => el('tr', {},
+      el('tbody', {}, wl.map((w) => el('tr', { class: 'clickable', tabindex: 0, title: 'Open trade history', onclick: () => openWallet(w.wallet), onkeydown: (e) => e.key === 'Enter' && openWallet(w.wallet) },
         el('td', {}, el('div', {}, (w.name || '').slice(0, 18)), el('div', { class: 'mono', style: 'color:var(--ink-3)' }, `${w.wallet.slice(0, 6)}…${w.wallet.slice(-4)} · ${usd(w.pnl)}`)),
         el('td', {}, w.tags.map((t) => el('span', { class: 'tag' }, t))),
         el('td', { class: 'num' }, w.winRate == null ? '—' : `${Math.round(w.winRate * 100)}%`),
         el('td', { class: 'num' }, w.edge == null ? '—' : `${w.edge >= 0 ? '+' : ''}${Math.round(w.edge * 100)}`))))),
-    el('div', { style: 'color:var(--ink-3);font-size:11px;margin-top:8px' }, 'Edge = win rate − average entry price, in points, over the last 100 resolved bets (losing bets included). pnl = top profit · gainer = top % gain · sharp = proven edge.'),
+    el('div', { style: 'color:var(--ink-3);font-size:11px;margin-top:8px' }, 'Click a wallet for its positions and trade history. Edge = win rate − average entry price, in points, over the last 100 resolved bets (losing bets included). pnl = top profit · gainer = top % gain · sharp = proven edge.'),
   );
 }
 const liveTrades = [];
 function renderTrades(s) {
-  const rows = liveTrades.length ? liveTrades : s.whales.trades.map((t) => ({ at: new Date(t.ts * 1000).toISOString(), name: t.name, side: t.side, usd: t.usd, price: t.price, outcome: t.outcome, title: t.title }));
+  const rows = liveTrades.length ? liveTrades : s.whales.trades.map((t) => ({ at: new Date(t.ts * 1000).toISOString(), wallet: t.wallet, name: t.name, side: t.side, usd: t.usd, price: t.price, outcome: t.outcome, title: t.title }));
   if (!rows.length) return $('trades').replaceChildren(el('div', { class: 'empty' }, 'No watched-wallet trades in the last hour.'));
-  $('trades').replaceChildren(el('table', {}, el('tbody', {}, rows.slice(0, 30).map((t) => el('tr', {},
+  $('trades').replaceChildren(el('table', {}, el('tbody', {}, rows.slice(0, 30).map((t) => el('tr', t.wallet ? { class: 'clickable', title: 'Open trade history', onclick: () => openWallet(t.wallet) } : {},
     el('td', { class: 'mute' }, hhmm(t.at)), el('td', {}, el('div', {}, el('b', {}, (t.name || '').slice(0, 16)), ` ${t.side === 'BUY' ? 'bought' : 'sold'} ${t.outcome}`), el('div', { style: 'color:var(--ink-3);font-size:11px' }, (t.title || '').slice(0, 64))),
     el('td', { class: 'num' }, usd(t.usd), el('div', { style: 'color:var(--ink-3);font-size:11px' }, `@ ${Number(t.price).toFixed(2)}`)))))));
 }
@@ -609,6 +627,78 @@ function renderCosts(s) {
   $('costs').replaceChildren(el('table', {}, el('tbody', {}, s.costs.map((c) => el('tr', {}, el('td', {}, c.feed), el('td', { class: 'num' }, '$0'))),
     el('tr', {}, el('td', {}, `LLM (${s.header.llmModel}) tokens today`), el('td', { class: 'num' }, fmt(s.header.llmTokens))))),
     el('div', { style: 'color:var(--ink-3);font-size:11px;margin-top:8px' }, 'Only House PDFs and digest summaries use the LLM; scoring is rule-based.'));
+}
+
+// ── wallet drawer: positions + trade history (Polymarket public Data API via /api/wallet) ─────────
+const drawer = $('drawer'), drawerBack = $('drawerBack');
+let drawerReturn = null;
+function closeWallet() { drawer.classList.remove('open'); drawerBack.style.display = 'none'; drawerReturn?.focus?.(); }
+drawerBack.addEventListener('click', closeWallet);
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && drawer.classList.contains('open')) closeWallet(); });
+const fmtDate = (ts) => new Date(ts * 1000).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+const pct = (v) => v == null ? '—' : `${Math.round(v * 100)}%`;
+const marketLink = (title, slug, n = 70) => slug ? el('a', { href: `https://polymarket.com/event/${slug}`, target: '_blank', rel: 'noopener noreferrer' }, (title || '').slice(0, n)) : (title || '').slice(0, n);
+function tradeRows(trades) {
+  return trades.map((t) => el('tr', {},
+    el('td', { class: 'mute', style: 'white-space:nowrap' }, fmtDate(t.ts)),
+    el('td', {}, el('span', { class: t.side === 'BUY' ? 'side-buy' : 'side-sell' }, t.side === 'BUY' ? '▲ Buy' : '▼ Sell')),
+    el('td', {}, el('div', {}, marketLink(t.title, t.slug)), el('div', { style: 'color:var(--ink-3);font-size:11px' }, t.outcome)),
+    el('td', { class: 'num' }, Number(t.price).toFixed(3)),
+    el('td', { class: 'num' }, usd(t.usd))));
+}
+async function openWallet(address) {
+  drawerReturn = document.activeElement;
+  drawer.replaceChildren(el('div', { class: 'empty' }, 'Loading wallet…'));
+  drawer.classList.add('open'); drawerBack.style.display = 'block'; drawer.focus();
+  let d;
+  try { const r = await fetch(`api/wallet?address=${encodeURIComponent(address)}`, { cache: 'no-store' }); if (!r.ok) throw new Error(await r.text()); d = await r.json(); }
+  catch (e) { drawer.replaceChildren(el('button', { class: 'tog', onclick: closeWallet }, '✕ Close'), el('div', { class: 'empty' }, `Could not load wallet: ${e.message}`)); return; }
+  const st = d.stats, kpi = (l, v, sub) => el('div', { class: 'kpi' }, el('div', { class: 'l' }, l), el('div', { class: 'v' }, v), el('div', { class: 's' }, sub || ''));
+  const posValue = d.positions.reduce((a, p) => a + p.value, 0);
+  const buys = d.trades.filter((t) => t.side === 'BUY'), sells = d.trades.length - buys.length;
+  const tbody = el('tbody', {}, tradeRows(d.trades));
+  let cursor = d.nextCursor;
+  const more = el('button', { class: 'tog', style: 'margin-top:8px' }, 'Load older trades');
+  more.addEventListener('click', async () => {
+    more.disabled = true; more.textContent = 'Loading…';
+    try { const r = await (await fetch(`api/wallet?address=${encodeURIComponent(address)}&cursor=${encodeURIComponent(cursor)}`, { cache: 'no-store' })).json(); tbody.append(...tradeRows(r.trades)); cursor = r.nextCursor; }
+    catch { /* keep the button for a retry */ }
+    more.disabled = false; more.textContent = 'Load older trades'; more.style.display = cursor ? '' : 'none';
+  });
+  if (!cursor) more.style.display = 'none';
+  drawer.replaceChildren(
+    el('div', { class: 'dw-head' },
+      el('div', { style: 'flex:1;min-width:0' },
+        el('div', { class: 'nm', id: 'dwName' }, d.name || `${d.wallet.slice(0, 8)}…`),
+        el('div', { class: 'mono', style: 'color:var(--ink-3);word-break:break-all' }, d.wallet),
+        el('div', { style: 'margin-top:6px' }, d.watched ? d.tags.map((t) => el('span', { class: 'tag' }, t)) : el('span', { class: 'tag' }, 'not on watchlist'), ' ',
+          el('a', { href: d.profileUrl, target: '_blank', rel: 'noopener noreferrer', style: 'font-size:12px' }, 'Polymarket profile ↗'))),
+      el('button', { class: 'tog', onclick: closeWallet, 'aria-label': 'Close' }, '✕ Close')),
+    el('div', { class: 'dw-stats' },
+      kpi('Leaderboard profit', d.pnl == null ? '—' : usd(d.pnl), d.rank ? `#${d.rank} in its ${d.tags[0] ?? 'watch'} group` : ''),
+      kpi('Win rate', pct(st?.winRate), st ? `${st.closed} resolved bets` : 'not measured'),
+      kpi('Edge', st ? `${st.edge >= 0 ? '+' : ''}${Math.round(st.edge * 100)} pts` : '—', st ? `avg entry ${st.avgEntry.toFixed(2)}` : ''),
+      kpi('Open positions', usd(posValue), `${d.positions.length} live markets`),
+      kpi('Recent trades', fmt(d.trades.length), `${buys.length} buys · ${sells} sells`)),
+    el('h3', {}, 'Open positions · by current value'),
+    d.positions.length ? el('div', { class: 'scroll', style: 'max-height:300px' }, el('table', {},
+      el('thead', {}, el('tr', {}, ['Market', 'Shares', 'Avg', 'Now', 'Value', 'P&L'].map((h, i) => el('th', { class: i ? 'num' : '' }, h)))),
+      el('tbody', {}, d.positions.map((p) => el('tr', {},
+        el('td', {}, el('div', {}, marketLink(p.title, p.slug, 60)), el('div', { style: 'color:var(--ink-3);font-size:11px' }, `${p.outcome}${p.endDate ? ' · ends ' + p.endDate : ''}`)),
+        el('td', { class: 'num' }, fmt(Math.round(p.size))), el('td', { class: 'num' }, p.avgPrice.toFixed(3)), el('td', { class: 'num' }, p.price.toFixed(3)),
+        el('td', { class: 'num' }, usd(p.value)),
+        el('td', { class: `num ${p.pnl >= 0 ? 'pnl-pos' : 'pnl-neg'}` }, `${p.pnl >= 0 ? '+' : '−'}${usd(Math.abs(p.pnl))}`))))))
+      : el('div', { class: 'empty' }, 'No open positions.'),
+    el('h3', {}, 'Signals this monitor raised with this wallet'),
+    d.signals.length ? el('table', {}, el('tbody', {}, d.signals.map((x) => el('tr', {},
+      el('td', { class: 'mute', style: 'white-space:nowrap' }, ago(x.at)), el('td', {}, x.kind || 'whale'), el('td', {}, (x.subject || '').slice(0, 60)),
+      el('td', { class: 'num' }, x.score), el('td', {}, verdict({ ...x, source: 'whale' }))))))
+      : el('div', { class: 'empty' }, 'None yet.'),
+    el('h3', {}, 'Trade history · newest first'),
+    el('table', {}, el('thead', {}, el('tr', {}, ['When', 'Side', 'Market · outcome', 'Price', 'USD'].map((h, i) => el('th', { class: i >= 3 ? 'num' : '' }, h)))), tbody),
+    more,
+    el('div', { style: 'color:var(--ink-3);font-size:11px;margin-top:10px' }, 'Source: Polymarket public Data API (free, cached 60 s). Prices are per share in USDC; a share pays $1 if its outcome wins.'),
+  );
 }
 
 // ── data flow: snapshot every 5 s + Server-Sent Events for the live bits ──────────────────────

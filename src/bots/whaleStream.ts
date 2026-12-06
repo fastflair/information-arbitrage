@@ -10,7 +10,7 @@
 import type { Ctx } from '../context.ts';
 import type { Signal } from '../types.ts';
 import { getJson } from '../lib/http.ts';
-import { DATA_API, detectWhaleSignals, loadWatchlist, storeTrade, whaleSignal, type WhaleTrade } from './whales.ts';
+import { DATA_API, detectWhaleSignals, loadWatchlist, noiseMarket, storeTrade, whaleSignal, type WhaleTrade } from './whales.ts';
 
 const RTDS = 'wss://ws-live-data.polymarket.com';
 
@@ -22,10 +22,9 @@ export const toWhaleTrade = (p: StreamTrade): WhaleTrade => ({
 });
 
 /** Cheap pre-filter for fresh-wallet bets (before any API call). */
-export function freshCandidate(t: WhaleTrade, o: Ctx['cfg']['whales']['fresh']): boolean {
+export function freshCandidate(t: WhaleTrade, o: Ctx['cfg']['whales']['fresh'], excludeSlugPrefixes: string[]): boolean {
   if (!o.enabled || t.side !== 'BUY' || t.size * t.price < o.minUsd || t.price > o.maxPrice || t.price < 0.02) return false;
-  const slug = `${t.eventSlug} ${t.slug}`.toLowerCase();
-  return !o.excludeSlugPrefixes.some((p) => t.eventSlug.toLowerCase().startsWith(p) || t.slug.toLowerCase().startsWith(p) || slug.includes(` ${p}`));
+  return !noiseMarket(t, excludeSlugPrefixes);
 }
 
 export function startWhaleStream(ctx: Ctx, onSignals: (s: Signal[]) => Promise<void>): { stop: () => void } {
@@ -102,7 +101,7 @@ export function startWhaleStream(ctx: Ctx, onSignals: (s: Signal[]) => Promise<v
         minuteWatched++; unflushedWatched++;
         if (t.size * t.price >= 100) db.emit('trade', { wallet: t.wallet, name: label.get(t.wallet) ?? t.wallet.slice(0, 10), side: t.side, usd: Math.round(t.size * t.price), price: t.price, outcome: t.outcome, title: t.title, slug: t.eventSlug || t.slug });
         if (storeTrade(db, t) && t.side === 'BUY') { pending.add(t.tokenId); flushTimer ??= setTimeout(flush, 2000); }
-      } else if (freshCandidate(t, cfg.whales.fresh)) void checkFresh(t);
+      } else if (freshCandidate(t, cfg.whales.fresh, cfg.whales.excludeSlugPrefixes)) void checkFresh(t);
     };
     ws.onclose = () => {
       connected = false;

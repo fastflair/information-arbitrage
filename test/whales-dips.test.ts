@@ -1,10 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { findConviction, isMarketMakerLike, positionOutcome, selectWatchlist, sharpStats, type PositionRow, type WhaleTrade } from '../src/bots/whales.ts';
+import { findConviction, isMarketMakerLike, noiseMarket, positionOutcome, selectWatchlist, sharpStats, type PositionRow, type WhaleTrade } from '../src/bots/whales.ts';
 import { freshCandidate, toWhaleTrade } from '../src/bots/whaleStream.ts';
 import { evaluateDip, isDipSetup } from '../src/bots/dips.ts';
 import { findDipEntry, stats } from '../src/backtest.ts';
-import { scoreSignal } from '../src/bots/convergence.ts';
+import { alertBar, alertBlock, scoreSignal } from '../src/bots/convergence.ts';
 import type { Signal } from '../src/types.ts';
 import type { AppConfig } from '../src/config.ts';
 
@@ -64,13 +64,13 @@ test('conviction: one wallet, one big directional bet', () => {
 });
 
 test('fresh-wallet pre-filter skips sports/crypto-minute markets and favourites', () => {
-  const o = { enabled: true, minUsd: 10_000, maxPrice: 0.6, maxPriorTrades: 15, excludeSlugPrefixes: ['nba-', 'btc-updown'] };
+  const o = { enabled: true, minUsd: 10_000, maxPrice: 0.6, maxPriorTrades: 15 }, px = ['nba-', 'btc-updown'];
   const base = toWhaleTrade({ proxyWallet: '0xNEW', asset: 'T', conditionId: 'c', outcome: 'Yes', side: 'BUY', size: 50_000, price: 0.3, timestamp: 1, title: 'Will X resign?', slug: 'will-x-resign', eventSlug: 'will-x-resign', transactionHash: '0x1' });
   assert.equal(base.wallet, '0xnew');
-  assert.equal(freshCandidate(base, o), true);
-  assert.equal(freshCandidate({ ...base, eventSlug: 'nba-lal-bos-2026-12-06' }, o), false);
-  assert.equal(freshCandidate({ ...base, price: 0.8 }, o), false);
-  assert.equal(freshCandidate({ ...base, size: 1000 }, o), false);
+  assert.equal(freshCandidate(base, o, px), true);
+  assert.equal(freshCandidate({ ...base, eventSlug: 'nba-lal-bos-2026-12-06' }, o, px), false);
+  assert.equal(freshCandidate({ ...base, price: 0.8 }, o, px), false);
+  assert.equal(freshCandidate({ ...base, size: 1000 }, o, px), false);
 });
 
 const bars = (closes: number[], start = '2026-01-01') => closes.map((close, i) => ({ date: new Date(Date.parse(start) + i * 86_400_000).toISOString().slice(0, 10), close, low: close }));
@@ -100,4 +100,29 @@ test('scores: conviction by a proven-edge top wallet and a fresh long-shot bet c
   assert.equal(scoreSignal(w({ kind: 'fresh', priorTrades: 1 }, 60_000, 0.18), ctx).score, 85);
   const dip: Signal = { ...w({ drawdownPct: 15, originalScore: 82, reboundPct: 3, buyersOnTicker: 2 }, 0, 50), source: 'dip', ticker: 'ACME', sector: 'defense' };
   assert.equal(scoreSignal(dip, ctx).score, 40 + 15 + 15 + 10 + 5);
+});
+
+test('whale alerts: sports/crypto markets are noise, politics is not', () => {
+  const px = ['nfl-', 'btc-updown'];
+  const m = (slug: string, title: string) => noiseMarket({ slug, eventSlug: slug, title }, px);
+  assert.equal(m('nfl-det-atl-2026-12-06', 'Lions vs. Falcons'), 'sports market');
+  assert.equal(m('nor-sar-bra-2026-12-06', 'Sarpsborg vs. Brann'), 'sports market'); // league not in the list: slug shape
+  assert.equal(m('some-event', 'Spread: Lions (-6.5)'), 'sports market');
+  assert.equal(m('some-event', 'Bengals vs. Browns: O/U 40.5'), 'sports market');
+  assert.equal(m('btc-updown-5m-1765000000', 'Bitcoin Up or Down'), 'short-term crypto/weather market');
+  assert.equal(m('highest-temperature-in-chongqing-on-dec-6', 'Highest temperature'), 'short-term crypto/weather market');
+  assert.equal(m('will-ilhan-omar-resign-by-december-31', 'Will Ilhan Omar resign?'), null);
+  assert.equal(m('fed-decision-in-december-2026-12-10', 'Fed decision in December?'), null);
+});
+
+test('whale alert gate: separate bar, 4+ wallets for consensus, muted never alerts', () => {
+  const cfg = { minScore: 80, whales: { minScore: 90, alertMinWallets: 4 } } as unknown as AppConfig;
+  const w = (data: Record<string, unknown>) => ({ id: 'w', source: 'whale', data } as unknown as Signal);
+  assert.equal(alertBar({ source: 'whale' }, cfg), 90);
+  assert.equal(alertBar({ source: 'form4' }, cfg), 80);
+  assert.match(alertBlock(w({ kind: 'consensus', wallets: [1, 2, 3] }), cfg)!, /need 4\+/);
+  assert.equal(alertBlock(w({ kind: 'consensus', wallets: [1, 2, 3, 4] }), cfg), null);
+  assert.equal(alertBlock(w({ kind: 'conviction', wallets: [1] }), cfg), null);
+  assert.equal(alertBlock(w({ kind: 'consensus', wallets: [1, 2, 3, 4], muted: 'sports market' }), cfg), 'sports market');
+  assert.equal(alertBlock({ ...w({}), source: 'form4' } as Signal, cfg), null);
 });

@@ -92,6 +92,7 @@ It reads the shared SQLite event log, so it works however the bots are run. Pane
 
 * **Signal funnel:** a radial cone where angle is sector and distance from the centre is score. Alerts (≥ 80) sit in the throat and are pinned and labelled.
   Faint outer dots are filings dropped as noise today, one dot per filing. Click any dot to open its score breakdown; **Table** shows the same data as a list.
+* **Whale tracker:** click any wallet (or a row in Whale trades) for its open positions, P&L, the signals it was part of, and its full trade history from Polymarket's free public API.
 * **Selected signal:** every rule that added or subtracted points (blue adds, red subtracts) and the official filing link.
 * Signals tape, noise filter (kill rate and drop reasons), sector × hour heatmap, 24 h timeline, Congress radar, agents (bot health and stream rate),
   desk log, briefs sent, live whale trades, dip setups, backtest results, and data cost.
@@ -100,6 +101,16 @@ The colours come from the dataviz skill's validated palette on a navy surface. O
 three source hues pass all colour-blind checks: Form 4 blue, Congress orange, whales aqua. Dip setups are therefore drawn as a **shape** (hollow diamond), not a fourth hue.
 Stacked charts, where only neighbours touch, add violet for dips. Status colours (✓ ok, ✕ error, ▲ alert) always come with an icon and a label.
 It binds to localhost only. Set `dashboard.host` to `0.0.0.0` only behind your own authentication.
+
+## When an alert fires
+
+* **Stock signals** (Form 4, Congress, dips): score ≥ `minScore` (80).
+* **Whale signals**: score ≥ `whales.minScore` (90). They also must clear three rules, whatever their score:
+  * not a sports game, minute-by-minute crypto or weather market (`whales.excludeSlugPrefixes`, plus game-shaped slugs and titles; `whales.alertSportsAndCrypto: true` turns this off);
+  * not contested: no watched wallet bought another outcome of the same market in the last `whales.contestedLookbackHours` (6);
+  * a consensus needs `whales.alertMinWallets` (4) or more wallets.
+* Signals that fail a rule are still stored, scored and shown on the dashboard, marked "– muted" with the reason. The paid CAPPZ digest leaves them out.
+* Whale signals never combine with stock signals, because a prediction market has no ticker. They are a separate alert stream.
 
 ## Scoring rules (`src/bots/convergence.ts`)
 

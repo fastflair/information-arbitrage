@@ -195,6 +195,37 @@ export function findConviction(trades: WhaleTrade[], o: Pick<Opts, 'windowMinute
   return out;
 }
 
+// Game markets: league-team-team-date slugs (nfl-det-atl-2026-12-06, nor-sar-bra-2026-12-06) and game-style titles.
+const GAME_SLUG = /^[a-z0-9]{2,6}-[a-z0-9]{2,6}-[a-z0-9]{2,6}-\d{4}-\d{2}-\d{2}/;
+const GAME_TITLE = /\bvs\.?\s|^spread:|\bo\/u\s*\d/i;
+const SHORT_TERM = /up-or-down|updown|highest-temperature|lowest-temperature/;
+
+/** Pure: why a market is noise for whale ALERTS (sports games, minute-by-minute crypto, weather), or null. */
+export function noiseMarket(m: { slug: string; eventSlug: string; title: string }, prefixes: string[]): string | null {
+  const slugs = [m.eventSlug, m.slug].map((x) => (x ?? '').toLowerCase());
+  if (slugs.some((x) => SHORT_TERM.test(x))) return 'short-term crypto/weather market';
+  if (slugs.some((x) => prefixes.some((p) => x.startsWith(p)))) return SHORT_TERM.test(prefixes.find((p) => slugs.some((x) => x.startsWith(p))) ?? '') ? 'short-term crypto/weather market' : 'sports market';
+  if (slugs.some((x) => GAME_SLUG.test(x)) || GAME_TITLE.test(m.title ?? '')) return 'sports market';
+  return null;
+}
+
+/** Watched wallets that bought a DIFFERENT outcome of the same market recently (the whales disagree). */
+export function contestedBy(db: DB, g: TokenGroup, watch: Set<string>, sinceSec: number, minUsd: number): string[] {
+  const rows = db.raw.prepare("SELECT wallet, SUM(size * price) usd FROM whale_trades WHERE condition_id = ? AND token_id <> ? AND side = 'BUY' AND ts >= ? GROUP BY wallet")
+    .all(g.conditionId, g.tokenId, sinceSec) as Array<{ wallet: string; usd: number }>;
+  return rows.filter((r) => watch.has(r.wallet) && r.usd >= minUsd).map((r) => r.wallet);
+}
+
+/** Reason a whale group must not alert (stored and shown regardless), or undefined. */
+function muteReason(ctx: Ctx, g: TokenGroup, watch: Set<string>, nowSec: number): string | undefined {
+  const o = ctx.cfg.whales;
+  const noise = o.alertSportsAndCrypto ? null : noiseMarket(g, o.excludeSlugPrefixes);
+  if (noise) return noise;
+  const other = contestedBy(ctx.db, g, watch, nowSec - o.contestedLookbackHours * 3600, o.minUsdPerWallet);
+  if (other.length) return `contested: ${other.length} watched wallet${other.length > 1 ? 's' : ''} bought the other side within ${o.contestedLookbackHours}h`;
+  return undefined;
+}
+
 const recentlyFired = (db: DB, idPrefix: string, hours: number) =>
   !!db.raw.prepare("SELECT 1 FROM signals WHERE source = 'whale' AND id LIKE ? AND detected_at >= ?").get(`${idPrefix}%`, new Date(Date.now() - hours * 3_600_000).toISOString());
 
@@ -223,6 +254,7 @@ export function whaleSignal(kind: 'consensus' | 'conviction' | 'fresh', id: stri
 export function detectWhaleSignals(ctx: Ctx, nowSec: number, tokens?: Set<string>): Signal[] {
   const { cfg, db } = ctx;
   const watch = new Map(loadWatchlist(db).map((w) => [w.wallet, w]));
+  const watchSet = new Set(watch.keys());
   const label = (w: string) => ({ name: watch.get(w)?.name || w.slice(0, 8), rank: watch.get(w)?.rank ?? null, tags: watch.get(w)?.tags ?? [], edge: watch.get(w)?.stats?.edge ?? null });
   const rows = db.raw.prepare('SELECT * FROM whale_trades WHERE ts >= ?').all(nowSec - cfg.whales.windowMinutes * 60) as Array<Record<string, any>>;
   const trades: WhaleTrade[] = rows
@@ -231,12 +263,12 @@ export function detectWhaleSignals(ctx: Ctx, nowSec: number, tokens?: Set<string
   const out: Signal[] = [];
   for (const g of findConsensus(trades, cfg.whales, nowSec)) {
     if (recentlyFired(db, `whale:${g.tokenId}:`, cfg.whales.cooldownHours)) continue;
-    out.push(whaleSignal('consensus', `whale:${g.tokenId}:${g.firstTs}`, g, label));
+    out.push(whaleSignal('consensus', `whale:${g.tokenId}:${g.firstTs}`, g, label, { muted: muteReason(ctx, g, watchSet, nowSec) }));
   }
   for (const g of findConviction(trades, cfg.whales, nowSec)) {
     const w = g.wallets[0].wallet;
     if (recentlyFired(db, `whale-c:${w}:${g.tokenId}:`, cfg.whales.cooldownHours)) continue;
-    out.push(whaleSignal('conviction', `whale-c:${w}:${g.tokenId}:${g.firstTs}`, g, label));
+    out.push(whaleSignal('conviction', `whale-c:${w}:${g.tokenId}:${g.firstTs}`, g, label, { muted: muteReason(ctx, g, watchSet, nowSec) }));
   }
   return out;
 }

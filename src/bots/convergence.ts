@@ -101,6 +101,18 @@ async function enrich(ctx: Ctx, s: Signal): Promise<Signal> {
   return s;
 }
 
+/** The alert bar for a signal: whales have their own (stricter) bar; stock signals use the top-level minScore. */
+export const alertBar = (s: Pick<Signal, 'source'>, cfg: Ctx['cfg']) => (s.source === 'whale' ? cfg.whales?.minScore ?? cfg.minScore : cfg.minScore);
+
+/** Why a signal is stored and shown but never alerted, whatever its score (or null). */
+export function alertBlock(s: Signal, cfg: Ctx['cfg']): string | null {
+  if (s.source !== 'whale') return null;
+  if (s.data.muted) return String(s.data.muted);
+  const wallets = (s.data.wallets as unknown[] | undefined)?.length ?? 0;
+  if ((s.data.kind ?? 'consensus') === 'consensus' && wallets < (cfg.whales?.alertMinWallets ?? 4)) return `${wallets} wallets (consensus alerts need ${cfg.whales?.alertMinWallets ?? 4}+)`;
+  return null;
+}
+
 /**
  * Store new signals, score them, and re-score recent unalerted signals on the same tickers
  * (a second insider buying today can lift yesterday's lone buy over the line).
@@ -119,10 +131,12 @@ export async function converge(ctx: Ctx, incoming: Signal[]): Promise<Scored[]> 
     const s = await enrich(ctx, s0);
     const related = s.ticker ? db.tickerBuys(s.ticker, since).filter((x) => x.id !== s.id) : [];
     const { score, reasons } = scoreSignal(s, { related, prioritySectors: cfg.prioritySectors, clusterDays: cfg.form4.clusterDays });
+    const block = alertBlock(s, cfg);
+    if (block) reasons.push(`+0 not alerted: ${block}`);
     db.setScore(s.id, score, reasons);
     db.emit('signal', { id: s.id, source: s.source, kind: s.data.kind ?? null, score, sector: s.sector, ticker: s.ticker, subject: s.subject, actor: s.actor, usd: s.usdMin, rescored: !added.some((a) => a.id === s.id) });
-    if (score >= cfg.minScore && !db.isAlerted(s.id)) hits.push({ ...s, score, reasons });
+    if (!block && score >= alertBar(s, cfg) && !db.isAlerted(s.id)) hits.push({ ...s, score, reasons });
   }
-  ctx.log(`convergence: ${added.length} new events scored (+${toScore.size - added.length} re-scored), ${hits.length} at ${cfg.minScore}+`);
+  ctx.log(`convergence: ${added.length} new events scored (+${toScore.size - added.length} re-scored), ${hits.length} alert${hits.length === 1 ? '' : 's'} (bar ${cfg.minScore}, whales ${alertBar({ source: 'whale' }, cfg)})`);
   return hits.sort((a, b) => b.score - a.score);
 }

@@ -1,11 +1,12 @@
 /**
- * Local live dashboard: GET / (page), GET /api/state (snapshot), GET /api/events (Server-Sent Events tailing the
+ * Local live dashboard: GET / (page), GET /api/state (snapshot), GET /api/wallet?address=0x… (drill-down), GET /api/events (Server-Sent Events tailing the
  * shared event log). Reads SQLite only, so it works beside `run`, `serve` or cron. Binds to 127.0.0.1 by default.
  */
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import type { Ctx } from '../context.ts';
 import { buildState } from './state.ts';
+import { isWallet, walletDetail } from './wallet.ts';
 
 export function startDashboard(ctx: Ctx, port = ctx.cfg.dashboard?.port ?? 8788, host = ctx.cfg.dashboard?.host ?? '127.0.0.1') {
   const page = new URL('./index.html', import.meta.url);
@@ -19,6 +20,13 @@ export function startDashboard(ctx: Ctx, port = ctx.cfg.dashboard?.port ?? 8788,
       if (url.pathname === '/api/state') {
         res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
         return res.end(JSON.stringify(buildState(ctx)));
+      }
+      if (url.pathname === '/api/wallet') {
+        const address = url.searchParams.get('address') ?? '';
+        if (!isWallet(address)) { res.writeHead(400, { 'content-type': 'text/plain' }); return res.end('address must be a 0x wallet'); }
+        const body = JSON.stringify(await walletDetail(ctx, address, url.searchParams.get('cursor') ?? undefined));
+        res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
+        return res.end(body);
       }
       if (url.pathname === '/api/events') {
         res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive' });

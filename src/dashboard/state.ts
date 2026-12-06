@@ -59,9 +59,10 @@ export function buildState(ctx: Ctx) {
   return {
     now: new Date().toISOString(),
     minScore: cfg.minScore,
+    whaleMinScore: cfg.whales.minScore ?? cfg.minScore,
     header: {
       scanned24: (counters['form4:scanned'] ?? 0) + (counters['house:transactions'] ?? 0),
-      signals24: last24.length, scored80: last24.filter((s) => s.score >= cfg.minScore).length, alerts24: last24.filter((s) => s.alerted).length,
+      signals24: last24.length, scored80: last24.filter((s) => !s.reasons.some((r: string) => r.startsWith('+0 not alerted')) && s.score >= (s.source === 'whale' ? cfg.whales.minScore ?? cfg.minScore : cfg.minScore)).length, alerts24: last24.filter((s) => s.alerted).length,
       polyTrades: noise.poly.trades, watched: watchlist.length, llmTokens: db.tokensToday(), llmModel: ctx.llm.model,
       stream, telegram: !!(ctx.secrets.telegramToken && ctx.secrets.telegramChatId), sec: !!ctx.secrets.secUserAgent,
     },
