@@ -21,7 +21,7 @@ export interface WhaleTrade {
 }
 export type WalletTag = 'pnl' | 'gainer' | 'sharp' | 'pinned';
 export interface SharpStats { closed: number; winRate: number; avgEntry: number; edge: number }
-export interface Watched { wallet: string; rank: number; name: string; pnl: number; volume: number; tags: WalletTag[]; stats: SharpStats | null }
+export interface Watched { wallet: string; rank: number; name: string; pnl: number; volume: number; tags: WalletTag[]; stats: SharpStats | null; recentTrades?: number | null }
 interface Candidate { wallet: string; name: string; period: string; rank: number; pnl: number; volume: number }
 
 type Opts = Ctx['cfg']['whales'];
@@ -58,9 +58,9 @@ export function sharpStats(rows: PositionRow[], nowIso = new Date().toISOString(
 }
 
 /** Merge the three groups (+ pinned, − blocked) into one watchlist. Pure, so it is unit-tested. */
-export function selectWatchlist(cands: Candidate[], stats: Map<string, SharpStats>, o: Opts): Watched[] {
+export function selectWatchlist(cands: Candidate[], stats: Map<string, SharpStats>, o: Opts, inactive: Set<string> = new Set()): Watched[] {
   const blocked = new Set(o.blockedWallets.map((w) => w.toLowerCase()));
-  const ok = cands.filter((c) => !blocked.has(c.wallet) && !isMarketMakerLike(c.pnl, c.volume, o.maxVolumeToPnl));
+  const ok = cands.filter((c) => !blocked.has(c.wallet) && !inactive.has(c.wallet) && !isMarketMakerLike(c.pnl, c.volume, o.maxVolumeToPnl));
   const out = new Map<string, Watched>();
   const put = (c: Candidate, rank: number, tag: WalletTag) => {
     const w = out.get(c.wallet) ?? { wallet: c.wallet, rank, name: c.name, pnl: c.pnl, volume: c.volume, tags: [], stats: stats.get(c.wallet) ?? null };
@@ -89,6 +89,24 @@ export function selectWatchlist(cands: Candidate[], stats: Map<string, SharpStat
     put({ ...c, name: p.name || c.name }, 0, 'pinned');
   }
   return [...out.values()].sort((a, b) => a.rank - b.rank);
+}
+
+/** Pure: separate transactions (fills of one order count once) at or after `sinceSec`. */
+export function countRecentTrades(trades: Array<{ transaction_hash?: string; timestamp: number }>, sinceSec: number): number {
+  return new Set(trades.filter((t) => t.timestamp >= sinceSec).map((t, i) => t.transaction_hash || `i${i}`)).size;
+}
+
+/** Trades in the last `days` (cached 6 h per wallet). One Data API request; the newest 100 fills are plenty to tell 0, 1 or 2+. */
+async function recentTradeCount(ctx: Ctx, wallet: string, days: number): Promise<number | null> {
+  const key = `whales:recent:${wallet}:${days}`;
+  const hit = ctx.db.kvGet<number>(key, 6 * 3_600_000);
+  if (hit !== null) return hit;
+  try {
+    const j = await getJson<{ data: Array<{ transaction_hash?: string; timestamp: number }> }>(`${DATA_API}/trades?user=${wallet}&limit=100`, { retries: 1 });
+    const n = countRecentTrades(j.data ?? [], Math.floor(Date.now() / 1000) - days * 86_400);
+    ctx.db.kvSet(key, n);
+    return n;
+  } catch { return null; } // unknown: keep the wallet rather than drop it on an API hiccup
 }
 
 async function leaderboard(period: string, size: number): Promise<Candidate[]> {
@@ -121,22 +139,39 @@ export async function refreshWatchlist(ctx: Ctx, force = false): Promise<number>
     const pool = [...new Map(cands.filter((c) => !isMarketMakerLike(c.pnl, c.volume, o.maxVolumeToPnl)).sort((a, b) => a.rank - b.rank).map((c) => [c.wallet, c])).keys()].slice(0, o.sharp.maxChecked);
     for (const w of pool) { try { stats.set(w, await fetchSharpStats(w, o.sharp.sampleSize)); } catch { /* skip wallet */ } }
   }
-  const list = selectWatchlist(cands, stats, o);
+  // Activity rule: at least `minRecentTrades` trades in the last `recentTradeDays`, else the wallet is excluded and its
+  // slot refills from the leaderboards (re-select until every chosen wallet is active; pinned wallets are exempt).
+  const inactive = new Set<string>(), recent = new Map<string, number | null>();
+  let list = selectWatchlist(cands, stats, o);
+  if ((o.minRecentTrades ?? 0) > 0) {
+    for (let round = 0; round < 8; round++) {
+      let dropped = 0;
+      for (const w of list) {
+        if (recent.has(w.wallet) || w.tags.includes('pinned')) continue;
+        const n = await recentTradeCount(ctx, w.wallet, o.recentTradeDays ?? 30);
+        recent.set(w.wallet, n);
+        if (n !== null && n < o.minRecentTrades) { inactive.add(w.wallet); dropped++; }
+      }
+      if (!dropped) break;
+      list = selectWatchlist(cands, stats, o, inactive);
+    }
+    for (const w of list) w.recentTrades = recent.get(w.wallet) ?? null;
+  }
   const now = new Date().toISOString();
   const before = new Set(loadWatchlist(db).map((w) => w.wallet));
   const added = list.filter((w) => !before.has(w.wallet)).length, removed = [...before].filter((w) => !list.some((x) => x.wallet === w)).length;
   db.raw.exec('DELETE FROM watchlist');
-  const ins = db.raw.prepare('INSERT INTO watchlist (wallet, rank, pnl, volume, name, updated_at, tags, stats) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
-  for (const w of list) ins.run(w.wallet, w.rank, w.pnl, w.volume, w.name, now, JSON.stringify(w.tags), JSON.stringify(w.stats));
+  const ins = db.raw.prepare('INSERT INTO watchlist (wallet, rank, pnl, volume, name, updated_at, tags, stats, recent_trades) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
+  for (const w of list) ins.run(w.wallet, w.rank, w.pnl, w.volume, w.name, now, JSON.stringify(w.tags), JSON.stringify(w.stats), w.recentTrades ?? null);
   db.kvSet('whales:watchlist:at', now);
   const count = (t: WalletTag) => list.filter((w) => w.tags.includes(t)).length;
-  log(`whales: watchlist ${list.length} wallets (pnl ${count('pnl')}, gainers ${count('gainer')}, sharp ${count('sharp')}, pinned ${count('pinned')}; ${stats.size} checked for edge; +${added} / -${removed} since last refresh)`);
+  log(`whales: watchlist ${list.length} wallets (pnl ${count('pnl')}, gainers ${count('gainer')}, sharp ${count('sharp')}, pinned ${count('pinned')}; ${stats.size} checked for edge; ${inactive.size} excluded for < ${o.minRecentTrades ?? 0} trades in ${o.recentTradeDays ?? 30} days; +${added} / -${removed} since last refresh)`);
   return list.length;
 }
 
 export function loadWatchlist(db: DB): Watched[] {
-  return (db.raw.prepare('SELECT wallet, rank, name, pnl, volume, tags, stats FROM watchlist ORDER BY rank').all() as Array<Record<string, any>>)
-    .map((r) => ({ wallet: r.wallet, rank: r.rank, name: r.name, pnl: r.pnl, volume: r.volume, tags: JSON.parse(r.tags ?? '[]'), stats: JSON.parse(r.stats ?? 'null') }));
+  return (db.raw.prepare('SELECT wallet, rank, name, pnl, volume, tags, stats, recent_trades FROM watchlist ORDER BY rank').all() as Array<Record<string, any>>)
+    .map((r) => ({ wallet: r.wallet, rank: r.rank, name: r.name, pnl: r.pnl, volume: r.volume, tags: JSON.parse(r.tags ?? '[]'), stats: JSON.parse(r.stats ?? 'null'), recentTrades: r.recent_trades ?? null }));
 }
 
 export function storeTrade(db: DB, t: WhaleTrade): boolean {

@@ -39,7 +39,9 @@ SEC and House have no stream, so they are polled on intervals that respect their
 | `sharp` | Proven **edge** on their last 100 resolved bets: win rate minus average entry price ≥ 5 points, ≥ 55% wins, ≥ 30 bets |
 | `pinned` | Wallets you add yourself in `whales.pinnedWallets` (`[{"wallet":"0x…","name":"…"}]`); `blockedWallets` removes any |
 
-Wallets that look like market makers (volume more than 40× profit) are dropped. Win rate counts the **losing bets that stay "open" at $0**.
+Wallets that look like market makers (volume more than 40× profit) are dropped. So are **inactive wallets**: fewer than 2 separate
+trades in the last 30 days (`whales.minRecentTrades` / `recentTradeDays`; pinned wallets are exempt). Their slots refill
+from the leaderboards, and the dashboard shows each wallet's 30-day trade count. Win rate counts the **losing bets that stay "open" at $0**.
 The public API's closed-positions list leaves those out, so without them every wallet looks like a 90–100% winner.
 Edge, rather than raw win rate, is the skill measure: someone who buys at 95¢ wins about 95% of the time with no skill at all.
 

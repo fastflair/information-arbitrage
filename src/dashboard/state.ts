@@ -91,6 +91,7 @@ export function buildState(ctx: Ctx) {
     now: new Date().toISOString(),
     minScore: cfg.minScore,
     whaleMinScore: cfg.whales.minScore ?? cfg.minScore,
+    whaleActivity: { minTrades: cfg.whales.minRecentTrades ?? 0, days: cfg.whales.recentTradeDays ?? 30 },
     header: {
       scanned24: (counters['form4:scanned'] ?? 0) + (counters['house:transactions'] ?? 0),
       signals24: last24.length, scored80: last24.filter((s) => !s.reasons.some((r: string) => r.startsWith('+0 not alerted')) && s.score >= (s.source === 'whale' ? cfg.whales.minScore ?? cfg.minScore : cfg.minScore)).length, alerts24: last24.filter((s) => s.alerted).length,
@@ -102,7 +103,7 @@ export function buildState(ctx: Ctx) {
     dips: funnel.filter((s) => s.source === 'dip').slice(0, 10),
     finance: { markets: finMarkets, taggedEvents: finTagged },
     fda,
-    whales: { signals: funnel.filter((s) => s.source === 'whale').slice(0, 10), trades: whaleTrades, watchlist: watchlist.slice(0, 40).map((w) => ({ wallet: w.wallet, name: w.name, rank: w.rank, tags: w.tags, pnl: w.pnl, winRate: w.stats?.winRate ?? null, edge: w.stats?.edge ?? null, resolved: w.stats?.closed ?? null })) },
+    whales: { signals: funnel.filter((s) => s.source === 'whale').slice(0, 10), trades: whaleTrades, watchlist: watchlist.slice(0, 40).map((w) => ({ wallet: w.wallet, name: w.name, rank: w.rank, tags: w.tags, pnl: w.pnl, winRate: w.stats?.winRate ?? null, edge: w.stats?.edge ?? null, resolved: w.stats?.closed ?? null, recentTrades: w.recentTrades ?? null })) },
     alerts: db.lastEvents('alert', 8),
     log: db.lastEvents('log', 40),
     history, backtest,

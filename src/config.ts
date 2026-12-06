@@ -16,7 +16,7 @@ export interface AppConfig {
     minUsd: number;
   };
   whales: {
-    enabled: boolean; realtime: boolean; intervalMinutes: number; watchlistRefreshHours: number;
+    enabled: boolean; realtime: boolean; intervalMinutes: number; watchlistRefreshHours: number; minRecentTrades: number; recentTradeDays: number;
     leaderboardPeriods: Array<'DAY' | 'WEEK' | 'MONTH' | 'ALL'>; candidatesPerPeriod: number; topPnl: number; topGainers: number;
     gainerPeriods: string[]; minGainerPnl: number; maxVolumeToPnl: number;
     sharp: { enabled: boolean; maxChecked: number; sampleSize: number; minClosed: number; minEdge: number; minWinRate: number; maxAvgEntry: number; maxWallets: number };

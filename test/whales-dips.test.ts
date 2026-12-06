@@ -136,3 +136,12 @@ test('market topics from Polymarket tags: sports never counts, crypto > stocks >
   assert.equal(categorize(['sports', 'games', 'soccer']), 'other');
   assert.equal(categorize(['politics', 'world', 'geopolitics']), 'other');
 });
+
+test('wallet activity: separate transactions in the window, fills of one order count once', async () => {
+  const { countRecentTrades } = await import('../src/bots/whales.ts');
+  const now = 1_800_000_000, since = now - 30 * 86_400;
+  assert.equal(countRecentTrades([{ transaction_hash: 'a', timestamp: now }, { transaction_hash: 'a', timestamp: now }], since), 1);
+  assert.equal(countRecentTrades([{ transaction_hash: 'a', timestamp: now }, { transaction_hash: 'b', timestamp: now - 86_400 }], since), 2);
+  assert.equal(countRecentTrades([{ transaction_hash: 'a', timestamp: now }, { transaction_hash: 'b', timestamp: since - 1 }], since), 1);
+  assert.equal(countRecentTrades([], since), 0);
+});

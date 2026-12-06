@@ -44,7 +44,7 @@ export function openDb(dataDir: string, file = 'monitor.db') {
   if (dataDir !== ':memory:') mkdirSync(dataDir, { recursive: true });
   const db = new DatabaseSync(dataDir === ':memory:' ? ':memory:' : join(dataDir, file));
   db.exec(SCHEMA);
-  for (const col of ['tags TEXT', 'stats TEXT']) { try { db.exec(`ALTER TABLE watchlist ADD COLUMN ${col}`); } catch { /* exists */ } }
+  for (const col of ['tags TEXT', 'stats TEXT', 'recent_trades INTEGER']) { try { db.exec(`ALTER TABLE watchlist ADD COLUMN ${col}`); } catch { /* exists */ } }
   const now = () => new Date().toISOString();
 
   return {

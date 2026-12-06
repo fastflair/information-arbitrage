@@ -42,6 +42,8 @@
     "realtime": true,
     "intervalMinutes": 10,
     "watchlistRefreshHours": 24,
+    "minRecentTrades": 2,
+    "recentTradeDays": 30,
     "leaderboardPeriods": [
       "DAY",
       "WEEK",
