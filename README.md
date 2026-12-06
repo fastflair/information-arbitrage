@@ -199,6 +199,28 @@ The backtest only acts on information available at the time, so nothing is bough
 Each is measured 20 and 60 trading days later, in raw terms and relative to SPY. Costs are excluded. Results are saved to `data/backtest-<date>.json`.
 Treat small samples (n < 100) as anecdotes. Backfilled trades are scored but never alerted.
 
+### Candidate rankings
+
+The dashboard panel (and `node --experimental-strip-types src/main.ts highlights`) ranks every stock an insider (Form 4) or member of Congress bought within `dips.lookbackDays` by **price setup + catalyst** (0–100), with an assessment and a write-up for each.
+
+| Setup | Rule (defaults in `dips.highlights`) | Assessment |
+|---|---|---|
+| Momentum | ≥ 5% above a buyer's entry from the last 45 days, above a rising 20-day average and the 50-day, ≤ 15% above the 20-day | Buy candidate* |
+| Reversal | a buyer from the last 45 days bought within 30% of the 90-day low, and the price is now ≥ 5% above that entry and above its 20-day (the 50-day may still be falling) | Buy candidate* |
+| Bounce | ≥ 3% off its 20-day low, above its 20-day, within 3% of its 50-day or above it, below 80% of its 90-day range | Buy candidate* |
+| Turning | bounced and above the 20-day, but more than 3% under the 50-day | Watch |
+| Near top | top 20% of its 90-day range, or more than 8% above its 20-day | Watch |
+| Falling | under its 20-day, or less than 3% off its low | Pass |
+| Flat | less than 15% from 90-day low to high | Pass |
+
+\* only with a catalyst of 30+ (`minBuyCatalyst`), otherwise Watch. Catalyst = distinct buyers ×20 + half the best original score + 10 when the price is back above a buyer's entry + 10 per watched Polymarket wallet trading markets that name the company − 5 per sale. Score = setup points (momentum 45, reversal 45, bounce 40, turning 22, near top 18, falling 6, flat 0) + up to 10 for a rising 20-day + half the catalyst (max 45).
+
+Each row opens to *why it's here* (who bought, how much, when), *why this call* (close vs the buyer's average entry, the 20/50-day averages, the 90-day range), *what would change the call* (the price levels that would end or confirm the setup), links, and a **Research** button that pulls recent headlines, the company's SEC filings and a short AI read of the business catalyst and main risk (cached 24 h).
+
+These are chart-reading rules, not a backtested strategy: nothing here alerts or trades.
+
+**Form 4 history.** The live Form 4 bot only sees filings from when it started. To rank insider buys from before that, run `node --experimental-strip-types src/main.ts backfill form4 90` once: it reads every Form 4 in EDGAR's daily indexes (about 1,000 a day, ~5 minutes per day of history at ~4 requests/second), newest first, through the same filters as the live bot. It is resumable, and stored buys are scored but never alerted.
+
 ## FDA early signals: device clearances before the market notices (unvalidated)
 
 The idea: FDA publishes 510(k) and De Novo clearances in its own database, sometimes before the company announces

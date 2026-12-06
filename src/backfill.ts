@@ -7,6 +7,8 @@ import { createLlm } from './lib/llm.ts';
 import { houseIndex, readHousePtr } from './bots/congress.ts';
 import { loadMembers, type Member } from './data/committees.ts';
 import { scoreSignal } from './bots/convergence.ts';
+import { form4Rejects, form4Signal, parseForm4 } from './bots/form4.ts';
+import { getText } from './lib/http.ts';
 
 export async function backfillHouse(ctx0: Ctx, years: number[], opts: { limit: number; concurrency: number; budget?: number }): Promise<void> {
   const ctx: Ctx = opts.budget ? { ...ctx0, llm: createLlm({ apiKey: ctx0.secrets.openaiKey, model: ctx0.secrets.openaiModel, db: ctx0.db, dailyTokenBudget: opts.budget }) } : ctx0;
@@ -43,4 +45,63 @@ export async function backfillHouse(ctx0: Ctx, years: number[], opts: { limit: n
   };
   await Promise.all(Array.from({ length: opts.concurrency }, worker));
   log(`backfill done: ${done} PTRs, ${trades} qualifying trades stored, ${failed} failed, ${db.tokensToday() - tokens0} LLM tokens`);
+}
+
+/** Pure: the Form 4 filings in one EDGAR daily form index (`form.YYYYMMDD.idx`), one per accession. */
+export function parseFormIndex(idx: string): Array<{ accession: string; cik: string; date: string; path: string }> {
+  const out = new Map<string, { accession: string; cik: string; date: string; path: string }>();
+  for (const line of idx.split('\n')) {
+    const m = /^4\s+.*?\s(\d+)\s+(\d{8})\s+(edgar\/data\/\d+\/(\d{10}-\d{2}-\d{6})\.txt)/.exec(line);
+    if (m) out.set(m[4], { accession: m[4], cik: m[1], date: `${m[2].slice(0, 4)}-${m[2].slice(4, 6)}-${m[2].slice(6)}`, path: m[3] });
+  }
+  return [...out.values()];
+}
+
+/**
+ * Form 4 history: every Form 4 filed in the last `days`, newest day first, through the same filters as the live bot.
+ * Kept buys are stored as backfill (scored, never alerted). Resumable: filings already read are skipped.
+ * About 1,000 Form 4s a day at ~4 requests a second: ~4–5 minutes per day of history.
+ */
+export async function backfillForm4(ctx: Ctx, days: number): Promise<void> {
+  const { db, sec, log, cfg } = ctx;
+  if (!sec.enabled) throw new Error('SEC_USER_AGENT is not set (SEC blocks undeclared tools).');
+  const ua = { userAgent: sec.userAgent, retries: 2 };
+  const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  let read = 0, kept = 0;
+  for (let d = 0; d <= days; d++) {
+    const day = new Date(Date.now() - d * 86_400_000);
+    const dow = day.getUTCDay();
+    if (dow === 0 || dow === 6) continue;
+    const ymd = day.toISOString().slice(0, 10).replace(/-/g, '');
+    let list: ReturnType<typeof parseFormIndex>;
+    try { list = parseFormIndex(await getText(`https://www.sec.gov/Archives/edgar/daily-index/${ymd.slice(0, 4)}/QTR${Math.floor((day.getUTCMonth()) / 3) + 1}/form.${ymd}.idx`, ua)); }
+    catch { continue; } // holiday, or not published yet
+    const todo = list.filter((f) => !db.isSeen('form4', f.accession));
+    let dayKept = 0;
+    for (const f of todo) {
+      try {
+        const txt = await getText(`https://www.sec.gov/Archives/${f.path}`, ua);
+        await sleep(100); // ~4 req/s, leaving room for the live service under SEC's 10/s
+        const xml = /<XML>([\s\S]*?)<\/XML>/i.exec(txt)?.[1] ?? '';
+        const p = xml ? parseForm4(xml) : null;
+        read++;
+        if (p && !form4Rejects(p, cfg.form4).length) {
+          const indexUrl = `https://www.sec.gov/Archives/edgar/data/${f.cik}/${f.accession.replace(/-/g, '')}/${f.accession}-index.htm`;
+          const s = form4Signal(p, f.accession, indexUrl, f.date, await sec.sectorForCik(p.issuerCik).catch(() => null));
+          s.detectedAt = `${f.date}T12:00:00.000Z`;
+          s.data.backfill = true;
+          if (db.addSignal(s)) {
+            const related = db.tickerBuys(s.ticker!, new Date(Date.parse(s.filedDate) - 30 * 86_400_000).toISOString()).filter((x) => x.id !== s.id && x.filedDate <= s.filedDate);
+            const { score, reasons } = scoreSignal(s, { related, prioritySectors: cfg.prioritySectors, clusterDays: cfg.form4.clusterDays });
+            db.setScore(s.id, score, reasons);
+            db.markAlerted(s.id); // history: never alert
+            kept++; dayKept++;
+          }
+        }
+        db.markSeen('form4', f.accession);
+      } catch (e) { log(`form4 backfill: ${f.accession} failed: ${(e as Error).message}`); }
+    }
+    log(`form4 backfill: ${ymd} · ${list.length} Form 4s (${todo.length} unread) · ${dayKept} open-market buys kept · total ${read} read, ${kept} kept`);
+  }
+  log(`form4 backfill done: ${read} filings read, ${kept} open-market buys stored`);
 }

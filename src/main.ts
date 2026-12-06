@@ -21,13 +21,14 @@ import { buildDigest } from './digest.ts';
 import { serveCappz } from './cappz/server.ts';
 import { loadMarket, paperLoop, snapshot } from './mm/paper.ts';
 import { loadWatchlist, refreshWatchlist } from './bots/whales.ts';
-import { backfillHouse } from './backfill.ts';
+import { backfillForm4, backfillHouse } from './backfill.ts';
 import { runBacktest } from './backtest.ts';
 import { startDashboard } from './dashboard/server.ts';
 import { createPolyUs } from './polyus/client.ts';
 import { analyzeRecord, listedCompanies, loadFdaFile } from './bots/fda.ts';
 import { scoreSignal } from './bots/convergence.ts';
 import { formatBrief } from './bots/brief.ts';
+import { refreshHighlights } from './bots/highlights.ts';
 
 
 
@@ -69,7 +70,7 @@ switch (cmd) {
     console.log(JSON.stringify(await buildDigest(ctx, { kind: 'digest', hours: Number(args[0]) || 24, minScore: args[1] !== undefined ? Number(args[1]) : undefined }, { includeCongress: true, summarize: args.includes('--summary') }), null, 2));
     break;
   case 'dashboard':
-    startDashboard(ctx, Number(flag('port', String(ctx.cfg.dashboard.port))));
+    startDashboard(ctx, Number(flag('port', String(ctx.cfg.dashboard.port))), ctx.cfg.dashboard.host ?? '127.0.0.1', args.includes('--public'));
     break;
   case 'serve':
     await serveCappz(ctx);
@@ -84,9 +85,18 @@ switch (cmd) {
     break;
   }
   case 'backfill': {
-    if (args[0] !== 'house') throw new Error('Usage: backfill house <year…> [--limit N] [--concurrency N] [--budget TOKENS]');
+    if (args[0] === 'form4') { await backfillForm4(ctx, Number(args[1] ?? flag('days', '90')) || 90); break; }
+    if (args[0] !== 'house') throw new Error('Usage: backfill house <year…> [--limit N] [--concurrency N] [--budget TOKENS] | backfill form4 [days]');
     const years = args.slice(1).filter((a) => /^\d{4}$/.test(a)).map(Number);
     await backfillHouse(ctx, years.length ? years : [new Date().getUTCFullYear()], { limit: Number(flag('limit', '100000')), concurrency: Number(flag('concurrency', '4')), budget: Number(flag('budget', '0')) || undefined });
+    break;
+  }
+  case 'highlights': {
+    for (const h of await refreshHighlights(ctx)) {
+      const b = h.buys[0], sh = h.shape;
+      console.log(`${h.setup.padEnd(9)} $${h.ticker.padEnd(6)} ${h.company.slice(0, 22).padEnd(22)} $${sh.last.toFixed(2).padStart(8)}  range ${String(sh.rangePct).padStart(5)}%  pos ${sh.pos.toFixed(2)}  vs20d ${String(sh.vsMa20Pct).padStart(5)}%  vs50d ${String(sh.vsMa50Pct ?? '—').padStart(5)}%  catalyst ${String(h.catalyst).padStart(3)}  ${h.why}`);
+      console.log(`          ${h.buys.length} buy(s): ${b.actor} ${b.date} @ ${b.entry ?? '?'} (${b.vsEntryPct ?? '?'}% now)${h.whale.wallets ? ` · ${h.whale.wallets} watched wallet(s) on ${h.whale.markets.length} market(s)` : ''}${h.sells ? ` · ${h.sells} sell(s)` : ''}`);
+    }
     break;
   }
   case 'backtest':

@@ -26,7 +26,7 @@ export interface AppConfig {
     minScore: number; contestedLookbackHours: number; alertSportsAndCrypto: boolean; excludeSlugPrefixes: string[];
     fresh: { enabled: boolean; minUsd: number; maxPrice: number; maxPriorTrades: number };
   };
-  dips: { enabled: boolean; intervalMinutes: number; lookbackDays: number; minDipPct: number; maxDipPct: number; reboundPct: number; sources: string[]; minOriginalScore: number };
+  dips: { enabled: boolean; intervalMinutes: number; lookbackDays: number; minDipPct: number; maxDipPct: number; reboundPct: number; sources: string[]; minOriginalScore: number; highlights?: Partial<{ windowDays: number; minRangePct: number; nearTopPos: number; maxAboveMa20Pct: number; minBouncePct: number; ma50TolPct: number; momentumDays: number; minAboveEntryPct: number; maxMomentumAboveMa20Pct: number; minBuyCatalyst: number; maxEntryAboveLowPct: number }> };
   llm: { dailyTokenBudget: number };
   dashboard: { enabled: boolean; port: number; host: string };
   fda: {

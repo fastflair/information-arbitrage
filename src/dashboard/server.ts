@@ -1,4 +1,8 @@
 /**
+ * Public read-only mode: requests that arrive through a Cloudflare tunnel (they carry `cf-connecting-ip`) can view
+ * everything already computed, but cannot start new AI research (LLM spend), and live look-ups (trade review, wallet
+ * drill-down) share a small hourly budget. Local requests (no such header) keep every feature.
+ *
  * Local live dashboard: GET / (page), GET /api/state (snapshot), GET /api/wallet?address=0x… (drill-down), GET /api/events (Server-Sent Events tailing the
  * shared event log). Reads SQLite only, so it works beside `run`, `serve` or cron. Binds to 127.0.0.1 by default.
  */
@@ -10,15 +14,27 @@ import { isWallet, walletDetail } from './wallet.ts';
 import { tagRecentMarkets } from '../data/marketTags.ts';
 import { reviewSignal } from '../data/relatedMarkets.ts';
 import { researchOne, researchSome } from '../bots/fdaResearch.ts';
+import { cachedResearch, researchStock } from '../bots/stockResearch.ts';
+import type { Highlight } from '../bots/highlights.ts';
 
-export function startDashboard(ctx: Ctx, port = ctx.cfg.dashboard?.port ?? 8788, host = ctx.cfg.dashboard?.host ?? '127.0.0.1') {
+/** `publicOnly`: every request is treated as public and no background jobs run (for a second, internet-facing instance). */
+export function startDashboard(ctx: Ctx, port = ctx.cfg.dashboard?.port ?? 8788, host = ctx.cfg.dashboard?.host ?? '127.0.0.1', publicOnly = false) {
   const page = new URL('./index.html', import.meta.url);
+  // Public visitors: live look-ups share PUBLIC_LOOKUPS_PER_HOUR; at most PUBLIC_STREAMS open event streams.
+  const PUBLIC_LOOKUPS_PER_HOUR = 60, PUBLIC_STREAMS = 40;
+  let lookups: number[] = [], streams = 0;
+  const lookupAllowed = () => { const now = Date.now(); lookups = lookups.filter((t) => now - t < 3_600_000); if (lookups.length >= PUBLIC_LOOKUPS_PER_HOUR) return false; lookups.push(now); return true; };
   createServer(async (req, res) => {
     try {
       const url = new URL(req.url ?? '/', 'http://localhost');
+      const isPublic = publicOnly || !!req.headers['cf-connecting-ip'];
+      const deny = (code: number, msg: string) => { res.writeHead(code, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' }); return res.end(msg); };
+      if (isPublic && (url.pathname === '/api/review' || url.pathname === '/api/wallet') && !lookupAllowed())
+        return deny(429, 'The public page has used its live look-ups for this hour. Try again later.');
       if (url.pathname === '/' || url.pathname === '/index.html') {
-        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
-        return res.end(await readFile(page));
+        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' });
+        const html = await readFile(page, 'utf8');
+        return res.end(isPublic ? html.replace("<script>\n'use strict';", "<script>\n'use strict';\nwindow.PUBLIC_VIEW = true;") : html);
       }
       if (url.pathname === '/api/state') {
         res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
@@ -45,15 +61,27 @@ export function startDashboard(ctx: Ctx, port = ctx.cfg.dashboard?.port ?? 8788,
         res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
         return res.end(body);
       }
+      if (url.pathname === '/api/stock') {
+        const t = (url.searchParams.get('t') ?? '').toUpperCase();
+        const h = ctx.db.kvGet<{ list: Highlight[] }>('highlights')?.list.find((x) => x.ticker === t);
+        if (!h) { res.writeHead(404, { 'content-type': 'text/plain' }); return res.end('not a ranked stock'); }
+        if (isPublic) { const hit = cachedResearch(ctx, t); if (!hit) return deny(403, 'Research runs on the private dashboard only.'); res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); return res.end(JSON.stringify(hit)); }
+        const body = JSON.stringify(await researchStock(ctx, h, url.searchParams.get('refresh') === '1'));
+        res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
+        return res.end(body);
+      }
       if (url.pathname === '/api/fda') {
         const k = (url.searchParams.get('k') ?? '').toUpperCase();
         if (!/^(K|DEN)\d{6}$/.test(k)) { res.writeHead(400, { 'content-type': 'text/plain' }); return res.end('k must be a K or DEN number'); }
-        const view = await researchOne(ctx, k, url.searchParams.get('refresh') === '1');
+        const view = isPublic ? ctx.db.kvGet<Awaited<ReturnType<typeof researchOne>>>(`fda:research:${k}`, 86_400_000) : await researchOne(ctx, k, url.searchParams.get('refresh') === '1');
+        if (!view && isPublic) return deny(403, 'Not researched yet: new research runs on the private dashboard only.');
         if (!view) { res.writeHead(404, { 'content-type': 'text/plain' }); return res.end('not a stored clearance from a listed company'); }
         res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
         return res.end(JSON.stringify(view));
       }
       if (url.pathname === '/api/events') {
+        if (isPublic && streams >= PUBLIC_STREAMS) return deny(503, 'Too many viewers right now.');
+        if (isPublic) { streams++; req.on('close', () => streams--); }
         res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive' });
         let last = Number(req.headers['last-event-id'] ?? url.searchParams.get('after') ?? ctx.db.maxEventId() - 60);
         const tick = () => {
@@ -68,7 +96,8 @@ export function startDashboard(ctx: Ctx, port = ctx.cfg.dashboard?.port ?? 8788,
     } catch (e) {
       res.writeHead(500, { 'content-type': 'text/plain' }); res.end((e as Error).message);
     }
-  }).listen(port, host, () => ctx.log(`dashboard: http://${host === '0.0.0.0' ? 'localhost' : host}:${port}`));
+  }).listen(port, host, () => ctx.log(`dashboard${publicOnly ? ' (public, read-only)' : ''}: http://${host === '0.0.0.0' ? 'localhost' : host}:${port}`));
+  if (publicOnly) return; // the main instance does the background work
   // Topic tags for the stocks/crypto panel: a few free Gamma lookups per minute, only for events not seen before.
   let tagging = false;
   const tag = async () => { if (tagging) return; tagging = true; try { await tagRecentMarkets(ctx); } catch { /* next pass */ } finally { tagging = false; } };

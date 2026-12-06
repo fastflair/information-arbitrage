@@ -7,6 +7,7 @@ import type { MarketCategory } from '../data/marketTags.ts';
 import { priceSource } from '../data/prices.ts';
 import { paperSummary } from '../bots/fdaPaper.ts';
 import { candidatesForState, fdaView } from '../bots/fdaResearch.ts';
+import { cachedResearch } from '../bots/stockResearch.ts';
 import { BOTS, botEnabled, botIntervalMs } from '../pipeline.ts';
 
 const iso = (msAgo: number) => new Date(Date.now() - msAgo).toISOString();
@@ -101,6 +102,7 @@ export function buildState(ctx: Ctx) {
     funnel, timeline, heat, noise, bots,
     congress: funnel.filter((s) => s.family === 'congress').slice(0, 14),
     dips: funnel.filter((s) => s.source === 'dip').slice(0, 10),
+    highlights: (() => { const h = db.kvGet<{ list: Array<{ ticker: string }> }>('highlights'); return h ? { ...h, list: h.list.map((x) => ({ ...x, research: cachedResearch(ctx, x.ticker) })) } : null; })(),
     finance: { markets: finMarkets, taggedEvents: finTagged },
     fda,
     whales: { signals: funnel.filter((s) => s.source === 'whale').slice(0, 10), trades: whaleTrades, watchlist: watchlist.slice(0, 40).map((w) => ({ wallet: w.wallet, name: w.name, rank: w.rank, tags: w.tags, pnl: w.pnl, winRate: w.stats?.winRate ?? null, edge: w.stats?.edge ?? null, resolved: w.stats?.closed ?? null, expected: w.stats?.expectedWinRate ?? w.stats?.avgEntry ?? null, z: w.stats?.z ?? null, edgeLow: w.stats?.edgeLow ?? null, recentTrades: w.recentTrades ?? null })) },

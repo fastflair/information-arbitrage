@@ -34,6 +34,7 @@ export function createSec(db: DB, userAgent: string) {
     enabled: !!userAgent,
     userAgent,
     sicFor,
+    async cikFor(ticker: string) { return userAgent ? ((await tickerMap())[ticker.toUpperCase().replace('.', '-')] ?? null) : null; },
     async sectorForCik(cik: number | string) { const s = await sicFor(cik); return sectorForSic(s?.sic); },
     async sectorForTicker(ticker: string) {
       if (!userAgent) return null;
