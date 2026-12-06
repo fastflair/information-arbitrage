@@ -1,6 +1,6 @@
 /** fetch with a timeout, retries on 429/5xx, and a per-host minimum gap (SEC allows 10 req/s; we stay well under). */
 
-const GAP_MS: Record<string, number> = { 'www.sec.gov': 150, 'data.sec.gov': 150, 'efdsearch.senate.gov': 500, 'disclosures-clerk.house.gov': 250 };
+const GAP_MS: Record<string, number> = { 'data.alpaca.markets': 310, 'www.sec.gov': 150, 'data.sec.gov': 150, 'efdsearch.senate.gov': 500, 'disclosures-clerk.house.gov': 250 };
 const lastHit = new Map<string, number>();
 const DEFAULT_UA = 'information-arbitrage/0.1';
 

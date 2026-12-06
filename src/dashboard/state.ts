@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import type { Ctx } from '../context.ts';
 import { loadWatchlist } from '../bots/whales.ts';
 import type { MarketCategory } from '../data/marketTags.ts';
+import { priceSource } from '../data/prices.ts';
 import { BOTS, botEnabled, botIntervalMs } from '../pipeline.ts';
 
 const iso = (msAgo: number) => new Date(Date.now() - msAgo).toISOString();
@@ -97,7 +98,7 @@ export function buildState(ctx: Ctx) {
     history, backtest,
     costs: [
       { feed: 'SEC EDGAR (Form 4)', cost: 0 }, { feed: 'House Clerk PTRs', cost: 0 }, { feed: 'Senate eFD', cost: 0 },
-      { feed: 'Polymarket stream + API', cost: 0 }, { feed: 'Yahoo daily prices', cost: 0 }, { feed: 'congress-legislators', cost: 0 },
+      { feed: 'Polymarket stream + API', cost: 0 }, { feed: priceSource() === 'alpaca' ? 'Alpaca stock prices' : 'Yahoo daily prices', cost: 0 }, { feed: 'congress-legislators', cost: 0 },
     ],
   };
 }

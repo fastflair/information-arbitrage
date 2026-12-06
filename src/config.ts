@@ -29,6 +29,7 @@ export interface AppConfig {
   dips: { enabled: boolean; intervalMinutes: number; lookbackDays: number; minDipPct: number; maxDipPct: number; reboundPct: number; sources: string[]; minOriginalScore: number };
   llm: { dailyTokenBudget: number };
   dashboard: { enabled: boolean; port: number; host: string };
+  related: { maxMarkets: number; eventsPerQuery: number; sectorQueries: Record<string, string[]> };
   cappz: { port: number; host: string; includeCongress: boolean; offer: Record<string, unknown> };
   mm: { gamma: number; kappa: number; orderSize: number; maxInventory: number; feeRate: number; refreshSeconds: number };
 }

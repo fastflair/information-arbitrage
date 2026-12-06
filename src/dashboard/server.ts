@@ -8,6 +8,7 @@ import type { Ctx } from '../context.ts';
 import { buildState } from './state.ts';
 import { isWallet, walletDetail } from './wallet.ts';
 import { tagRecentMarkets } from '../data/marketTags.ts';
+import { reviewSignal } from '../data/relatedMarkets.ts';
 
 export function startDashboard(ctx: Ctx, port = ctx.cfg.dashboard?.port ?? 8788, host = ctx.cfg.dashboard?.host ?? '127.0.0.1') {
   const page = new URL('./index.html', import.meta.url);
@@ -26,6 +27,20 @@ export function startDashboard(ctx: Ctx, port = ctx.cfg.dashboard?.port ?? 8788,
         const address = url.searchParams.get('address') ?? '';
         if (!isWallet(address)) { res.writeHead(400, { 'content-type': 'text/plain' }); return res.end('address must be a 0x wallet'); }
         const body = JSON.stringify(await walletDetail(ctx, address, url.searchParams.get('cursor') ?? undefined));
+        res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
+        return res.end(body);
+      }
+      if (url.pathname === '/api/trades') {
+        const ticker = (url.searchParams.get('ticker') ?? '').toUpperCase().trim();
+        if (!/^[A-Z][A-Z0-9.\-]{0,9}$/.test(ticker)) { res.writeHead(400, { 'content-type': 'text/plain' }); return res.end('ticker required'); }
+        const rows = ctx.db.raw.prepare("SELECT id, source, actor, role, event_date, filed_date, usd_min, usd_max, score, side FROM signals WHERE ticker = ? AND source IN ('house', 'senate', 'form4') ORDER BY event_date DESC LIMIT 100").all(ticker);
+        res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
+        return res.end(JSON.stringify(rows));
+      }
+      if (url.pathname === '/api/review') {
+        const s = ctx.db.getSignal(url.searchParams.get('id') ?? '');
+        if (!s || !s.ticker) { res.writeHead(404, { 'content-type': 'text/plain' }); return res.end('no stock signal with that id'); }
+        const body = JSON.stringify(await reviewSignal(ctx, s));
         res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
         return res.end(body);
       }

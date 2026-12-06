@@ -132,6 +132,9 @@
   tr.detail td { background: var(--surface-2); padding: 4px 8px 8px; }
   .wname { cursor: pointer; text-decoration: underline; text-decoration-color: var(--axis); }
   .wname:hover { text-decoration-color: var(--ink-2); }
+  .rv-chart { width: 100%; height: 170px; display: block; }
+  .rv-chart text { font: 10px var(--sans); fill: var(--ink-2); }
+  .badge.co { border-color: var(--form4); color: var(--ink); }
   /* Wallet drawer */
   #drawerBack { position: fixed; inset: 0; background: rgba(4,6,10,.6); z-index: 20; display: none; }
   #drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(760px, 96vw); background: var(--surface); border-left: 1px solid var(--axis); z-index: 21; transform: translateX(100%); transition: transform .18s ease-out; overflow-y: auto; padding: 16px 18px 28px; }
@@ -213,7 +216,8 @@
     <div id="timeline"></div>
   </section>
   <section class="card span-3">
-    <h2>Congress radar <span class="sub">House PTR · Senate eFD</span></h2>
+    <h2>Congress radar <span class="sub">click a trade to review it</span></h2>
+    <form id="tickerForm" style="display:flex;gap:6px;margin-bottom:8px"><input id="tickerIn" aria-label="Ticker" placeholder="Ticker, e.g. MSFT" autocomplete="off" style="flex:1;min-width:0;background:var(--surface-2);color:var(--ink);border:1px solid var(--hair);border-radius:6px;padding:4px 8px;font:12px var(--sans)"><button class="tog" type="submit">Find trades</button></form>
     <div class="scroll" style="max-height:300px" id="congress"></div>
   </section>
   <section class="card span-3">
@@ -478,7 +482,9 @@ function renderSelected() {
       el('span', { class: 'lbl', title: p.label }, p.label),
       el('div', { class: 'bd-axis' }, el('div', { class: 'bd-bar', style: p.v >= 0 ? `left:30%;width:${(p.v / max) * 70}%;background:var(--pos);border-radius:0 4px 4px 0` : `right:70%;width:${(-p.v / max) * 30}%;background:var(--neg);border-radius:4px 0 0 4px` })),
       el('span', { class: 'num', style: 'text-align:right;font-variant-numeric:tabular-nums' }, (p.v > 0 ? '+' : '') + p.v)))),
-    q.link ? el('div', { style: 'margin-top:10px' }, el('a', { href: q.link, target: '_blank', rel: 'noopener noreferrer' }, 'Official filing / market ↗')) : null,
+    el('div', { style: 'margin-top:10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap' },
+      q.ticker ? el('button', { class: 'tog', onclick: () => openReview(q.id) }, 'Review trade · related markets') : null,
+      q.link ? el('a', { href: q.link, target: '_blank', rel: 'noopener noreferrer' }, 'Official filing / market ↗') : null),
   );
 }
 
@@ -567,7 +573,7 @@ function renderCongress(s) {
   if (!s.congress.length) return $('congress').replaceChildren(el('div', { class: 'empty' }, 'No congressional trades in 7 days.'));
   $('congress').replaceChildren(el('table', {}, el('tbody', {}, s.congress.map((x) => {
     const match = (x.reasons || []).some((r) => /committee oversees/.test(r));
-    return el('tr', { class: 'clickable', onclick: () => select(x) },
+    return el('tr', { class: 'clickable', title: 'Review this trade', onclick: () => { select(x); openReview(x.id); } },
       el('td', { class: 'mute' }, hhmm(x.at)),
       el('td', {}, el('div', {}, el('b', {}, x.ticker ? `$${x.ticker}` : '—'), ` ${x.actor}`), el('div', { style: 'color:var(--ink-3);font-size:11px' }, `${range(x.usdMin, x.usdMax)} · ${(x.role || '').slice(0, 40)}`)),
       el('td', { class: 'num' }, match ? el('span', { class: 'badge pass' }, '★ committee') : el('span', { class: 'badge' }, x.source === 'house' ? 'PTR' : 'eFD'), el('div', { style: 'margin-top:3px' }, x.score)));
@@ -619,7 +625,7 @@ function addLog(e, fresh = true) {
 }
 function renderDips(s) {
   if (!s.dips.length) return $('dips').replaceChildren(el('div', { class: 'empty' }, 'No dip-and-turn setups right now.'));
-  $('dips').replaceChildren(el('table', {}, el('tbody', {}, s.dips.map((x) => el('tr', { class: 'clickable', onclick: () => select(x) },
+  $('dips').replaceChildren(el('table', {}, el('tbody', {}, s.dips.map((x) => el('tr', { class: 'clickable', title: 'Review this trade', onclick: () => { select(x); openReview(x.id); } },
     el('td', {}, el('b', {}, `$${x.ticker}`), el('div', { style: 'color:var(--ink-3);font-size:11px' }, x.actor)),
     el('td', { class: 'mute' }, (x.reasons.find((r) => /below the buyer/.test(r)) || '').replace(/^\+\d+\s/, '')),
     el('td', { class: 'num' }, x.score))))));
@@ -740,6 +746,95 @@ function renderFinance(s) {
   $('finance').replaceChildren(el('table', {}, el('thead', {}, el('tr', {}, el('th', {}, 'Market · outcome'), el('th', { class: 'num' }, 'Net USD'))), body),
     el('div', { style: 'color:var(--ink-3);font-size:11px;margin-top:8px' }, 'Topics from Polymarket’s own event tags. Net = buys − sells by watched wallets. 5- and 15-minute crypto up/down markets are left out. Click a row for the trades, a name for the wallet.'));
 }
+
+// ── stock-trade review: the trade, the stock since, and related Polymarket markets (display-only) ──────
+const pctTxt = (v) => v == null ? '—' : `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(1)}%`;
+const oddsTxt = (p) => p == null ? '—' : `${Math.round(p * 100)}%`;
+function stockChart(r) {
+  const data = r.stock.series; if (data.length < 2) return el('div', { class: 'empty' }, 'No price history.');
+  const W = 700, H = 170, pl = 44, pr = 8, pt = 10, pb = 22;
+  const cs = data.map((d) => d.c), lo = Math.min(...cs), hi = Math.max(...cs), span = hi - lo || 1;
+  const x = (i) => pl + (i / (data.length - 1)) * (W - pl - pr), y = (c) => pt + (1 - (c - lo) / span) * (H - pt - pb);
+  const svg = sv('svg', { class: 'rv-chart', viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'none', role: 'img', 'aria-label': `${r.ticker} daily close since the trade` });
+  for (const v of [lo, (lo + hi) / 2, hi]) { svg.append(sv('line', { x1: pl, x2: W - pr, y1: y(v), y2: y(v), stroke: css('--grid') })); svg.append(sv('text', { x: pl - 6, y: y(v) + 3, 'text-anchor': 'end' }, `$${v.toFixed(v < 10 ? 2 : 0)}`)); }
+  const mark = (date, label) => { const i = data.findIndex((d) => d.d >= date); if (i < 0) return; svg.append(sv('line', { x1: x(i), x2: x(i), y1: pt, y2: H - pb, stroke: css('--axis'), 'stroke-dasharray': '3 3' })); svg.append(sv('text', { x: x(i) + 4, y: pt + 9 }, label)); };
+  mark(r.tradeDate, 'trade'); if (r.disclosed !== r.tradeDate) mark(r.disclosed, 'disclosed');
+  svg.append(sv('path', { d: data.map((d, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(d.c).toFixed(1)}`).join(''), fill: 'none', stroke: css('--congress'), 'stroke-width': 2, 'vector-effect': 'non-scaling-stroke' }));
+  svg.append(sv('text', { x: pl, y: H - 6 }, data[0].d)); svg.append(sv('text', { x: W - pr, y: H - 6, 'text-anchor': 'end' }, data.at(-1).d));
+  const dot = sv('circle', { r: 4, fill: css('--congress'), stroke: css('--surface'), 'stroke-width': 2, style: 'display:none' }); svg.append(dot);
+  const hit = sv('rect', { x: pl, y: 0, width: W - pl - pr, height: H, fill: 'transparent' }); svg.append(hit);
+  hit.addEventListener('pointermove', (ev) => {
+    const b = svg.getBoundingClientRect(), i = Math.max(0, Math.min(data.length - 1, Math.round(((ev.clientX - b.left) / b.width * W - pl) / (W - pl - pr) * (data.length - 1))));
+    dot.setAttribute('cx', x(i)); dot.setAttribute('cy', y(data[i].c)); dot.style.display = '';
+    showTip(ev.clientX, ev.clientY, [el('div', { class: 'v' }, `$${data[i].c}`), el('div', { class: 'k' }, `${data[i].d} · ${pctTxt(r.stock.entry ? (data[i].c / r.stock.entry - 1) * 100 : null)} vs trade-day close`)]);
+  });
+  hit.addEventListener('pointerleave', () => { dot.style.display = 'none'; hideTip(); });
+  return svg;
+}
+async function openReview(id) {
+  drawerReturn = document.activeElement;
+  drawer.replaceChildren(el('div', { class: 'empty' }, 'Loading review… (first look-up searches Polymarket and price history, a few seconds)'));
+  drawer.classList.add('open'); drawerBack.style.display = 'block'; drawer.focus();
+  let r;
+  try { const res = await fetch(`api/review?id=${encodeURIComponent(id)}`, { cache: 'no-store' }); if (!res.ok) throw new Error(await res.text()); r = await res.json(); }
+  catch (e) { drawer.replaceChildren(el('button', { class: 'tog', onclick: closeWallet }, '✕ Close'), el('div', { class: 'empty' }, `Could not load review: ${e.message}`)); return; }
+  const kpi = (l, v, sub) => el('div', { class: 'kpi' }, el('div', { class: 'l' }, l), el('div', { class: 'v' }, v), el('div', { class: 's' }, sub || ''));
+  const st = r.stock;
+  drawer.replaceChildren(
+    el('div', { class: 'dw-head' },
+      el('div', { style: 'flex:1;min-width:0' },
+        el('div', { class: 'nm', id: 'dwName' }, `$${r.ticker} · ${r.company}`),
+        el('div', { style: 'color:var(--ink-2)' }, `${r.actor}${r.role ? ' · ' + r.role : ''}`),
+        el('div', { style: 'color:var(--ink-3);font-size:12px;margin-top:4px' }, `${r.amount || range(r.usdMin, r.usdMax)} buy · traded ${r.tradeDate} · disclosed ${r.disclosed}${r.lagDays != null ? ` (${r.lagDays} days later)` : ''} · score ${r.score ?? '—'}`),
+        el('div', { style: 'margin-top:6px' }, (r.sector ? [el('span', { class: 'tag' }, `stock: ${r.sector}`)] : []), r.committeeSectors.map((c) => el('span', { class: 'tag' }, `committee: ${c}`)), ' ',
+          r.link ? el('a', { href: r.link, target: '_blank', rel: 'noopener noreferrer', style: 'font-size:12px' }, 'Filing ↗') : null)),
+      el('button', { class: 'tog', onclick: closeWallet, 'aria-label': 'Close' }, '✕ Close')),
+    el('div', { class: 'dw-stats' },
+      kpi('Trade → disclosure', pctTxt(st.tradeToDisclosurePct), 'move you could not see'),
+      kpi('Since disclosure', pctTxt(st.sinceDisclosurePct), 'what a copier got'),
+      kpi('Since trade', pctTxt(st.sinceTradePct), st.entry ? `from $${st.entry.toFixed(2)} to $${(st.last ?? 0).toFixed(2)}` : ''),
+      kpi('Related markets', fmt(r.markets.length), `${r.markets.filter((m) => m.link === 'company').length} name the company`)),
+    el('h3', {}, `$${r.ticker} daily close since the trade`),
+    stockChart(r),
+    el('h3', {}, 'Related Polymarket markets · odds of the first outcome'),
+    r.markets.length ? el('div', { class: 'scroll' }, el('table', {},
+      el('thead', {}, el('tr', {}, ['Market', 'At trade', 'At disclosure', 'Now', 'Change', 'Whales since'].map((h, i) => el('th', { class: i ? 'num' : '' }, h)))),
+      el('tbody', {}, r.markets.map((m) => {
+        const chg = m.oddsAtTrade != null && m.oddsNow != null ? Math.round((m.oddsNow - m.oddsAtTrade) * 100) : null;
+        const w = m.whales, side = w && Math.abs(w.noNet) > Math.abs(w.yesNet) ? { v: w.noNet, o: 'other side' } : { v: w?.yesNet ?? 0, o: m.outcome };
+        const wTxt = !w ? '—' : `${side.v >= 0 ? '+' : '−'}${usd(Math.abs(side.v))} ${side.o}`;
+        return el('tr', {},
+          el('td', {}, el('div', {}, el('span', { class: 'badge' + (m.link === 'company' ? ' co' : '') }, m.link), ' ', marketLink(m.question, m.slug, 70)),
+            el('div', { style: 'color:var(--ink-3);font-size:11px' }, `${m.why}${m.endDate ? ' · ends ' + m.endDate : ''}`)),
+          el('td', { class: 'num' }, m.listedAfterTrade ? el('span', { title: 'Market opened after the trade date', style: 'color:var(--ink-3)' }, 'new') : oddsTxt(m.oddsAtTrade)),
+          el('td', { class: 'num' }, oddsTxt(m.oddsAtDisclosure)), el('td', { class: 'num' }, oddsTxt(m.oddsNow)),
+          el('td', { class: 'num' }, chg == null ? '—' : `${chg > 0 ? '▲ +' : chg < 0 ? '▼ −' : ''}${Math.abs(chg)} pts`),
+          el('td', { class: 'num' }, wTxt, w ? el('div', { style: 'color:var(--ink-3);font-size:11px' }, `${w.wallets} wallet trade${w.wallets === 1 ? '' : 's'} · since ${w.since}`) : null));
+      }))))
+      : el('div', { class: 'empty' }, 'No open Polymarket market relates to this company, its sector or the member’s committees right now.'),
+    el('div', { style: 'color:var(--ink-3);font-size:11px;margin-top:10px;line-height:1.5' },
+      'Review aid only: nothing here changes the score. "Company" markets name the company; "policy" markets come from the stock’s sector and the member’s committees via related.sectorQueries in config/app.json. ',
+      `Odds are daily Polymarket prices; "new" = the market opened after the trade. Whale flow is net buying by watched wallets (archive since ${r.whaleArchiveSince ?? '—'}, kept 30 days). Moving together does not show anyone had information.`),
+  );
+}
+$('tickerForm').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  const t = $('tickerIn').value.trim().toUpperCase(); if (!t) return;
+  drawerReturn = $('tickerIn');
+  drawer.replaceChildren(el('div', { class: 'empty' }, 'Searching…')); drawer.classList.add('open'); drawerBack.style.display = 'block'; drawer.focus();
+  let rows = [];
+  try { const res = await fetch(`api/trades?ticker=${encodeURIComponent(t)}`); if (!res.ok) throw new Error(await res.text()); rows = await res.json(); }
+  catch (e) { drawer.replaceChildren(el('button', { class: 'tog', onclick: closeWallet }, '✕ Close'), el('div', { class: 'empty' }, `Search failed: ${e.message}`)); return; }
+  drawer.replaceChildren(
+    el('div', { class: 'dw-head' }, el('div', { class: 'nm', id: 'dwName', style: 'flex:1' }, `$${t} · insider & Congress trades`), el('button', { class: 'tog', onclick: closeWallet }, '✕ Close')),
+    rows.length ? el('table', { style: 'margin-top:12px' }, el('thead', {}, el('tr', {}, ['Traded', 'Disclosed', 'Who', 'Source', 'Size', 'Score'].map((h, i) => el('th', { class: i >= 4 ? 'num' : '' }, h)))),
+      el('tbody', {}, rows.map((x) => el('tr', { class: 'clickable', title: 'Review this trade', onclick: () => openReview(x.id) },
+        el('td', { style: 'white-space:nowrap' }, (x.event_date || '').slice(0, 10)), el('td', { class: 'mute', style: 'white-space:nowrap' }, (x.filed_date || '').slice(0, 10)),
+        el('td', {}, el('div', {}, x.actor), el('div', { style: 'color:var(--ink-3);font-size:11px' }, (x.role || '').slice(0, 60))),
+        el('td', {}, srcCell(x.source), x.side === 'sell' ? ' · sale' : ''), el('td', { class: 'num' }, range(x.usd_min, x.usd_max)), el('td', { class: 'num' }, x.score ?? '—')))))
+      : el('div', { class: 'empty', style: 'margin-top:12px' }, `No stored insider or congressional trades in $${t}.`),
+    el('div', { style: 'color:var(--ink-3);font-size:11px;margin-top:10px' }, 'Includes the 2025–26 House backfill. Click a trade to review it.'));
+});
 
 // ── data flow: snapshot every 5 s + Server-Sent Events for the live bits ──────────────────────
 let first = true;

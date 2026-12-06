@@ -80,6 +80,11 @@ Logs: `journalctl -u information-arbitrage -f`. Stop: `sudo systemctl stop infor
 **WSL:** needs `systemd=true` under `[boot]` in `/etc/wsl.conf`. Windows starts WSL only when something opens it, so after a Windows reboot either open a WSL terminal
 or add a Task Scheduler "At log on" task running `wsl.exe -d <distro> --exec /bin/true`.
 
+## Stock prices
+
+With `APCA_API_KEY_ID` and `APCA_API_SECRET_KEY` (Alpaca Market Data, free plan works) in `.env`, daily bars and latest prices come from Alpaca
+(split-adjusted; SIP history, falling back to IEX if your plan lacks it). Without them, Yahoo's public endpoint is used.
+
 ## Polymarket US (read-only for now)
 
 Put `POLYMARKET_KEY_ID` and `POLYMARKET_SECRET_KEY` (from polymarket.us/developer) in `.env`, then `node --experimental-strip-types src/main.ts polyus balance`.
@@ -94,6 +99,7 @@ It reads the shared SQLite event log, so it works however the bots are run. Pane
   Faint outer dots are filings dropped as noise today, one dot per filing. Click any dot to open its score breakdown; **Table** shows the same data as a list.
 * **Whale tracker:** click any wallet (or a row in Whale trades) for its open positions, P&L, the signals it was part of, and its full trade history from Polymarket's free public API.
 * **Stocks & crypto bets:** under Whale tracker, watched wallets' trades in markets Polymarket itself tags as crypto, finance/companies or macro (Fed, economy), netted per outcome over 7 days. Filter by topic, click a row for its trades. Tags come from the free Gamma API (cached a week); 5- and 15-minute crypto up/down markets are left out.
+* **Trade review:** click a Congress or dip trade (or search a ticker in Congress radar, history included) for the stock's path from trade to disclosure to today, and related Polymarket markets: ones naming the company, plus policy markets for the stock's sector and the member's committees (`related.sectorQueries` in `config/app.json`), with odds at trade, at disclosure and now, and watched-wallet flow. Display-only: it never changes a score.
 * **Selected signal:** every rule that added or subtracted points (blue adds, red subtracts) and the official filing link.
 * Signals tape, noise filter (kill rate and drop reasons), sector × hour heatmap, 24 h timeline, Congress radar, agents (bot health and stream rate),
   desk log, briefs sent, live whale trades, dip setups, backtest results, and data cost.

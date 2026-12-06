@@ -170,5 +170,78 @@
     "enabled": true,
     "port": 8788,
     "host": "127.0.0.1"
+  },
+  "related": {
+    "_comment": "Stock-trade review (dashboard only, never scored): Polymarket searches per sector. Edit freely.",
+    "maxMarkets": 8,
+    "eventsPerQuery": 2,
+    "sectorQueries": {
+      "defense": [
+        "Iran",
+        "Taiwan",
+        "Ukraine",
+        "NATO",
+        "defense"
+      ],
+      "tech": [
+        "chip export",
+        "antitrust",
+        "AI regulation",
+        "TikTok"
+      ],
+      "energy": [
+        "oil",
+        "OPEC",
+        "gas prices",
+        "Iran"
+      ],
+      "healthcare": [
+        "drug prices",
+        "FDA",
+        "Medicare",
+        "ACA"
+      ],
+      "financials": [
+        "Fed",
+        "Clarity Act",
+        "bank",
+        "recession"
+      ],
+      "realestate": [
+        "Fed",
+        "mortgage",
+        "housing"
+      ],
+      "industrials": [
+        "tariff",
+        "infrastructure",
+        "recession"
+      ],
+      "materials": [
+        "tariff",
+        "copper",
+        "gold"
+      ],
+      "consumer": [
+        "tariff",
+        "recession",
+        "inflation"
+      ],
+      "telecom": [
+        "FCC",
+        "spectrum",
+        "TikTok"
+      ],
+      "transport": [
+        "Boeing",
+        "airline",
+        "tariff"
+      ],
+      "agriculture": [
+        "tariff",
+        "China trade",
+        "farm bill"
+      ]
+    }
   }
 }
