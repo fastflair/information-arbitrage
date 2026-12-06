@@ -1109,7 +1109,7 @@ async function refresh() {
     renderCongress(s); renderAgents(s); renderWatchlist(s); renderFinance(s); renderFda(s); renderTrades(s); renderBriefs(s); renderLog(s); renderDips(s); renderHighlights(s); renderBacktest(s); renderCosts(s);
   } catch (e) { console.warn('state refresh failed', e); }
 }
-refresh(); setInterval(refresh, 5000);
+refresh(); setInterval(refresh, window.PUBLIC_VIEW ? 30000 : 5000); // public visitors: a gentler refresh
 const es = new EventSource('api/events');
 es.addEventListener('log', (m) => addLog(JSON.parse(m.data)));
 es.addEventListener('signal', (m) => { const e = JSON.parse(m.data); pushTape(tapeForSignal(e)); tapeDirty = true; });
