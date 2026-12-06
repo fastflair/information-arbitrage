@@ -1,0 +1,201 @@
+/**
+ * Bot 2 — CONGRESS RADAR. New Periodic Transaction Reports from the House Clerk (index zip + PDFs read by the LLM)
+ * and, only if you enable it and accept its terms yourself, the Senate eFD (HTML).
+ *
+ * LEGAL: 5 U.S.C. § 13107(c) makes it unlawful to use these reports for any commercial purpose other than by
+ * news and communications media for dissemination to the general public. Keep this data for personal research;
+ * the CAPPZ paid service excludes it unless `cappz.includeCongress` is set (get legal advice first).
+ */
+import type { Ctx } from '../context.ts';
+import type { Signal } from '../types.ts';
+import { daysBetween, isoDaysAgo } from '../context.ts';
+import { blocks, text } from '../lib/xml.ts';
+import { unzip } from '../lib/zip.ts';
+import { getBytes, httpFetch } from '../lib/http.ts';
+import { pdfPart } from '../lib/llm.ts';
+import { findMember, loadMembers, type Member } from '../data/committees.ts';
+import { committeeSectors } from '../data/sectors.ts';
+
+// ─── Shared parsing ──────────────────────────────────────────────
+
+/** "$15,001 - $50,000" → [15001, 50000]; "Over $50,000,000" → [50000001, 50000001]. */
+export function parseAmountRange(s: string): [number, number] {
+  const nums = (s.match(/\$?\s*[\d,]+(?:\.\d+)?/g) ?? []).map((x) => Number(x.replace(/[$,\s]/g, ''))).filter((n) => Number.isFinite(n) && n > 0);
+  if (!nums.length) return [0, 0];
+  if (/over|more than|>/i.test(s) && nums.length === 1) return [nums[0] + 1, nums[0] + 1];
+  return [Math.min(...nums), Math.max(...nums)];
+}
+
+/** MM/DD/YYYY → YYYY-MM-DD (passes ISO through). */
+export function usDate(s: string): string {
+  const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(s.trim());
+  return m ? `${m[3]}-${m[1].padStart(2, '0')}-${m[2].padStart(2, '0')}` : s.trim().slice(0, 10);
+}
+
+export interface PtrTransaction { owner: string; asset: string; ticker: string | null; assetType: string; type: string; date: string; notified: string; amount: string }
+
+/** Purchases (and sales if asked) of listed securities only. */
+export function keepPtrTx(t: PtrTransaction, includeSales: boolean, minUsd: number): boolean {
+  const kind = t.type.trim().toUpperCase();
+  const isBuy = kind === 'P' || kind.startsWith('PURCHASE');
+  const isSell = kind.startsWith('S');
+  if (!(isBuy || (includeSales && isSell))) return false;
+  if (!t.ticker || !/^[A-Z][A-Z0-9.\-]{0,6}$/.test(t.ticker.trim().toUpperCase())) return false;
+  if (t.assetType && !/^(ST|OP|stock|option)/i.test(t.assetType.trim())) return false;
+  return parseAmountRange(t.amount)[1] >= minUsd;
+}
+
+function ptrSignal(chamber: 'house' | 'senate', docId: string, idx: number, t: PtrTransaction, filed: string, filer: string, member: Member | null, link: string): Signal {
+  const [lo, hi] = parseAmountRange(t.amount);
+  const kind = t.type.trim().toUpperCase();
+  return {
+    id: `${chamber}:${docId}:${idx}`, source: chamber, detectedAt: new Date().toISOString(), eventDate: t.date, filedDate: filed,
+    actor: filer, role: member?.committeeNames.slice(0, 2).map((n) => n.replace(/^(House|Senate|Joint) (Permanent Select |Select )?Committee on (the )?/, '')).join('; ') || (chamber === 'house' ? 'U.S. Representative' : 'U.S. Senator'),
+    ticker: t.ticker!.trim().toUpperCase(), marketId: null, subject: t.asset, side: kind === 'P' || kind.startsWith('PURCHASE') ? 'buy' : 'sell',
+    usdMin: lo, usdMax: hi, price: null, sector: null, link,
+    data: { docId, owner: t.owner, assetType: t.assetType, amount: t.amount, lagDays: t.date ? daysBetween(t.date, filed) : null, bioguide: member?.bioguide ?? null, committees: member?.committees ?? [], committeeSectors: member ? committeeSectors(member.committees) : [] },
+  };
+}
+
+// ─── House ───────────────────────────────────────────────────────
+
+export interface HouseFiling { docId: string; first: string; last: string; prefix: string; suffix: string; state: string; filingDate: string; year: string }
+
+export function parseHouseIndex(xml: string): HouseFiling[] {
+  return blocks(xml, 'Member')
+    .filter((m) => text(m, 'FilingType') === 'P')
+    .map((m) => ({
+      docId: text(m, 'DocID'), first: text(m, 'First'), last: text(m, 'Last'), prefix: text(m, 'Prefix'), suffix: text(m, 'Suffix'),
+      state: text(m, 'StateDst').slice(0, 2), filingDate: usDate(text(m, 'FilingDate')), year: text(m, 'Year'),
+    }));
+}
+
+const PTR_PROMPT = `You read US House Periodic Transaction Reports (PTRs). Extract every transaction row exactly as written.
+Return JSON: {"filer": string, "transactions": [{"owner": string, "asset": string, "ticker": string|null, "assetType": string,
+"type": "P"|"S"|"S (partial)"|"E", "date": "YYYY-MM-DD", "notified": "YYYY-MM-DD", "amount": string}]}.
+ticker: the symbol in parentheses in the asset name, else null. assetType: the [XX] code (ST stock, OP option, GS govt security...).
+amount: the range text, e.g. "$15,001 - $50,000". If the document is scanned/handwritten and unreadable, return {"transactions": []}.`;
+
+export async function houseIndex(year: number): Promise<HouseFiling[]> {
+  const files = unzip(await getBytes(`https://disclosures-clerk.house.gov/public_disc/financial-pdfs/${year}FD.zip`));
+  const xmlName = [...files.keys()].find((k) => k.toLowerCase().endsWith('.xml'));
+  if (!xmlName) throw new Error('House FD zip has no XML index.');
+  return parseHouseIndex(new TextDecoder().decode(files.get(xmlName)!));
+}
+
+/** Read one PTR PDF with the LLM; null when the PDF does not exist (paper filing). Marks it read either way. */
+export async function readHousePtr(ctx: Ctx, f: HouseFiling, members: Member[]): Promise<Signal[] | null> {
+  const { cfg, db, llm } = ctx;
+  const url = `https://disclosures-clerk.house.gov/public_disc/ptr-pdfs/${f.year}/${f.docId}.pdf`;
+  const res = await httpFetch(url);
+  if (res.status === 404) { db.markSeen('house', f.docId); db.markSeen('house-read', f.docId); return null; }
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const pdf = new Uint8Array(await res.arrayBuffer());
+  const parsed = await llm.json<{ transactions?: PtrTransaction[] }>(PTR_PROMPT, [pdfPart(`${f.docId}.pdf`, pdf)], 16_000, 'low');
+  const member = findMember(members, { first: f.first, last: f.last, state: f.state, chamber: 'rep' });
+  const filer = [f.prefix, f.first, f.last, f.suffix].filter(Boolean).join(' ').replace(/^Hon\.\s*/, 'Rep. ');
+  const out: Signal[] = [];
+  (parsed.transactions ?? []).forEach((t, i) => {
+    if (keepPtrTx(t, cfg.congress.includeSales, cfg.congress.minUsd)) out.push(ptrSignal('house', f.docId, i, t, f.filingDate, filer, member, url));
+  });
+  db.bump('house:ptrs'); db.bump('house:transactions', (parsed.transactions ?? []).length); db.bump('house:kept', out.length);
+  db.markSeen('house', f.docId);
+  db.markSeen('house-read', f.docId);
+  return out;
+}
+
+async function runHouse(ctx: Ctx): Promise<Signal[]> {
+  const { cfg, db, llm, log } = ctx;
+  if (!llm.available) { log('house: OPENAI_API_KEY not set — PDFs cannot be read, skipped.'); return []; }
+  const filings = await houseIndex(new Date().getUTCFullYear());
+  const cutoff = isoDaysAgo(cfg.congress.house.backfillDays).slice(0, 10);
+  const fresh = filings.filter((f) => !db.isSeen('house', f.docId) && f.filingDate >= cutoff);
+  for (const f of filings) if (f.filingDate < cutoff) db.markSeen('house', f.docId); // too old for live alerts (use `backfill` for history)
+  const members = await loadMembers(db).catch(() => [] as Member[]);
+  const out: Signal[] = [];
+  let read = 0;
+  for (const f of fresh) {
+    try {
+      const sigs = await readHousePtr(ctx, f, members);
+      if (sigs) { out.push(...sigs); read++; }
+    } catch (e) {
+      log(`house: ${f.docId} failed: ${(e as Error).message}`);
+      if (/budget/.test((e as Error).message)) break;
+    }
+  }
+  log(`house: ${read}/${fresh.length} new PTRs read, ${out.length} qualifying trades`);
+  return out;
+}
+
+// ─── Senate (opt-in) ─────────────────────────────────────────────
+
+const EFD = 'https://efdsearch.senate.gov';
+
+/** Rows of the PTR transaction table: # | Date | Owner | Ticker | Asset | Type | Transaction | Amount | Comment. */
+export function parseSenatePtr(html: string): PtrTransaction[] {
+  const body = /<tbody>([\s\S]*?)<\/tbody>/i.exec(html)?.[1] ?? '';
+  return [...body.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/gi)].map((r) => {
+    const c = [...r[1].matchAll(/<td[^>]*>([\s\S]*?)<\/td>/gi)].map((m) => m[1].replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim());
+    const type = c[6] ?? '';
+    return {
+      owner: c[2] ?? '', ticker: c[3] && c[3] !== '--' ? c[3] : null, asset: c[4] ?? '', assetType: /stock/i.test(c[5] ?? '') ? 'ST' : /option/i.test(c[5] ?? '') ? 'OP' : (c[5] ?? ''),
+      type: /purchase/i.test(type) ? 'P' : /sale/i.test(type) ? 'S' : type, date: usDate(c[1] ?? ''), notified: '', amount: c[7] ?? '',
+    };
+  }).filter((t) => t.date);
+}
+
+async function senateSession(): Promise<{ cookie: string; csrf: string }> {
+  const jar = new Map<string, string>();
+  const take = (res: Response) => { for (const c of res.headers.getSetCookie()) { const [kv] = c.split(';'); const i = kv.indexOf('='); jar.set(kv.slice(0, i), kv.slice(i + 1)); } };
+  const cookie = () => [...jar].map(([k, v]) => `${k}=${v}`).join('; ');
+  const home = await httpFetch(`${EFD}/search/home/`, { userAgent: 'Mozilla/5.0' });
+  take(home);
+  const token = /name="csrfmiddlewaretoken" value="([^"]+)"/.exec(await home.text())?.[1];
+  if (!token) throw new Error('Senate eFD: no form token.');
+  const agree = await httpFetch(`${EFD}/search/home/`, {
+    method: 'POST', redirect: 'manual', userAgent: 'Mozilla/5.0',
+    headers: { cookie: cookie(), referer: `${EFD}/search/home/`, 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ prohibition_agreement: '1', csrfmiddlewaretoken: token }).toString(),
+  });
+  take(agree);
+  return { cookie: cookie(), csrf: jar.get('csrftoken') ?? token };
+}
+
+async function runSenate(ctx: Ctx): Promise<Signal[]> {
+  const { cfg, db, log } = ctx;
+  if (!cfg.congress.senate.acceptedTerms) { log('senate: enabled but congress.senate.acceptedTerms is false — read the eFD terms at efdsearch.senate.gov, then set it yourself.'); return []; }
+  const s = await senateSession();
+  const since = new Date(Date.now() - cfg.congress.senate.backfillDays * 86_400_000);
+  const start = `${String(since.getUTCMonth() + 1).padStart(2, '0')}/${String(since.getUTCDate()).padStart(2, '0')}/${since.getUTCFullYear()} 00:00:00`;
+  const res = await httpFetch(`${EFD}/search/report/data/`, {
+    method: 'POST', userAgent: 'Mozilla/5.0',
+    headers: { cookie: s.cookie, 'x-csrftoken': s.csrf, referer: `${EFD}/search/`, 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ start: '0', length: '100', report_types: '[11]', filer_types: '[]', submitted_start_date: start, submitted_end_date: '', candidate_state: '', senator_state: '', office_id: '', first_name: '', last_name: '', csrfmiddlewaretoken: s.csrf, 'order[0][column]': '4', 'order[0][dir]': 'desc' }).toString(),
+  });
+  if (!res.ok) throw new Error(`Senate eFD search HTTP ${res.status}`);
+  const rows: string[][] = (await res.json()).data ?? [];
+  const members = await loadMembers(db).catch(() => [] as Member[]);
+  const out: Signal[] = [];
+  let read = 0;
+  for (const [first, last, , linkHtml, filed] of rows) {
+    const path = /href="([^"]+)"/.exec(linkHtml)?.[1];
+    if (!path || !path.includes('/ptr/')) continue; // paper filings are scanned images
+    const id = path.split('/').filter(Boolean).at(-1)!;
+    if (db.isSeen('senate', id)) continue;
+    try {
+      const page = await httpFetch(`${EFD}${path}`, { userAgent: 'Mozilla/5.0', headers: { cookie: s.cookie } });
+      const txs = parseSenatePtr(await page.text());
+      const member = findMember(members, { first, last, chamber: 'sen' });
+      const filedIso = usDate(filed);
+      txs.forEach((t, i) => { if (keepPtrTx(t, cfg.congress.includeSales, cfg.congress.minUsd)) out.push(ptrSignal('senate', id, i, t, filedIso, `Sen. ${first} ${last}`, member, `${EFD}${path}`)); });
+      db.markSeen('senate', id);
+      read++;
+    } catch (e) { log(`senate: ${id} failed: ${(e as Error).message}`); }
+  }
+  log(`senate: ${read} new PTRs read, ${out.length} qualifying trades`);
+  return out;
+}
+
+export async function runCongress(ctx: Ctx, which: 'house' | 'senate'): Promise<Signal[]> {
+  return which === 'house' ? runHouse(ctx) : runSenate(ctx);
+}

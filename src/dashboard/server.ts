@@ -1,0 +1,39 @@
+/**
+ * Local live dashboard: GET / (page), GET /api/state (snapshot), GET /api/events (Server-Sent Events tailing the
+ * shared event log). Reads SQLite only, so it works beside `run`, `serve` or cron. Binds to 127.0.0.1 by default.
+ */
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import type { Ctx } from '../context.ts';
+import { buildState } from './state.ts';
+
+export function startDashboard(ctx: Ctx, port = ctx.cfg.dashboard?.port ?? 8788, host = ctx.cfg.dashboard?.host ?? '127.0.0.1') {
+  const page = new URL('./index.html', import.meta.url);
+  createServer(async (req, res) => {
+    try {
+      const url = new URL(req.url ?? '/', 'http://localhost');
+      if (url.pathname === '/' || url.pathname === '/index.html') {
+        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
+        return res.end(await readFile(page));
+      }
+      if (url.pathname === '/api/state') {
+        res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
+        return res.end(JSON.stringify(buildState(ctx)));
+      }
+      if (url.pathname === '/api/events') {
+        res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive' });
+        let last = Number(req.headers['last-event-id'] ?? url.searchParams.get('after') ?? ctx.db.maxEventId() - 60);
+        const tick = () => {
+          for (const e of ctx.db.eventsAfter(last, 300)) { last = e.id; res.write(`id: ${e.id}\nevent: ${e.type}\ndata: ${JSON.stringify(e)}\n\n`); }
+        };
+        tick();
+        const timer = setInterval(tick, 1000), ping = setInterval(() => res.write(': ping\n\n'), 15_000);
+        req.on('close', () => { clearInterval(timer); clearInterval(ping); });
+        return;
+      }
+      res.writeHead(404, { 'content-type': 'text/plain' }); res.end('Not found');
+    } catch (e) {
+      res.writeHead(500, { 'content-type': 'text/plain' }); res.end((e as Error).message);
+    }
+  }).listen(port, host, () => ctx.log(`dashboard: http://${host === '0.0.0.0' ? 'localhost' : host}:${port}`));
+}

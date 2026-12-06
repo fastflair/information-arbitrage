@@ -1,0 +1,66 @@
+/** App settings: config/app.json (non-secret, committed) + .env / environment (secrets). */
+import { existsSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+export const ROOT = resolve(import.meta.dirname, '..');
+
+export interface AppConfig {
+  dataDir: string;
+  minScore: number;
+  prioritySectors: string[];
+  form4: { enabled: boolean; intervalMinutes: number; minUsd: number; roles: string[]; includeTenPercentOwners: boolean; clusterDays: number };
+  congress: {
+    house: { enabled: boolean; intervalMinutes: number; backfillDays: number };
+    senate: { enabled: boolean; acceptedTerms: boolean; intervalMinutes: number; backfillDays: number };
+    includeSales: boolean;
+    minUsd: number;
+  };
+  whales: {
+    enabled: boolean; realtime: boolean; intervalMinutes: number; watchlistRefreshHours: number;
+    leaderboardPeriods: Array<'DAY' | 'WEEK' | 'MONTH' | 'ALL'>; candidatesPerPeriod: number; topPnl: number; topGainers: number;
+    gainerPeriods: string[]; minGainerPnl: number; maxVolumeToPnl: number;
+    sharp: { enabled: boolean; maxChecked: number; sampleSize: number; minClosed: number; minEdge: number; minWinRate: number; maxAvgEntry: number; maxWallets: number };
+    pinnedWallets: Array<{ wallet: string; name?: string }>; blockedWallets: string[];
+    windowMinutes: number; minWallets: number; minUsdPerWallet: number; convictionMinUsd: number; minPrice: number; maxPrice: number; cooldownHours: number;
+    fresh: { enabled: boolean; minUsd: number; maxPrice: number; maxPriorTrades: number; excludeSlugPrefixes: string[] };
+  };
+  dips: { enabled: boolean; intervalMinutes: number; lookbackDays: number; minDipPct: number; maxDipPct: number; reboundPct: number; sources: string[]; minOriginalScore: number };
+  llm: { dailyTokenBudget: number };
+  dashboard: { enabled: boolean; port: number; host: string };
+  cappz: { port: number; host: string; includeCongress: boolean; offer: Record<string, unknown> };
+  mm: { gamma: number; kappa: number; orderSize: number; maxInventory: number; feeRate: number; refreshSeconds: number };
+}
+
+export interface Secrets {
+  openaiKey: string; openaiModel: string; secUserAgent: string; telegramToken: string; telegramChatId: string;
+}
+
+/** Load KEY=value lines from .env into process.env without overriding what is already set. */
+export function loadDotEnv(path = resolve(ROOT, '.env')): void {
+  if (!existsSync(path)) return;
+  for (const line of readFileSync(path, 'utf8').split('\n')) {
+    const m = /^\s*(?:export\s+)?([A-Z0-9_]+)\s*=\s*(.*)\s*$/.exec(line);
+    if (!m || process.env[m[1]] !== undefined) continue;
+    let v = m[2];
+    if ((v.startsWith('"') && v.endsWith('"')) || (v.startsWith("'") && v.endsWith("'"))) v = v.slice(1, -1);
+    if (v) process.env[m[1]] = v;
+  }
+}
+
+export function loadConfig(path = process.env.APP_CONFIG ?? resolve(ROOT, 'config/app.json')): AppConfig {
+  const cfg = JSON.parse(readFileSync(path, 'utf8')) as AppConfig;
+  cfg.dataDir = resolve(ROOT, cfg.dataDir);
+  return cfg;
+}
+
+export function loadSecrets(): Secrets {
+  loadDotEnv();
+  const e = process.env;
+  return {
+    openaiKey: e.OPENAI_API_KEY ?? '',
+    openaiModel: e.OPENAI_MODEL || 'gpt-6-luna',
+    secUserAgent: e.SEC_USER_AGENT ?? '',
+    telegramToken: e.TELEGRAM_BOT_TOKEN ?? '',
+    telegramChatId: e.TELEGRAM_CHAT_ID ?? '',
+  };
+}

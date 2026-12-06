@@ -1,0 +1,20 @@
+# systemd unit TEMPLATE: runs the monitor 24/7 and restarts on failure.
+# Do not copy by hand: `deploy/install-service.sh` fills in @USER@, @DIR@ and @NODE@ for this machine and installs it.
+# Logs: journalctl -u information-arbitrage -f
+# Use `src/main.ts serve` instead of `run` once cappz.offer.payTo is set (adds the CAPPZ paid agent).
+[Unit]
+Description=Insider & Whale Monitor (information-arbitrage)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=@USER@
+WorkingDirectory=@DIR@
+ExecStart=@NODE@ --experimental-strip-types --no-warnings src/main.ts run
+Restart=always
+RestartSec=30
+# Secrets come from .env in WorkingDirectory (read by the app); nothing secret belongs in this file.
+
+[Install]
+WantedBy=multi-user.target

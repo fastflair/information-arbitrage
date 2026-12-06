@@ -1,0 +1,215 @@
+# information-arbitrage: Insider & Whale Monitor
+
+A read-only, always-on monitor of **legally mandated public disclosures** and **on-chain prediction-market flow**.
+It drops the noise, scores what is left, and sends a 5-line brief. It is built to be sold as a
+**CAPPZ Marketplace paid agent**, with buyers paying per brief on the XRP Ledger.
+
+```
+ SEC EDGAR Form 4 ──┐ (every 5m)      ┌──────────────┐    ┌─────────────┐    ┌──────────┐
+ House Clerk PTRs ──┼─ (every 15m) ──►│ CONVERGENCE  │───►│ BRIEF (80+) │───►│ Telegram │
+ Senate eFD (opt-in)┤  (every 30m)    │ score 0–100  │    │ 5 lines     │    │ / console│
+ Polymarket top 50 ─┘ (every 2m)      └──────┬───────┘    └─────────────┘    └──────────┘
+                                             │ SQLite (seen ids, signals, whale trades)
+                                             ▼
+                                  CAPPZ paid agent (HTTP, XRPL-paid)  ◄── cappz-market hire
+```
+
+| Bot | Source (all free) | Keeps | LLM? |
+|---|---|---|---|
+| 1 FORM 4 WATCH | `sec.gov` live Form 4 Atom feed + filing XML (every 5m) | Code **P** open-market buys ≥ $250K by officers/directors. Drops grants (A), exercises (M), gifts, sales, 10b5-1 plans | no |
+| 2 CONGRESS RADAR | House Clerk FD index zip + PTR PDFs (15m); Senate eFD (30m, opt-in) | Stock/option purchases ≥ $15K, committee seats from `@unitedstates/congress-legislators` | **House PDFs only** |
+| 3 WHALE TRACKER | Polymarket **real-time trade stream** (WebSocket) + leaderboards + positions; 10-min polling as backup | Smart-money watchlist (see below): **consensus** (≥3 wallets, same outcome, 15 min), **conviction** (one wallet ≥ $25K), **new-wallet bets** (≥ $10K from a wallet with ≤15 trades, sports/crypto-minute markets excluded) | no |
+| 4 CONVERGENCE | SQLite history | Rule-based 0–100 score, every rule listed in `reasons`. Re-scores earlier events when a new one forms a cluster | no |
+| 5 BRIEF | Yahoo chart (prices), CLOB midpoint | 5 lines: who/role · size · entry→now · signal · official link | no |
+| + DIP WATCH | Yahoo daily bars (every 30m) | An insider/Congress buy whose stock is now 10–40% **below the buyer's entry** and turning up (≥2% off its 5-day low) | no |
+
+### Polling vs. streaming (both free)
+
+Every data source here is free and needs no key. For Polymarket, the real-time stream is also the **lighter** option:
+one WebSocket carries every trade on the exchange (about 900 a minute), so watching 100 or 1,000 wallets costs the same, and alerts arrive within seconds.
+Polling would need one request per wallet per cycle. Polling still runs every 10 minutes as a backup in case the stream drops (it reconnects automatically).
+SEC and House have no stream, so they are polled on intervals that respect their rate limits.
+
+### The whale watchlist (rebuilt every 24h, or on demand)
+
+| Group | How it is chosen |
+|---|---|
+| `pnl` | Top 50 by profit across the DAY/WEEK/MONTH/ALL leaderboards |
+| `gainer` | Top 50 by **% gain** (profit ÷ volume) on the DAY/WEEK boards, minimum $5K profit: hot hands, not just big bankrolls |
+| `sharp` | Proven **edge** on their last 100 resolved bets: win rate minus average entry price ≥ 5 points, ≥ 55% wins, ≥ 30 bets |
+| `pinned` | Wallets you add yourself in `whales.pinnedWallets` (`[{"wallet":"0x…","name":"…"}]`); `blockedWallets` removes any |
+
+Wallets that look like market makers (volume more than 40× profit) are dropped. Win rate counts the **losing bets that stay "open" at $0**.
+The public API's closed-positions list leaves those out, so without them every wallet looks like a 90–100% winner.
+Edge, rather than raw win rate, is the skill measure: someone who buys at 95¢ wins about 95% of the time with no skill at all.
+
+```bash
+node --experimental-strip-types src/main.ts whales refresh   # rebuild now (~30 s); the running monitor picks it up within 10 min
+node --experimental-strip-types src/main.ts whales list      # rank, tags, profit, win rate, edge, average entry
+```
+
+The LLM is **gpt-6-luna**, the cheapest OpenAI model available on your key (`OPENAI_MODEL` changes it). It is used only to
+read House PTR PDFs (about 1.5–8K tokens per filing at `reasoning_effort: low`) and to write the optional CAPPZ digest summary.
+Scoring is deterministic, so it costs nothing and is reproducible and explainable. A daily token cap (`llm.dailyTokenBudget`) bounds spend.
+
+## Quick start
+
+Requires Node 22.13 or later. There is no build step: Node runs the TypeScript directly. The only runtime dependency is `xrpl`, which the CAPPZ kit uses.
+
+```bash
+npm install
+cp .env.example .env      # then fill in: OPENAI_API_KEY, SEC_USER_AGENT, optional TELEGRAM_*
+npm test                  # 30 offline tests
+npm run status            # what is configured
+npm run once              # one pass of every enabled bot
+npm start                 # 24/7 in the foreground (always-on: bash deploy/install-service.sh; or deploy/crontab.example)
+npm run once -- whales    # a single bot (whales polling backup; `npm start` also opens the real-time stream)
+node --experimental-strip-types src/main.ts digest 168 0   # what a CAPPZ buyer would get (7 days, all scores)
+```
+
+* **SEC_USER_AGENT** is required for Form 4 and for sector lookups. The SEC blocks undeclared tools, so set
+  `SEC_USER_AGENT="information-arbitrage you@example.com"` with your own contact address.
+* **Telegram:** create a bot with @BotFather and put its token in `TELEGRAM_BOT_TOKEN`. Message the bot, then read your chat id from
+  `https://api.telegram.org/bot<token>/getUpdates` and set `TELEGRAM_CHAT_ID`. Without these, alerts print to the console.
+* Tune behavior in `config/app.json`: `minScore`, `form4.minUsd`, `prioritySectors`, intervals, whale window and thresholds.
+
+## Running 24/7 (systemd)
+
+`bash deploy/install-service.sh` fills the template in `deploy/information-arbitrage.service` with your user, this checkout and your `node`, installs it, and starts it (asks for sudo).
+Logs: `journalctl -u information-arbitrage -f`. Stop: `sudo systemctl stop information-arbitrage`. After code or `.env` changes: `sudo systemctl restart information-arbitrage`.
+**WSL:** needs `systemd=true` under `[boot]` in `/etc/wsl.conf`. Windows starts WSL only when something opens it, so after a Windows reboot either open a WSL terminal
+or add a Task Scheduler "At log on" task running `wsl.exe -d <distro> --exec /bin/true`.
+
+## Polymarket US (read-only for now)
+
+Put `POLYMARKET_KEY_ID` and `POLYMARKET_SECRET_KEY` (from polymarket.us/developer) in `.env`, then `node --experimental-strip-types src/main.ts polyus balance`.
+Requests are Ed25519-signed (`src/polyus/client.ts`); nothing places orders yet.
+
+## Live dashboard
+
+`npm start` (or `serve`) also serves a live desk at **http://127.0.0.1:8788**. To run it alone beside cron, use `node --experimental-strip-types src/main.ts dashboard`.
+It reads the shared SQLite event log, so it works however the bots are run. Panels:
+
+* **Signal funnel:** a radial cone where angle is sector and distance from the centre is score. Alerts (≥ 80) sit in the throat and are pinned and labelled.
+  Faint outer dots are filings dropped as noise today, one dot per filing. Click any dot to open its score breakdown; **Table** shows the same data as a list.
+* **Selected signal:** every rule that added or subtracted points (blue adds, red subtracts) and the official filing link.
+* Signals tape, noise filter (kill rate and drop reasons), sector × hour heatmap, 24 h timeline, Congress radar, agents (bot health and stream rate),
+  desk log, briefs sent, live whale trades, dip setups, backtest results, and data cost.
+
+The colours come from the dataviz skill's validated palette on a navy surface. On the radial chart (where every pair of colours can sit together),
+three source hues pass all colour-blind checks: Form 4 blue, Congress orange, whales aqua. Dip setups are therefore drawn as a **shape** (hollow diamond), not a fourth hue.
+Stacked charts, where only neighbours touch, add violet for dips. Status colours (✓ ok, ✕ error, ▲ alert) always come with an icon and a label.
+It binds to localhost only. Set `dashboard.host` to `0.0.0.0` only behind your own authentication.
+
+## Scoring rules (`src/bots/convergence.ts`)
+
+| Source | Points |
+|---|---|
+| Form 4 | size curve ($250K→40, $1M→50, $5M→62, max 65) · C-suite +12 / officer +8 / director +5 · **each other insider buying the same ticker within 7d +15 (max +30)** · new position or holdings +20% → +8 · filed ≤1 day +5 · Congress bought same ticker ≤30d +15 |
+| Congress | amount range 25–60 · **committee oversees the stock's sector +20** · priority sector +5 · other members bought ≤30d +10 each (max +20) · insiders bought ≤30d +15 · disclosed ≤10d +5 / >30d −10 · sale −10 |
+| Whale consensus | 3 wallets 66, +7 per extra wallet · combined size +5/+10/+15 · top-10 wallet +5 · proven-edge wallet +5 · price > 0.85 −10 |
+| Whale conviction | 55 · size +5 ($25K) … +20 ($250K) · top-10 +5 · edge ≥ 10 pts +10 (≥ 5 pts +5): **$100K+ by a top-10 sharp wallet = 85** |
+| New-wallet bet | 55 · size +5 ($10K) … +20 ($100K) · long shot ≤ 0.25 +10 (≤ 0.40 +5) · first 1–2 trades ever +5 |
+| Dip setup | 40 · drawdown % (max +20) · original buy score ≥80 +15 / ≥60 +8 / ≥40 +4 · rebound ≥5% +5 · 2+ buyers on ticker +10 · priority sector +5 |
+
+A lone $1M CEO buy scores 67, so it is stored but not alerted. Add a second insider in the same week and it reaches 82, which triggers an alert.
+This is the "cluster buy" logic from the original prompt.
+
+## Selling it on the CAPPZ Marketplace
+
+The paid agent (`src/cappz/server.ts`) uses the official CAPPZ kit (`vendor/cappz/`, copied from `cappz-sdk` at commit `127a8d3`).
+It exposes the same HTTP contract as the CAPPZ "earn with your agent" tutorial, so the standard `cappz-market` tools work against it.
+
+1. Get a **public** XRPL address. For testnet: `npx @cappz/market wallet --new`. The agent never needs a seed.
+2. Put the address in `config/app.json` → `cappz.offer.payTo`. Leave `network: "testnet"` until you have tested.
+3. `npm run serve` serves the agent on `127.0.0.1:8787` and runs the monitor in the same process.
+4. Expose it: `cloudflared tunnel --url http://localhost:8787`, then check that `curl <https-url>/agent` returns the card.
+5. Test from another wallet: `npx @cappz/market hire <https-url> --input '{"kind":"digest","hours":24}' --max 2`.
+6. List it:
+   ```bash
+   npx @cappz/market sell --title "Insider & Whale Convergence Brief" --category agents --kind service \
+     --price 2 --unit job --quantity 1000 --endpoint https://<your-tunnel> \
+     --description "Scored 80+ insider cash buys (Form 4 code P, no grants/10b5-1) and Polymarket whale consensus, with official filing links. Information only."
+   ```
+   For a subscription-style plan, add `--unit month --periodDays 30` (see the cappz-sdk skill `selling-agent-work-on-cappz`).
+7. Switch to mainnet with `network: "mainnet"`, a mainnet `payTo` and `--network mainnet`.
+
+Buyer-agent documentation is in `skills/watching-insider-and-whale-moves/SKILL.md`, written in the CAPPZ skill format.
+
+### ⚖️ Congressional data
+
+5 U.S.C. § 13107(c) restricts using congressional financial disclosure reports for commercial purposes, apart from news media dissemination.
+The owner obtained legal approval, so the paid product now **includes** House, Senate and dip data (`cappz.includeCongress: true`).
+Set it back to `false` to sell SEC and Polymarket data only.
+
+**Senate eFD terms.** The Senate site makes every visitor tick an agreement before searching. To enable the Senate bot:
+1. Open https://efdsearch.senate.gov/search/home/ in a browser and read the agreement shown there.
+   It covers the prohibited uses under the statute above and the bar on soliciting money or using the data for credit ratings.
+2. If you, or your counsel, accept it, set `congress.senate.enabled: true` and `congress.senate.acceptedTerms: true` in `config/app.json`.
+   Changing that flag is your acceptance. From then on, the bot submits the same agreement form at the start of each session, as the browser does.
+3. Run `npm run once -- senate` and check its log line. The Senate HTML parser is tested against a fixture, not yet against the live site.
+
+## Late Congress trades: dip-and-rebound, and how to test it
+
+Congress trades are disclosed weeks after they happen. Even so, the report tells you the price an informed buyer
+was willing to pay. **DIP WATCH** flags a buy when the stock later trades 10–40% below that entry and has started to turn up.
+More than 40% down usually means something actually broke. Whether this beats simply copying the trade is an empirical question, so:
+
+```bash
+node --experimental-strip-types src/main.ts backfill house 2025 2026 --concurrency 6 --budget 8000000   # ~1,000 PTRs, ~6M luna tokens, one time
+node --experimental-strip-types src/main.ts backtest                       # all sources
+node --experimental-strip-types src/main.ts backtest --sources house --min-score 40
+```
+
+The backtest only acts on information available at the time, so nothing is bought before the disclosure date. It compares:
+* **copy on disclosure day**: buy at the close on the day the report appeared;
+* **already ≥X% below entry at disclosure**: the same trade, limited to cases where the stock had already fallen below the member's entry;
+* **dip ≥X% then turn**: wait, up to 90 trading days after disclosure, for the drop plus a 2% bounce off the 5-day low, then buy.
+
+Each is measured 20 and 60 trading days later, in raw terms and relative to SPY. Costs are excluded. Results are saved to `data/backtest-<date>.json`.
+Treat small samples (n < 100) as anecdotes. Backfilled trades are scored but never alerted.
+
+## Avellaneda–Stoikov market maker (paper only)
+
+`src/mm/` implements the two-equation quoter from the "distinct-baguette" post. The math is corrected for binary prices in dollars:
+
+* reservation price `r = s − q·γ·σ²·(T−t)`
+* `δ = γ·σ²·(T−t) + (2/γ)·ln(1+γ/κ)` is the **full** spread. The post calls it the half-spread, which is wrong.
+* On Polymarket, quoting both sides means resting two **bids**: `YES @ r−δ/2` and `NO @ 1−(r+δ/2)`. The pair cost is `1−δ` and the edge per matched pair is `δ − fees`.
+* σ² is estimated per second from CLOB price history. κ is per dollar of distance from the mid; 50–300 is typical for 1¢-tick books.
+
+```bash
+npm run mm -- quote <market-slug>         # one quote from live books
+npm run mm -- paper <market-slug> 60      # 60 minutes of paper trading; fills are stored in SQLite (mm_fills)
+```
+
+The paper fill model is **optimistic**: it counts a fill when the opposite ask trades down to the resting bid, with no queue position.
+**No live trading is implemented.** `LiveExecutor` throws an error by design. Live trading needs your Polymarket wallet key and L2 API
+credentials (the `POLY_*` slots in `.env`), EIP-712 order signing (for example `@polymarket/clob-client`), post-only cancel/replace,
+and kill switches. Polymarket also restricts users in some jurisdictions, including the US outside its CFTC-regulated venue.
+Check eligibility first.
+
+## Honest expectations
+
+The source post's "$100 → $864 overnight" is marketing. Form 4 filings are due within two business days, and Congress
+has 30–45 days, so you are never ahead of the trade itself, only ahead of other readers. In the first live run here, the
+House trades found were disclosed 24–283 days after the trade and scored 20–30. That is the filter working as intended.
+The defensible product is the **filtering and scoring**, which is what the CAPPZ listing sells.
+None of this is investment advice.
+
+## Layout
+
+```
+config/app.json          non-secret settings          .env            secrets (gitignored)
+src/main.ts              CLI                          src/pipeline.ts bots → convergence → brief, scheduler
+src/bots/                form4 · congress · whales · convergence · brief
+src/data/                sec (ticker/SIC) · sectors · committees · prices
+src/lib/                 http (rate-limited) · llm (gpt-6-luna) · xml · zip
+src/cappz/server.ts      CAPPZ paid agent             src/digest.ts   the sold product
+src/dashboard/           live desk (state API, SSE, single-file page)
+src/backfill.ts          historical House PTRs        src/backtest.ts copy vs dip-and-turn returns
+src/mm/                  Avellaneda–Stoikov + paper loop
+vendor/cappz/            CAPPZ paid-agent kit (Apache-2.0)
+deploy/                  systemd unit, crontab        skills/         CAPPZ skill for buyer agents
+data/monitor.db          SQLite (created on first run)
+```

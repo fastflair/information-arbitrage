@@ -1,0 +1,261 @@
+/**
+ * Bot 3 — WHALE TRACKER. A watchlist of the most profitable Polymarket wallets across several leaderboard periods
+ * (market-maker-like wallets removed), their trades from the free real-time stream (whaleStream.ts) with polling
+ * as a backup, and three signals:
+ *   consensus  — >= minWallets distinct watched wallets BUY the same outcome within the window
+ *   conviction — one watched wallet puts >= convictionMinUsd into one outcome within the window
+ *   fresh      — a brand-new wallet makes a large bet (see whaleStream.ts)
+ * Wallets buying more than one outcome of the same market are hedging or making markets and are ignored.
+ * Read-only: public data, no keys.
+ */
+import type { Ctx } from '../context.ts';
+import type { DB } from '../db.ts';
+import type { Signal } from '../types.ts';
+import { getJson } from '../lib/http.ts';
+
+export const DATA_API = 'https://data-api.polymarket.com/v2';
+
+export interface WhaleTrade {
+  tx: string; tokenId: string; wallet: string; conditionId: string; outcome: string; side: 'BUY' | 'SELL';
+  size: number; price: number; ts: number; title: string; slug: string; eventSlug: string;
+}
+export type WalletTag = 'pnl' | 'gainer' | 'sharp' | 'pinned';
+export interface SharpStats { closed: number; winRate: number; avgEntry: number; edge: number }
+export interface Watched { wallet: string; rank: number; name: string; pnl: number; volume: number; tags: WalletTag[]; stats: SharpStats | null }
+interface Candidate { wallet: string; name: string; period: string; rank: number; pnl: number; volume: number }
+
+type Opts = Ctx['cfg']['whales'];
+
+/** Leaderboard entries that look like market makers: huge volume for the profit. */
+export const isMarketMakerLike = (pnl: number, volume: number, maxRatio: number) => pnl <= 0 || volume / pnl > maxRatio;
+
+export interface PositionRow { status: string; avg_price: number; total_pnl: number; total_cost_usdc: number; current_price: number; end_date?: string | null; last_event_at?: number | string | null }
+
+/** Outcome of a position: won / lost / still open. Lost bets resolve to ~0 and usually stay "OPEN" (nothing to redeem). */
+export function positionOutcome(p: PositionRow, nowIso: string): 'won' | 'lost' | null {
+  if (p.status === 'CLOSED') return p.total_pnl > 0 ? 'won' : 'lost';
+  const ended = !!p.end_date && p.end_date.slice(0, 10) <= nowIso.slice(0, 10); // end_date is YYYY-MM-DD
+  if (p.current_price <= 0.01 && ended) return 'lost';
+  if (p.current_price >= 0.99 && ended) return 'won';
+  return null;
+}
+
+/**
+ * Skill from a wallet's most recent RESOLVED positions (closed + open-but-resolved; using closed only hides every
+ * losing bet). Raw win rate flatters people who buy at 0.95, so edge = win rate − average entry price
+ * (how much more often they win than the prices they paid implied). Dust positions (< $1) are ignored.
+ * (No ROI: closed positions do not keep a reliable cost basis in the public API.)
+ */
+export function sharpStats(rows: PositionRow[], nowIso = new Date().toISOString(), sample = 100): SharpStats {
+  const resolved = rows.map((p) => ({ p, o: positionOutcome(p, nowIso) })).filter((x) => x.o && Math.max(x.p.total_cost_usdc, Math.abs(x.p.total_pnl)) >= 1) // closed rows report cost 0
+    .sort((a, b) => Number(b.p.last_event_at ?? 0) - Number(a.p.last_event_at ?? 0)).slice(0, sample);
+  const n = resolved.length;
+  if (!n) return { closed: 0, winRate: 0, avgEntry: 0, edge: 0 };
+  const wins = resolved.filter((x) => x.o === 'won').length;
+  const avgEntry = resolved.reduce((s, x) => s + x.p.avg_price, 0) / n;
+  const r = (x: number) => Math.round(x * 1000) / 1000;
+  return { closed: n, winRate: r(wins / n), avgEntry: r(avgEntry), edge: r(wins / n - avgEntry) };
+}
+
+/** Merge the three groups (+ pinned, − blocked) into one watchlist. Pure, so it is unit-tested. */
+export function selectWatchlist(cands: Candidate[], stats: Map<string, SharpStats>, o: Opts): Watched[] {
+  const blocked = new Set(o.blockedWallets.map((w) => w.toLowerCase()));
+  const ok = cands.filter((c) => !blocked.has(c.wallet) && !isMarketMakerLike(c.pnl, c.volume, o.maxVolumeToPnl));
+  const out = new Map<string, Watched>();
+  const put = (c: Candidate, rank: number, tag: WalletTag) => {
+    const w = out.get(c.wallet) ?? { wallet: c.wallet, rank, name: c.name, pnl: c.pnl, volume: c.volume, tags: [], stats: stats.get(c.wallet) ?? null };
+    w.rank = Math.min(w.rank, rank);
+    if (!w.tags.includes(tag)) w.tags.push(tag);
+    out.set(c.wallet, w);
+  };
+  // 1. Top profit: best leaderboard rank across all periods.
+  const bestRank = new Map<string, Candidate>();
+  for (const c of ok) if (!bestRank.has(c.wallet) || c.rank < bestRank.get(c.wallet)!.rank) bestRank.set(c.wallet, c);
+  [...bestRank.values()].sort((a, b) => a.rank - b.rank).slice(0, o.topPnl).forEach((c, i) => put(c, i + 1, 'pnl'));
+  // 2. Top % gainers: profit per dollar traded on the short boards (hot hands, not just big bankrolls).
+  const gainers = ok.filter((c) => o.gainerPeriods.includes(c.period) && c.pnl >= o.minGainerPnl).sort((a, b) => b.pnl / b.volume - a.pnl / a.volume);
+  const seenG = new Set<string>();
+  let gi = 0;
+  for (const c of gainers) { if (seenG.has(c.wallet)) continue; seenG.add(c.wallet); if (++gi > o.topGainers) break; put(c, gi, 'gainer'); }
+  // 3. Sharp: proven edge on recent closed positions.
+  const sharp = [...bestRank.values()].filter((c) => { const s = stats.get(c.wallet); return s && s.closed >= o.sharp.minClosed && s.edge >= o.sharp.minEdge && s.winRate >= o.sharp.minWinRate && s.avgEntry <= o.sharp.maxAvgEntry; })
+    .sort((a, b) => stats.get(b.wallet)!.edge - stats.get(a.wallet)!.edge);
+  sharp.slice(0, o.sharp.maxWallets).forEach((c, i) => put(c, i + 1, 'sharp'));
+  // 4. Pinned: always watched (rank 0 = hand-picked).
+  for (const p of o.pinnedWallets) {
+    const k = p.wallet.toLowerCase();
+    if (blocked.has(k)) continue;
+    const c = bestRank.get(k) ?? { wallet: k, name: p.name || k.slice(0, 8), period: 'pinned', rank: 0, pnl: 0, volume: 0 };
+    put({ ...c, name: p.name || c.name }, 0, 'pinned');
+  }
+  return [...out.values()].sort((a, b) => a.rank - b.rank);
+}
+
+async function leaderboard(period: string, size: number): Promise<Candidate[]> {
+  const out: Candidate[] = [];
+  let cursor = '';
+  while (out.length < size) {
+    const j = await getJson<{ data: Array<{ rank: number; user_id: string; pnl: number; volume: number; user_name: string }>; pagination?: { has_more: boolean; next_cursor?: string } }>(
+      `${DATA_API}/leaderboard?timePeriod=${period}&orderBy=PNL&limit=${Math.min(100, size - out.length)}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`);
+    out.push(...j.data.map((w) => ({ wallet: w.user_id.toLowerCase(), name: w.user_name, period, rank: w.rank, pnl: w.pnl, volume: w.volume })));
+    if (!j.pagination?.has_more || !j.pagination.next_cursor || !j.data.length) break;
+    cursor = j.pagination.next_cursor;
+  }
+  return out;
+}
+
+export async function fetchSharpStats(wallet: string, sample: number): Promise<SharpStats> {
+  const get = (status: string) => getJson<{ data: PositionRow[] }>(`${DATA_API}/positions?user=${wallet}&status=${status}&sortBy=TIMESTAMP&limit=${sample * 2}&sizeThreshold=0`, { retries: 1 }).then((j) => j.data ?? []);
+  const [closed, open] = await Promise.all([get('CLOSED'), get('OPEN')]);
+  return sharpStats([...closed, ...open], new Date().toISOString(), sample);
+}
+
+/** Rebuild the watchlist (every watchlistRefreshHours, or on `whales refresh`). Free: ~10 leaderboard pages + one request per sharp candidate. */
+export async function refreshWatchlist(ctx: Ctx, force = false): Promise<number> {
+  const { cfg, db, log } = ctx;
+  const o = cfg.whales;
+  if (!force && db.kvGet<string>('whales:watchlist:at', o.watchlistRefreshHours * 3_600_000)) return (db.raw.prepare('SELECT COUNT(*) n FROM watchlist').get() as { n: number }).n;
+  const cands = (await Promise.all(o.leaderboardPeriods.map((p) => leaderboard(p, o.candidatesPerPeriod)))).flat();
+  const stats = new Map<string, SharpStats>();
+  if (o.sharp.enabled) {
+    const pool = [...new Map(cands.filter((c) => !isMarketMakerLike(c.pnl, c.volume, o.maxVolumeToPnl)).sort((a, b) => a.rank - b.rank).map((c) => [c.wallet, c])).keys()].slice(0, o.sharp.maxChecked);
+    for (const w of pool) { try { stats.set(w, await fetchSharpStats(w, o.sharp.sampleSize)); } catch { /* skip wallet */ } }
+  }
+  const list = selectWatchlist(cands, stats, o);
+  const now = new Date().toISOString();
+  const before = new Set(loadWatchlist(db).map((w) => w.wallet));
+  const added = list.filter((w) => !before.has(w.wallet)).length, removed = [...before].filter((w) => !list.some((x) => x.wallet === w)).length;
+  db.raw.exec('DELETE FROM watchlist');
+  const ins = db.raw.prepare('INSERT INTO watchlist (wallet, rank, pnl, volume, name, updated_at, tags, stats) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
+  for (const w of list) ins.run(w.wallet, w.rank, w.pnl, w.volume, w.name, now, JSON.stringify(w.tags), JSON.stringify(w.stats));
+  db.kvSet('whales:watchlist:at', now);
+  const count = (t: WalletTag) => list.filter((w) => w.tags.includes(t)).length;
+  log(`whales: watchlist ${list.length} wallets (pnl ${count('pnl')}, gainers ${count('gainer')}, sharp ${count('sharp')}, pinned ${count('pinned')}; ${stats.size} checked for edge; +${added} / -${removed} since last refresh)`);
+  return list.length;
+}
+
+export function loadWatchlist(db: DB): Watched[] {
+  return (db.raw.prepare('SELECT wallet, rank, name, pnl, volume, tags, stats FROM watchlist ORDER BY rank').all() as Array<Record<string, any>>)
+    .map((r) => ({ wallet: r.wallet, rank: r.rank, name: r.name, pnl: r.pnl, volume: r.volume, tags: JSON.parse(r.tags ?? '[]'), stats: JSON.parse(r.stats ?? 'null') }));
+}
+
+export function storeTrade(db: DB, t: WhaleTrade): boolean {
+  return db.raw.prepare('INSERT OR IGNORE INTO whale_trades (tx, token_id, wallet, condition_id, outcome, side, size, price, ts, title, slug, event_slug) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .run(t.tx, t.tokenId, t.wallet, t.conditionId, t.outcome, t.side, t.size, t.price, t.ts, t.title, t.slug, t.eventSlug).changes > 0;
+}
+
+/** BUYs in the window and price band, minus wallets that bought more than one outcome of the same market (hedgers). */
+function directionalBuys(trades: WhaleTrade[], o: Pick<Opts, 'windowMinutes' | 'minPrice' | 'maxPrice'>, nowSec: number): WhaleTrade[] {
+  const since = nowSec - o.windowMinutes * 60;
+  const inWindow = trades.filter((t) => t.side === 'BUY' && t.ts >= since && t.ts <= nowSec);
+  const sides = new Map<string, Set<string>>();
+  for (const t of inWindow) { const k = `${t.wallet}|${t.conditionId}`; sides.set(k, (sides.get(k) ?? new Set()).add(t.tokenId)); }
+  return inWindow.filter((t) => t.price >= o.minPrice && t.price <= o.maxPrice && (sides.get(`${t.wallet}|${t.conditionId}`)?.size ?? 0) <= 1);
+}
+
+interface WalletPosition { wallet: string; usd: number; shares: number; avgPrice: number }
+export interface TokenGroup { tokenId: string; conditionId: string; outcome: string; title: string; slug: string; eventSlug: string; wallets: WalletPosition[]; usd: number; avgPrice: number; firstTs: number }
+
+function groupByToken(buys: WhaleTrade[]): Map<string, { trades: WhaleTrade[]; per: Map<string, { usd: number; shares: number }> }> {
+  const m = new Map<string, { trades: WhaleTrade[]; per: Map<string, { usd: number; shares: number }> }>();
+  for (const t of buys) {
+    const g = m.get(t.tokenId) ?? { trades: [] as WhaleTrade[], per: new Map<string, { usd: number; shares: number }>() };
+    g.trades.push(t);
+    const p = g.per.get(t.wallet) ?? { usd: 0, shares: 0 };
+    p.usd += t.size * t.price; p.shares += t.size; g.per.set(t.wallet, p);
+    m.set(t.tokenId, g);
+  }
+  return m;
+}
+
+function toGroup(tokenId: string, trades: WhaleTrade[], wallets: WalletPosition[]): TokenGroup {
+  const usd = wallets.reduce((s, w) => s + w.usd, 0), shares = wallets.reduce((s, w) => s + w.shares, 0);
+  const t0 = trades[0];
+  return { tokenId, conditionId: t0.conditionId, outcome: t0.outcome, title: t0.title, slug: t0.slug, eventSlug: t0.eventSlug, wallets: wallets.sort((a, b) => b.usd - a.usd), usd, avgPrice: usd / shares, firstTs: Math.min(...trades.map((t) => t.ts)) };
+}
+
+/** Groups of >= minWallets distinct wallets buying the same outcome token inside the window ending at `nowSec`. */
+export function findConsensus(trades: WhaleTrade[], o: Pick<Opts, 'windowMinutes' | 'minWallets' | 'minUsdPerWallet' | 'minPrice' | 'maxPrice'>, nowSec: number): TokenGroup[] {
+  const out: TokenGroup[] = [];
+  for (const [tokenId, g] of groupByToken(directionalBuys(trades, o, nowSec))) {
+    const wallets = [...g.per].filter(([, p]) => p.usd >= o.minUsdPerWallet).map(([wallet, p]) => ({ wallet, usd: Math.round(p.usd), shares: p.shares, avgPrice: p.usd / p.shares }));
+    if (wallets.length >= o.minWallets) out.push(toGroup(tokenId, g.trades, wallets));
+  }
+  return out;
+}
+
+/** Single watched wallets putting >= convictionMinUsd into one outcome inside the window. */
+export function findConviction(trades: WhaleTrade[], o: Pick<Opts, 'windowMinutes' | 'convictionMinUsd' | 'minPrice' | 'maxPrice'>, nowSec: number): TokenGroup[] {
+  const out: TokenGroup[] = [];
+  for (const [tokenId, g] of groupByToken(directionalBuys(trades, o, nowSec))) {
+    for (const [wallet, p] of g.per) {
+      if (p.usd >= o.convictionMinUsd) out.push(toGroup(tokenId, g.trades.filter((t) => t.wallet === wallet), [{ wallet, usd: Math.round(p.usd), shares: p.shares, avgPrice: p.usd / p.shares }]));
+    }
+  }
+  return out;
+}
+
+const recentlyFired = (db: DB, idPrefix: string, hours: number) =>
+  !!db.raw.prepare("SELECT 1 FROM signals WHERE source = 'whale' AND id LIKE ? AND detected_at >= ?").get(`${idPrefix}%`, new Date(Date.now() - hours * 3_600_000).toISOString());
+
+const describe = (l: ReturnType<Label>) => [l.tags?.includes('sharp') && l.edge !== null && l.edge !== undefined ? `edge +${Math.round(l.edge * 100)}pts` : '', l.tags?.includes('gainer') ? 'top gainer' : '', l.tags?.includes('pnl') ? `profit #${l.rank}` : '', l.tags?.includes('pinned') ? 'pinned' : ''].filter(Boolean).join(', ') || 'watched';
+export type Label = (w: string) => { name: string; rank: number | null; tags?: string[]; edge?: number | null };
+export function whaleSignal(kind: 'consensus' | 'conviction' | 'fresh', id: string, g: TokenGroup, label: Label, extra: Record<string, unknown> = {}): Signal {
+  const names = g.wallets.map((x) => label(x.wallet).name);
+  const at = new Date(g.firstTs * 1000).toISOString();
+  return {
+    id, source: 'whale', detectedAt: new Date().toISOString(), eventDate: at, filedDate: at,
+    actor: kind === 'consensus' ? `${g.wallets.length} top wallets` : kind === 'conviction' ? `Top wallet ${names[0]}` : `New wallet ${names[0]}`,
+    role: kind === 'consensus' ? names.slice(0, 4).join(', ') : kind === 'conviction' ? describe(label(g.wallets[0].wallet)) : 'few prior trades',
+    ticker: null, marketId: g.conditionId, subject: `${g.title} — ${g.outcome}`, side: 'buy',
+    usdMin: Math.round(g.usd), usdMax: Math.round(g.usd), price: Math.round(g.avgPrice * 1000) / 1000, sector: null,
+    link: `https://polymarket.com/event/${g.eventSlug || g.slug}`,
+    data: {
+      kind, tokenId: g.tokenId, outcome: g.outcome, slug: g.slug,
+      wallets: g.wallets.map((x) => ({ ...x, ...label(x.wallet) })),
+      bestRank: Math.min(...g.wallets.map((x) => label(x.wallet).rank ?? 999)),
+      bestEdge: Math.max(0, ...g.wallets.map((x) => label(x.wallet).edge ?? 0)), ...extra,
+    },
+  };
+}
+
+/** Consensus + conviction signals from stored watchlist trades (optionally only for some tokens), with cooldowns. */
+export function detectWhaleSignals(ctx: Ctx, nowSec: number, tokens?: Set<string>): Signal[] {
+  const { cfg, db } = ctx;
+  const watch = new Map(loadWatchlist(db).map((w) => [w.wallet, w]));
+  const label = (w: string) => ({ name: watch.get(w)?.name || w.slice(0, 8), rank: watch.get(w)?.rank ?? null, tags: watch.get(w)?.tags ?? [], edge: watch.get(w)?.stats?.edge ?? null });
+  const rows = db.raw.prepare('SELECT * FROM whale_trades WHERE ts >= ?').all(nowSec - cfg.whales.windowMinutes * 60) as Array<Record<string, any>>;
+  const trades: WhaleTrade[] = rows
+    .map((r) => ({ tx: r.tx, tokenId: r.token_id, wallet: r.wallet, conditionId: r.condition_id, outcome: r.outcome, side: r.side, size: r.size, price: r.price, ts: r.ts, title: r.title, slug: r.slug, eventSlug: r.event_slug }))
+    .filter((t) => watch.has(t.wallet) && (!tokens || tokens.has(t.tokenId)));
+  const out: Signal[] = [];
+  for (const g of findConsensus(trades, cfg.whales, nowSec)) {
+    if (recentlyFired(db, `whale:${g.tokenId}:`, cfg.whales.cooldownHours)) continue;
+    out.push(whaleSignal('consensus', `whale:${g.tokenId}:${g.firstTs}`, g, label));
+  }
+  for (const g of findConviction(trades, cfg.whales, nowSec)) {
+    const w = g.wallets[0].wallet;
+    if (recentlyFired(db, `whale-c:${w}:${g.tokenId}:`, cfg.whales.cooldownHours)) continue;
+    out.push(whaleSignal('conviction', `whale-c:${w}:${g.tokenId}:${g.firstTs}`, g, label));
+  }
+  return out;
+}
+
+/** Polling backup (the stream is primary): pulls each watched wallet's recent trades. Free, but ~1 request per wallet. */
+export async function runWhales(ctx: Ctx): Promise<Signal[]> {
+  const { db, log } = ctx;
+  await refreshWatchlist(ctx);
+  const watch = loadWatchlist(db);
+  let added = 0;
+  for (const w of watch) {
+    try {
+      const j = await getJson<{ data: any[] }>(`${DATA_API}/trades?user=${w.wallet}&limit=100`, { retries: 1 });
+      for (const t of j.data ?? []) added += Number(storeTrade(db, { tx: t.transaction_hash, tokenId: t.token_id, wallet: w.wallet, conditionId: t.condition_id, outcome: t.outcome, side: t.side, size: t.size, price: t.price, ts: t.timestamp, title: t.title, slug: t.slug, eventSlug: t.event_slug ?? '' }));
+    } catch (e) { log(`whales: ${w.wallet} failed: ${(e as Error).message}`); }
+  }
+  const nowSec = Math.floor(Date.now() / 1000);
+  db.raw.prepare('DELETE FROM whale_trades WHERE ts < ?').run(nowSec - 30 * 86_400);
+  const out = detectWhaleSignals(ctx, nowSec);
+  log(`whales(poll): ${watch.length} wallets, ${added} trades the stream had not delivered, ${out.length} signals`);
+  return out;
+}

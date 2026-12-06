@@ -1,0 +1,170 @@
+{
+  "dataDir": "./data",
+  "minScore": 80,
+  "prioritySectors": [
+    "defense",
+    "tech",
+    "energy"
+  ],
+  "form4": {
+    "enabled": true,
+    "intervalMinutes": 5,
+    "minUsd": 250000,
+    "roles": [
+      "ceo",
+      "cfo",
+      "president",
+      "coo",
+      "chair",
+      "officer",
+      "director"
+    ],
+    "includeTenPercentOwners": false,
+    "clusterDays": 7
+  },
+  "congress": {
+    "house": {
+      "enabled": true,
+      "intervalMinutes": 15,
+      "backfillDays": 14
+    },
+    "senate": {
+      "enabled": true,
+      "acceptedTerms": true,
+      "intervalMinutes": 30,
+      "backfillDays": 14
+    },
+    "includeSales": false,
+    "minUsd": 15001
+  },
+  "whales": {
+    "enabled": true,
+    "realtime": true,
+    "intervalMinutes": 10,
+    "watchlistRefreshHours": 24,
+    "leaderboardPeriods": [
+      "DAY",
+      "WEEK",
+      "MONTH",
+      "ALL"
+    ],
+    "candidatesPerPeriod": 200,
+    "topPnl": 50,
+    "topGainers": 50,
+    "gainerPeriods": [
+      "DAY",
+      "WEEK"
+    ],
+    "minGainerPnl": 5000,
+    "maxVolumeToPnl": 40,
+    "sharp": {
+      "enabled": true,
+      "maxChecked": 150,
+      "sampleSize": 100,
+      "minClosed": 30,
+      "minEdge": 0.05,
+      "minWinRate": 0.55,
+      "maxAvgEntry": 0.85,
+      "maxWallets": 50
+    },
+    "pinnedWallets": [],
+    "blockedWallets": [],
+    "windowMinutes": 15,
+    "minWallets": 3,
+    "minUsdPerWallet": 500,
+    "convictionMinUsd": 25000,
+    "minPrice": 0.05,
+    "maxPrice": 0.92,
+    "cooldownHours": 6,
+    "fresh": {
+      "enabled": true,
+      "minUsd": 10000,
+      "maxPrice": 0.6,
+      "maxPriorTrades": 15,
+      "excludeSlugPrefixes": [
+        "nba-",
+        "nfl-",
+        "nhl-",
+        "mlb-",
+        "epl-",
+        "ucl-",
+        "uel-",
+        "lal-",
+        "sea-",
+        "bun-",
+        "fl1-",
+        "mls-",
+        "ufc-",
+        "atp-",
+        "wta-",
+        "cs2-",
+        "dota2-",
+        "lol-",
+        "val-",
+        "valorant-",
+        "cbb-",
+        "cfb-",
+        "ncaab-",
+        "ncaaf-",
+        "btc-updown",
+        "eth-updown",
+        "sol-updown",
+        "xrp-updown",
+        "bitcoin-up-or-down",
+        "ethereum-up-or-down",
+        "highest-temperature"
+      ]
+    }
+  },
+  "llm": {
+    "dailyTokenBudget": 2000000
+  },
+  "cappz": {
+    "port": 8787,
+    "host": "127.0.0.1",
+    "includeCongress": true,
+    "offer": {
+      "name": "Insider & Whale Convergence Brief",
+      "description": "Scored alerts from the last N hours: SEC Form 4 open-market cash buys by officers/directors (grants and 10b5-1 plans removed), cluster buys, and Congress member trades with committee/sector matches, dip-below-insider-cost rebound setups, and Polymarket smart-money moves (top-profit, top-gainer and proven-edge wallets: consensus, conviction bets, and big bets from brand-new wallets). Input {\"kind\":\"digest\",\"hours\":24} or {\"kind\":\"ticker\",\"ticker\":\"NVDA\"}. Returns JSON with every alert's score, reasons, size, prices and official filing link, plus a short plain-English summary. Information only, not investment advice.",
+      "payTo": "",
+      "network": "testnet",
+      "currency": "XRP",
+      "price": 2,
+      "stages": [
+        {
+          "label": "Brief",
+          "kind": "completion",
+          "share": 1,
+          "deliverable": "The scored alert brief (JSON + summary)"
+        }
+      ]
+    }
+  },
+  "mm": {
+    "gamma": 0.1,
+    "kappa": 150,
+    "orderSize": 10,
+    "maxInventory": 100,
+    "feeRate": 0,
+    "refreshSeconds": 10
+  },
+  "dips": {
+    "enabled": true,
+    "intervalMinutes": 30,
+    "lookbackDays": 120,
+    "minDipPct": 10,
+    "maxDipPct": 25,
+    "reboundPct": 2,
+    "sources": [
+      "form4",
+      "house",
+      "senate"
+    ],
+    "minOriginalScore": 0
+  },
+  "dashboard": {
+    "enabled": true,
+    "port": 8788,
+    "host": "127.0.0.1"
+  }
+}

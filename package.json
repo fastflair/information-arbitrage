@@ -1,0 +1,24 @@
+{
+  "name": "information-arbitrage",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Insider & Whale Monitor: SEC Form 4 open-market buys, Congress PTRs and Polymarket whale consensus, scored for convergence and sent as 5-line briefs. Sellable as a CAPPZ paid agent.",
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "start": "node --experimental-strip-types --no-warnings src/main.ts run",
+    "once": "node --experimental-strip-types --no-warnings src/main.ts once",
+    "status": "node --experimental-strip-types --no-warnings src/main.ts status",
+    "serve": "node --experimental-strip-types --no-warnings src/main.ts serve",
+    "mm": "node --experimental-strip-types --no-warnings src/main.ts mm",
+    "test": "node --experimental-strip-types --no-warnings --test test/*.test.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "xrpl": "^4.4.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.0",
+    "typescript": "^5.9.0"
+  }
+}

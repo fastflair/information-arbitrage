@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Filings Desk · Insider &amp; Whale Monitor</title>
+<link rel="icon" href="data:,">
+<style>
+  /* Palette: validated (dataviz skill validator, dark mode, surface #121722).
+     Families on the radial (all-pairs): form4 blue, congress orange, whale aqua — dips use SHAPE, not a 4th hue.
+     Stacked/adjacent charts add violet for dips (adjacent pairs pass). Heat ramp: 5-step blue, ordinal-validated. */
+  :root {
+    color-scheme: dark;
+    --page: #0a0d14; --surface: #121722; --surface-2: #182031; --hair: rgba(255,255,255,0.08);
+    --grid: #232b3a; --axis: #3a4457;
+    --ink: #e6ebf2; --ink-2: #9aa4b6; --ink-3: #79849a;
+    --form4: #338ced; --congress: #e76624; --whale: #00a888; --dip: #9887ef;
+    --good: #0aac23; --warning: #fbb315; --serious: #f18a59; --critical: #dc3c3d;
+    --pos: #338ced; --neg: #eb6263;
+    --h0: #1a2233; --h1: #1757ac; --h2: #2370cd; --h3: #338ced; --h4: #6aabf1; --h5: #b6d5f8;
+    --sans: system-ui, -apple-system, "Segoe UI", sans-serif;
+    --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--page); color: var(--ink); font: 13px/1.4 var(--sans); }
+  a { color: var(--ink); text-decoration-color: var(--axis); }
+  a:hover { text-decoration-color: var(--ink-2); }
+  .wrap { padding: 12px 14px 24px; display: grid; gap: 10px; grid-template-columns: repeat(12, minmax(0, 1fr)); max-width: 1880px; margin: 0 auto; }
+  .card { background: var(--surface); border: 1px solid var(--hair); border-radius: 10px; padding: 12px 14px; min-width: 0; position: relative; }
+  .card h2 { margin: 0 0 10px; font-size: 11px; letter-spacing: .09em; text-transform: uppercase; color: var(--ink-2); font-weight: 600; display: flex; align-items: baseline; gap: 8px; }
+  .card h2 .sub { text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--ink-3); margin-left: auto; font-size: 11px; }
+  .span-2 { grid-column: span 2; } .span-3 { grid-column: span 3; } .span-4 { grid-column: span 4; } .span-5 { grid-column: span 5; } .span-6 { grid-column: span 6; } .span-7 { grid-column: span 7; } .span-12 { grid-column: span 12; }
+  @media (max-width: 1300px) { .span-3, .span-4, .span-5 { grid-column: span 6; } .span-6, .span-7 { grid-column: span 12; } }
+  @media (max-width: 800px) { .wrap > * { grid-column: span 12 !important; } }
+
+  /* Header */
+  header.top { grid-column: span 12; display: flex; align-items: center; gap: 18px; flex-wrap: wrap; padding: 6px 2px 2px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; letter-spacing: .06em; font-size: 15px; }
+  .brand .mark { width: 26px; height: 26px; border-radius: 7px; background: conic-gradient(from 200deg, var(--form4), var(--whale), var(--congress), var(--form4)); position: relative; }
+  .brand .mark::after { content: ""; position: absolute; inset: 6px; border-radius: 4px; background: var(--page); }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .chip { font-size: 11px; color: var(--ink-2); border: 1px solid var(--hair); border-radius: 999px; padding: 2px 9px; display: inline-flex; align-items: center; gap: 6px; background: var(--surface); }
+  .dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; flex: none; }
+  .kpis { display: flex; gap: 8px; margin-left: auto; flex-wrap: wrap; justify-content: flex-end; }
+  .kpi { background: var(--surface); border: 1px solid var(--hair); border-radius: 9px; padding: 6px 12px; min-width: 104px; }
+  .kpi .l { font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); }
+  .kpi .v { font-size: 20px; font-weight: 650; line-height: 1.2; }
+  .kpi .s { font-size: 11px; color: var(--ink-3); }
+  .clock { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+  /* Live tape */
+  .tape { grid-column: span 12; overflow: hidden; white-space: nowrap; border: 1px solid var(--hair); border-radius: 8px; background: var(--surface); height: 30px; display: flex; align-items: center; }
+  .tape .live { position: relative; z-index: 1; box-shadow: 8px 0 8px var(--surface); flex: none; background: var(--critical); color: #fff; font-weight: 700; font-size: 11px; letter-spacing: .08em; padding: 0 10px; height: 100%; display: flex; align-items: center; gap: 6px; }
+  .tape .track { display: inline-flex; gap: 26px; padding-left: 16px; animation: scroll 80s linear infinite; }
+  .tape:hover .track { animation-play-state: paused; }
+  .tape .it { color: var(--ink-2); font-size: 12px; display: inline-flex; gap: 6px; align-items: center; }
+  .tape .it b { color: var(--ink); font-weight: 600; }
+  @keyframes scroll { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+  @media (prefers-reduced-motion: reduce) { .tape .track { animation: none; } }
+
+  /* Funnel */
+  .funnel-card { padding: 10px 12px 8px; }
+  #funnel { width: 100%; height: 600px; display: block; cursor: crosshair; }
+  .legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 11px; color: var(--ink-2); align-items: center; }
+  .legend .sw { width: 9px; height: 9px; border-radius: 50%; display: inline-block; margin-right: 5px; vertical-align: -1px; }
+  .legend .dia { width: 8px; height: 8px; border: 1.5px solid var(--ink); transform: rotate(45deg); display: inline-block; margin-right: 6px; vertical-align: 0; }
+  .legend .ring { width: 10px; height: 10px; border: 2px solid var(--ink); border-radius: 50%; display: inline-block; margin-right: 5px; vertical-align: -1px; }
+  .legend .faint { width: 4px; height: 4px; border-radius: 50%; background: var(--ink-3); display: inline-block; margin-right: 6px; vertical-align: 1px; }
+  button.tog { background: var(--surface-2); color: var(--ink-2); border: 1px solid var(--hair); border-radius: 6px; font: 11px var(--sans); padding: 3px 9px; cursor: pointer; }
+  button.tog:hover, button.tog:focus-visible { color: var(--ink); outline: 1px solid var(--axis); }
+  .stage-rail { position: absolute; right: 14px; bottom: 44px; display: grid; gap: 7px; pointer-events: none; }
+  .stage { border-left: 2px solid var(--axis); padding: 1px 0 1px 8px; font-size: 11px; color: var(--ink-2); }
+  .stage b { color: var(--ink); font-weight: 600; display: block; font-size: 12px; }
+
+  /* Tables & lists */
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th { text-align: left; font-weight: 500; color: var(--ink-3); font-size: 10px; letter-spacing: .07em; text-transform: uppercase; padding: 4px 6px; border-bottom: 1px solid var(--grid); }
+  td { padding: 5px 6px; border-bottom: 1px solid var(--grid); color: var(--ink); vertical-align: top; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  td.mute { color: var(--ink-2); }
+  tr.clickable { cursor: pointer; } tr.clickable:hover td { background: var(--surface-2); }
+  .mono { font-family: var(--mono); font-size: 11px; }
+  .scroll { overflow: auto; }
+  .badge { font-size: 10px; font-weight: 700; letter-spacing: .05em; padding: 1px 6px; border-radius: 4px; border: 1px solid var(--axis); color: var(--ink-2); white-space: nowrap; display: inline-flex; gap: 4px; align-items: center; }
+  .badge.alert { background: var(--warning); border-color: var(--warning); color: #0b0b0b; }
+  .badge.pass { border-color: var(--good); color: var(--ink); }
+  .badge.err { border-color: var(--critical); color: var(--ink); }
+  .src { display: inline-flex; align-items: center; gap: 5px; color: var(--ink-2); }
+  .tag { font-size: 10px; color: var(--ink-2); border: 1px solid var(--hair); border-radius: 4px; padding: 0 5px; margin-right: 3px; }
+
+  /* Stat & bars */
+  .hero { font-size: 44px; font-weight: 700; line-height: 1; }
+  .hero-sub { color: var(--ink-2); font-size: 12px; margin-top: 4px; }
+  .bars { display: grid; gap: 6px; margin-top: 12px; }
+  .bar-row { display: grid; grid-template-columns: minmax(0, 1fr) 46px; gap: 8px; align-items: center; font-size: 12px; }
+  .bar-row .lbl { color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bar-track { height: 6px; background: var(--h0); border-radius: 0 4px 4px 0; margin-top: 3px; }
+  .bar-fill { height: 6px; border-radius: 0 4px 4px 0; background: var(--form4); }
+  .split { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+
+  /* Score breakdown */
+  .bd-row { display: grid; grid-template-columns: minmax(0, 1fr) 160px 38px; gap: 8px; align-items: center; font-size: 12px; padding: 3px 0; }
+  .bd-row .lbl { color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bd-axis { position: relative; height: 10px; }
+  .bd-axis::before { content: ""; position: absolute; left: 30%; top: -3px; bottom: -3px; width: 1px; background: var(--axis); }
+  .bd-bar { position: absolute; top: 2px; height: 6px; }
+  .meter { position: relative; height: 8px; background: var(--h0); border-radius: 4px; margin: 10px 0 4px; }
+  .meter .fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; background: var(--ink-2); }
+  .meter .thr { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--warning); }
+
+  /* Briefs & log */
+  .brief { font: 12px/1.5 var(--sans); background: var(--surface-2); border: 1px solid var(--hair); border-left: 3px solid var(--axis); border-radius: 6px; padding: 8px 10px; margin-bottom: 8px; white-space: pre-wrap; word-break: break-word; }
+  .log { font: 11.5px/1.55 var(--mono); color: var(--ink-2); max-height: 300px; overflow: auto; }
+  .log .ln { display: grid; grid-template-columns: 62px minmax(0, 1fr); gap: 8px; border-bottom: 1px solid var(--grid); padding: 2px 0; }
+  .log .ln .t { color: var(--ink-3); }
+  .log .ln.new { animation: flash 1.6s ease-out; }
+  @keyframes flash { from { background: var(--surface-2); } to { background: transparent; } }
+  .empty { color: var(--ink-3); font-size: 12px; padding: 8px 0; }
+
+  /* Tooltip */
+  #tip { position: fixed; pointer-events: none; z-index: 10; background: #0d121c; border: 1px solid var(--axis); border-radius: 8px; padding: 8px 10px; font-size: 12px; max-width: 320px; display: none; box-shadow: 0 6px 20px rgba(0,0,0,.4); }
+  #tip .v { font-weight: 700; font-size: 14px; color: var(--ink); }
+  #tip .k { color: var(--ink-2); }
+  #tip .row { display: flex; gap: 8px; align-items: center; }
+  #tip .key { width: 12px; height: 2px; display: inline-block; }
+  svg text { fill: var(--ink-2); font: 10px var(--sans); }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand"><span class="mark" aria-hidden="true"></span>FILINGS DESK <span style="color:var(--ink-3);font-weight:400;letter-spacing:0">insider &amp; whale monitor</span></div>
+    <div class="chips" id="chips"></div>
+    <div class="clock" id="clock">--:--:--</div>
+    <div class="kpis" id="kpis"></div>
+  </header>
+
+  <div class="tape" aria-label="Live event tape"><div class="live"><span class="dot" style="background:#fff"></span>LIVE</div><div class="track" id="tape"></div></div>
+
+  <!-- Row 1 -->
+  <section class="card span-3">
+    <h2>Selected signal <span class="sub">click any dot or row</span></h2>
+    <div id="selected"></div>
+  </section>
+
+  <section class="card span-6 funnel-card">
+    <h2>Signal funnel <span class="sub">angle = sector · distance from centre = score (alert zone ≥ <span id="thr">80</span>) · last 7 days</span>
+      <button class="tog" id="funnelTable" aria-pressed="false">Table</button></h2>
+    <canvas id="funnel" role="img" aria-label="Radial funnel of scored signals; use the Table button for an accessible list"></canvas>
+    <div class="stage-rail" id="stages"></div>
+    <div id="funnelTableView" class="scroll" style="display:none;max-height:600px"></div>
+    <div class="legend" style="margin-top:6px">
+      <span><span class="sw" style="background:var(--form4)"></span>Form 4 insiders</span>
+      <span><span class="sw" style="background:var(--congress)"></span>Congress</span>
+      <span><span class="sw" style="background:var(--whale)"></span>Polymarket whales</span>
+      <span><span class="dia"></span>Dip setup</span>
+      <span><span class="ring"></span>Alert sent (pinned + labelled)</span>
+      <span><span class="faint"></span>Filing dropped as noise today (1 dot = 1)</span>
+    </div>
+  </section>
+
+  <section class="card span-3">
+    <h2>Whale tracker <span class="sub" id="wlSub"></span></h2>
+    <div class="scroll" style="max-height:640px" id="watchlist"></div>
+  </section>
+
+  <!-- Row 2 -->
+  <section class="card span-5">
+    <h2>Signals tape <span class="sub">every scored event · newest first</span></h2>
+    <div class="scroll" style="max-height:330px" id="signalsTape"></div>
+  </section>
+  <section class="card span-3">
+    <h2>Noise filter <span class="sub">today</span></h2>
+    <div id="noise"></div>
+  </section>
+  <section class="card span-4">
+    <h2>Sector heatmap <span class="sub">signals per hour · last 24 h</span></h2>
+    <div id="heat"></div>
+  </section>
+
+  <!-- Row 3 -->
+  <section class="card span-6">
+    <h2>Timeline <span class="sub">signals per 30 min · last 24 h · ▲ = alert sent</span></h2>
+    <div id="timeline"></div>
+  </section>
+  <section class="card span-3">
+    <h2>Congress radar <span class="sub">House PTR · Senate eFD</span></h2>
+    <div class="scroll" style="max-height:300px" id="congress"></div>
+  </section>
+  <section class="card span-3">
+    <h2>Agents <span class="sub">bots &amp; stream</span></h2>
+    <div id="agents"></div>
+  </section>
+
+  <!-- Row 4 -->
+  <section class="card span-4">
+    <h2>Desk log <span class="sub">every bot, every reason</span></h2>
+    <div class="log" id="log"></div>
+  </section>
+  <section class="card span-4">
+    <h2>Briefs sent <span class="sub" id="briefSub"></span></h2>
+    <div class="scroll" style="max-height:300px" id="briefs"></div>
+  </section>
+  <section class="card span-4">
+    <h2>Whale trades <span class="sub">watched wallets · live</span></h2>
+    <div class="scroll" style="max-height:300px" id="trades"></div>
+  </section>
+
+  <!-- Row 5 -->
+  <section class="card span-3">
+    <h2>Dip setups <span class="sub">below the buyer's entry, turning up</span></h2>
+    <div class="scroll" style="max-height:280px" id="dips"></div>
+  </section>
+  <section class="card span-6">
+    <h2>Backtest <span class="sub" id="btSub">copy on disclosure vs dip-and-turn</span></h2>
+    <div id="backtest"></div>
+  </section>
+  <section class="card span-3">
+    <h2>Data cost <span class="sub">free official feeds</span></h2>
+    <div id="costs"></div>
+  </section>
+</div>
+<div id="tip" role="tooltip"></div>
+
+<script>
+'use strict';
+// ── helpers (all data goes in via textContent: filing text is untrusted) ─────────────────────────
+const $ = (id) => document.getElementById(id);
+function el(tag, attrs = {}, ...kids) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v === undefined || v === null || v === false) continue;
+    if (k === 'class') n.className = v; else if (k === 'style') n.style.cssText = v; else if (k.startsWith('on')) n.addEventListener(k.slice(2), v); else n.setAttribute(k, v);
+  }
+  for (const c of kids.flat()) if (c !== null && c !== undefined && c !== false) n.append(c instanceof Node ? c : document.createTextNode(String(c)));
+  return n;
+}
+const SVGNS = 'http://www.w3.org/2000/svg';
+function sv(tag, attrs = {}, ...kids) { const n = document.createElementNS(SVGNS, tag); for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v); for (const c of kids) n.append(c instanceof Node ? c : document.createTextNode(String(c))); return n; }
+const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const FAM = { form4: '--form4', congress: '--congress', whale: '--whale', dip: '--dip' };
+const FAM_LABEL = { form4: 'Form 4', congress: 'Congress', whale: 'Whales', dip: 'Dip setup' };
+const famOf = (s) => (s === 'house' || s === 'senate') ? 'congress' : s;
+const usd = (n) => n == null ? '—' : n >= 1e6 ? `$${(n / 1e6).toFixed(2)}M` : n >= 1e3 ? `$${Math.round(n / 1e3)}K` : `$${Math.round(n)}`;
+const range = (a, b) => a === b ? usd(a) : `${usd(a)}–${usd(b)}`;
+const hhmm = (iso) => new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+const ago = (iso) => { if (!iso) return 'never'; const s = (Date.now() - Date.parse(iso)) / 1000; return s < 60 ? `${Math.round(s)}s ago` : s < 3600 ? `${Math.round(s / 60)}m ago` : s < 86400 ? `${Math.round(s / 3600)}h ago` : `${Math.round(s / 86400)}d ago`; };
+const fmt = (n) => (n ?? 0).toLocaleString();
+const hash = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0) / 4294967296; };
+const srcCell = (source, kind) => el('span', { class: 'src' }, el('span', { class: 'dot', style: `background:var(${FAM[famOf(source)]})` }), source === 'whale' && kind ? `whale · ${kind}` : source);
+const verdict = (s, thr) => s.alerted ? el('span', { class: 'badge alert' }, '▲ ALERT') : s.score >= thr ? el('span', { class: 'badge pass' }, '✓ ' + thr + '+') : el('span', { class: 'badge' }, 'stored');
+
+const tip = $('tip');
+function showTip(x, y, nodes) { tip.replaceChildren(...nodes); tip.style.display = 'block'; const r = tip.getBoundingClientRect(); tip.style.left = Math.min(x + 14, innerWidth - r.width - 8) + 'px'; tip.style.top = Math.min(y + 14, innerHeight - r.height - 8) + 'px'; }
+const hideTip = () => { tip.style.display = 'none'; };
+
+let STATE = null, SELECTED = null;
+const seenIds = new Map(); // id -> first-seen time, for fly-in animation
+
+// ── header ─────────────────────────────────────────────────────────────────────────────────────
+function renderHeader(s) {
+  const h = s.header, st = h.stream;
+  const chip = (ok, label) => el('span', { class: 'chip' }, el('span', { class: 'dot', style: `background:var(${ok === null ? '--ink-3' : ok ? '--good' : '--critical'})` }), ok === null ? label : `${ok ? '✓' : '✕'} ${label}`);
+  $('chips').replaceChildren(
+    chip(st ? !!st.connected : false, st ? (st.connected ? `stream · ${fmt(st.tradesPerMin)}/min` : 'stream down') : 'stream off'),
+    chip(h.sec, h.sec ? 'SEC' : 'SEC UA missing'),
+    chip(h.telegram ? true : null, h.telegram ? 'Telegram' : 'Telegram off'),
+    chip(null, 'read-only · no trading keys'),
+  );
+  const kpi = (l, v, sub) => el('div', { class: 'kpi' }, el('div', { class: 'l' }, l), el('div', { class: 'v' }, v), el('div', { class: 's' }, sub));
+  $('kpis').replaceChildren(
+    kpi('Scanned today', fmt(h.scanned24), 'filings + PTR rows'),
+    kpi('Signals 24h', fmt(h.signals24), 'survived the filter'),
+    kpi(`Scored ${s.minScore}+`, fmt(h.scored80), 'alert-grade'),
+    kpi('Alerts sent', fmt(h.alerts24), h.telegram ? 'to Telegram' : 'to console'),
+    kpi('Poly trades', fmt(h.polyTrades), `today · ${h.watched} wallets watched`),
+    kpi('LLM tokens', fmt(h.llmTokens), h.llmModel),
+    kpi('Data fees', '$0', 'all public feeds'),
+  );
+  $('thr').textContent = s.minScore;
+}
+setInterval(() => { $('clock').textContent = new Date().toLocaleTimeString([], { hour12: false }); }, 1000);
+
+// ── live tape (marquee duplicated for a seamless loop) ─────────────────────────────────────────
+const tapeItems = [];
+function pushTape(node) { tapeItems.unshift(node); if (tapeItems.length > 24) tapeItems.pop(); }
+function renderTape() {
+  const items = tapeItems.length ? tapeItems : [el('span', { class: 'it' }, 'waiting for events…')];
+  const track = $('tape'); track.replaceChildren(...items.map((n) => n.cloneNode(true)), ...items.map((n) => n.cloneNode(true)));
+}
+function tapeForSignal(e) {
+  return el('span', { class: 'it' }, el('span', { class: 'dot', style: `background:var(${FAM[famOf(e.source)]})` }), el('b', {}, e.ticker ? `$${e.ticker}` : (e.subject || '').slice(0, 40)), `${e.actor || ''} · ${e.score}/100${e.score >= (STATE?.minScore ?? 80) ? ' ▲' : ''}`);
+}
+function tapeForTrade(e) {
+  return el('span', { class: 'it' }, el('span', { class: 'dot', style: 'background:var(--whale)' }), el('b', {}, e.name), `${e.side} ${usd(e.usd)} ${e.outcome} @ ${Number(e.price).toFixed(2)} · ${(e.title || '').slice(0, 44)}`);
+}
+
+// ── funnel (canvas) ────────────────────────────────────────────────────────────────────────────
+const cvs = $('funnel'), g = cvs.getContext('2d');
+let pts = [], geo = null, hoverPt = null;
+function sectorsOf(s) {
+  const fixed = ['defense', 'tech', 'energy', 'healthcare', 'financials', 'industrials', 'materials', 'consumer', 'telecom', 'transport', 'agriculture', 'realestate', 'prediction markets', 'unknown'];
+  const present = new Set(s.funnel.map((x) => x.sector));
+  return fixed.filter((x) => present.has(x) || ['defense', 'tech', 'energy', 'prediction markets'].includes(x)).concat([...present].filter((x) => !fixed.includes(x)));
+}
+function layoutFunnel() {
+  const s = STATE; if (!s) return;
+  const dpr = devicePixelRatio || 1, w = cvs.clientWidth, h = cvs.clientHeight;
+  cvs.width = w * dpr; cvs.height = h * dpr; g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const secs = sectorsOf(s);
+  const R = Math.min(w * 0.33, h * 0.95), cx = w * 0.42, cy = h * 0.40, tilt = 0.42, depth = h * 0.34;
+  geo = { w, h, R, cx, cy, tilt, depth, secs };
+  const proj = (r, a) => ({ x: cx + r * Math.cos(a), y: cy + r * Math.sin(a) * tilt + depth * Math.pow(Math.max(0, 1 - r / R), 1.6) });
+  geo.proj = proj;
+  const rOf = (score) => R * (0.1 + 0.9 * (1 - Math.min(100, Math.max(0, score)) / 100));
+  geo.rOf = rOf;
+  pts = s.funnel.map((x) => {
+    const i = Math.max(0, secs.indexOf(x.sector)), wedge = (Math.PI * 2) / secs.length;
+    const a = -Math.PI / 2 + i * wedge + (hash(x.id) - 0.5) * wedge * 0.78;
+    const r = rOf(x.score) * (0.97 + hash(x.id + 'r') * 0.06);
+    return { ...x, a, r, fam: x.source === 'dip' ? 'dip' : famOf(x.source) };
+  });
+}
+function drawFunnel(t) {
+  if (!geo) return;
+  const { w, h, R, cx, cy, tilt, proj, rOf, secs } = geo;
+  g.clearRect(0, 0, w, h);
+  const grid = css('--grid'), axis = css('--axis'), ink2 = css('--ink-2'), ink3 = css('--ink-3'), ink = css('--ink'), warn = css('--warning');
+  // funnel rings (score 0 at the rim → 100 at the throat)
+  for (let sc = 0; sc <= 90; sc += 10) {
+    const r = rOf(sc); g.beginPath();
+    for (let k = 0; k <= 96; k++) { const p = proj(r, (k / 96) * Math.PI * 2); k ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y); }
+    g.strokeStyle = sc === STATE.minScore ? warn : sc % 20 === 0 ? axis : grid; g.lineWidth = sc === STATE.minScore ? 1.5 : 1; g.stroke();
+    if (sc % 20 === 0 || sc === STATE.minScore) { const p = proj(r, Math.PI); g.fillStyle = sc === STATE.minScore ? warn : ink3; g.font = '10px system-ui'; g.textAlign = 'center'; g.fillText(sc === STATE.minScore ? `${sc} alert` : String(sc), p.x, p.y - 4); g.textAlign = 'left'; }
+  }
+  // spokes + sector labels
+  const wedge = (Math.PI * 2) / secs.length;
+  secs.forEach((name, i) => {
+    const a = -Math.PI / 2 + i * wedge - wedge / 2;
+    g.beginPath(); for (let k = 0; k <= 24; k++) { const p = proj(R * (1 - k / 24 * 0.9), a); k ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y); } g.strokeStyle = grid; g.lineWidth = 1; g.stroke();
+    const p = proj(R * 1.07, a + wedge / 2), n = pts.filter((q) => q.sector === name).length;
+    g.fillStyle = ink2; g.font = '600 10px system-ui'; g.textAlign = p.x < cx - 10 ? 'right' : p.x > cx + 10 ? 'left' : 'center';
+    g.fillText(name.toUpperCase(), p.x, p.y); g.font = '10px system-ui'; g.fillStyle = ink3; g.fillText(`${n} signal${n === 1 ? '' : 's'}`, p.x, p.y + 12);
+  });
+  g.textAlign = 'left';
+  // dropped-as-noise filings: faint dots in the outer band (real count, angle arbitrary: no sector known)
+  const nz = STATE.noise, dropped = Math.min(900, (nz.form4.scanned - nz.form4.kept) + (nz.house.transactions - nz.house.kept));
+  g.fillStyle = ink3; g.globalAlpha = 0.45;
+  for (let i = 0; i < dropped; i++) { const p = proj(R * (1.0 + hash('n' + i) * 0.09), hash('a' + i) * Math.PI * 2 + t / 90000); g.fillRect(p.x, p.y, 1.5, 1.5); }
+  g.globalAlpha = 1;
+  // throat
+  const throat = proj(rOf(100), 0); g.beginPath(); g.ellipse(cx, throat.y, rOf(100), rOf(100) * tilt, 0, 0, Math.PI * 2); g.fillStyle = css('--page'); g.fill(); g.strokeStyle = warn; g.lineWidth = 1; g.stroke();
+  // signals (back to front for depth)
+  const now = performance.now();
+  const sorted = [...pts].sort((a, b) => Math.sin(a.a) - Math.sin(b.a));
+  for (const q of sorted) {
+    const born = seenIds.get(q.id) ?? 0, k = Math.min(1, (now - born) / 1400), ease = 1 - Math.pow(1 - k, 3);
+    const p = proj(R * 1.08 + (q.r - R * 1.08) * ease, q.a); q.x = p.x; q.y = p.y;
+    const color = css(FAM[q.fam] || '--ink-2');
+    g.lineWidth = 2;
+    if (q.fam === 'dip') { g.save(); g.translate(p.x, p.y); g.rotate(Math.PI / 4); g.strokeStyle = ink; g.strokeRect(-4, -4, 8, 8); g.restore(); }
+    else { g.beginPath(); g.arc(p.x, p.y, q.alerted ? 5 : 4, 0, Math.PI * 2); g.fillStyle = color; g.fill(); g.strokeStyle = css('--surface'); g.stroke(); }
+    if (q.alerted) {
+      const pulse = 7 + 2 * Math.sin(now / 400 + hash(q.id) * 6);
+      g.beginPath(); g.arc(p.x, p.y, pulse, 0, Math.PI * 2); g.strokeStyle = ink; g.lineWidth = 1.5; g.stroke();
+    }
+    if (SELECTED && SELECTED.id === q.id) { g.beginPath(); g.arc(p.x, p.y, 11, 0, Math.PI * 2); g.strokeStyle = warn; g.lineWidth = 2; g.stroke(); }
+  }
+  // pins + labels: alerts only (selective labelling), top 12 by score
+  const pinned = pts.filter((q) => q.alerted).sort((a, b) => b.score - a.score).slice(0, 12);
+  for (const q of pinned) {
+    const top = q.y - 26 - hash(q.id + 'pin') * 22;
+    g.beginPath(); g.moveTo(q.x, q.y - 6); g.lineTo(q.x, top); g.strokeStyle = ink2; g.lineWidth = 1; g.stroke();
+    const label = `${q.ticker ? '$' + q.ticker : (q.subject || '').slice(0, 18)} ${q.score}`;
+    g.font = '600 11px system-ui'; const tw = g.measureText(label).width;
+    g.fillStyle = css('--surface-2'); g.fillRect(q.x - tw / 2 - 5, top - 15, tw + 10, 16);
+    g.fillStyle = ink; g.textAlign = 'center'; g.fillText(label, q.x, top - 3); g.textAlign = 'left';
+  }
+  // centre readout: best score in view
+  const best = pts.reduce((m, q) => (q.score > (m?.score ?? -1) ? q : m), null);
+  g.fillStyle = ink; g.font = '700 22px system-ui'; g.textAlign = 'center';
+  g.fillText(best ? String(best.score) : '—', cx, throat.y + 7); g.font = '10px system-ui'; g.fillStyle = ink2; g.fillText('top score · 7d', cx, throat.y + 22); g.textAlign = 'left';
+  if (hoverPt) { g.beginPath(); g.arc(hoverPt.x, hoverPt.y, 9, 0, Math.PI * 2); g.strokeStyle = ink; g.lineWidth = 1; g.stroke(); }
+}
+function loop(t) { drawFunnel(t); requestAnimationFrame(loop); }
+requestAnimationFrame(loop);
+function nearest(ev) {
+  const b = cvs.getBoundingClientRect(), x = ev.clientX - b.left, y = ev.clientY - b.top;
+  let best = null, bd = 16 * 16; // 16px hit radius (bigger than the mark)
+  for (const q of pts) { const d = (q.x - x) ** 2 + (q.y - y) ** 2; if (d < bd) { bd = d; best = q; } }
+  return best;
+}
+cvs.addEventListener('pointermove', (ev) => {
+  hoverPt = nearest(ev);
+  if (!hoverPt) return hideTip();
+  const q = hoverPt;
+  showTip(ev.clientX, ev.clientY, [
+    el('div', { class: 'v' }, `${q.score}/100`),
+    el('div', { class: 'row' }, el('span', { class: 'key', style: `background:var(${FAM[q.fam]})` }), el('span', {}, q.ticker ? `$${q.ticker} · ${q.subject}` : q.subject)),
+    el('div', { class: 'k' }, `${q.actor} · ${FAM_LABEL[q.fam]}${q.kind ? ' · ' + q.kind : ''}`),
+    el('div', { class: 'k' }, `${range(q.usdMin, q.usdMax)} · ${q.sector} · ${ago(q.at)}`),
+    el('div', { class: 'k' }, q.alerted ? '▲ alert sent' : q.score >= STATE.minScore ? '✓ alert-grade' : 'stored (below threshold)'),
+  ]);
+});
+cvs.addEventListener('pointerleave', () => { hoverPt = null; hideTip(); });
+cvs.addEventListener('click', (ev) => { const q = nearest(ev); if (q) select(q); });
+addEventListener('resize', () => layoutFunnel());
+$('funnelTable').addEventListener('click', (e) => {
+  const on = e.target.getAttribute('aria-pressed') !== 'true'; e.target.setAttribute('aria-pressed', String(on));
+  cvs.style.display = on ? 'none' : 'block'; $('stages').style.display = on ? 'none' : 'grid'; $('funnelTableView').style.display = on ? 'block' : 'none';
+  e.target.textContent = on ? 'Funnel' : 'Table';
+});
+function renderFunnelTable(s) {
+  const rows = [...s.funnel].sort((a, b) => b.score - a.score).slice(0, 300);
+  $('funnelTableView').replaceChildren(el('table', {}, el('thead', {}, el('tr', {}, ['Score', 'Source', 'Sector', 'Signal', 'Size', 'Status'].map((h, i) => el('th', { class: i === 0 || i === 4 ? 'num' : '' }, h)))),
+    el('tbody', {}, rows.map((x) => el('tr', { class: 'clickable', onclick: () => select(x) }, el('td', { class: 'num' }, x.score), el('td', {}, srcCell(x.source, x.kind)), el('td', { class: 'mute' }, x.sector), el('td', {}, x.ticker ? `$${x.ticker} · ${x.actor}` : x.subject), el('td', { class: 'num' }, range(x.usdMin, x.usdMax)), el('td', {}, verdict(x, s.minScore)))))));
+}
+function renderStages(s) {
+  const nz = s.noise, f = s.funnel, thr = s.minScore;
+  const stage = (title, v, sub) => el('div', { class: 'stage' }, el('b', {}, v), `${title}${sub ? ' · ' + sub : ''}`);
+  $('stages').replaceChildren(
+    stage('IN', fmt(nz.form4.scanned + nz.house.transactions + nz.poly.trades), 'filings, PTR rows, trades today'),
+    stage('F1 · open-market buys only', fmt(nz.form4.kept + nz.house.kept), 'Form 4 + Congress kept'),
+    stage('F2 · scored (7 d)', fmt(f.length), 'all sources'),
+    stage(`F3 · score ≥ ${thr}`, fmt(f.filter((x) => x.score >= thr).length), ''),
+    stage('OUT · alerts', fmt(f.filter((x) => x.alerted).length), ''),
+  );
+}
+
+// ── selected signal: score breakdown (diverging bars: blue adds, red subtracts) ─────────────────
+function select(q) { SELECTED = q; renderSelected(); }
+function renderSelected() {
+  const q = SELECTED || (STATE && [...STATE.funnel].sort((a, b) => (b.alerted - a.alerted) || (b.score - a.score))[0]);
+  if (!q) { $('selected').replaceChildren(el('div', { class: 'empty' }, 'No signals yet. Bots are polling; the whale stream fills this first.')); return; }
+  const parts = (q.reasons || []).map((r) => { const m = /^([+-]\d+)\s+(.*)$/.exec(r); return m ? { v: Number(m[1]), label: m[2] } : null; }).filter(Boolean);
+  const max = Math.max(20, ...parts.map((p) => Math.abs(p.v)));
+  const thr = STATE.minScore;
+  $('selected').replaceChildren(
+    el('div', { style: 'display:flex;align-items:baseline;gap:10px' }, el('div', { class: 'hero' }, String(q.score)), el('div', { class: 'hero-sub' }, `/ 100 · ${q.alerted ? '▲ alert sent' : q.score >= thr ? '✓ alert-grade' : `${thr - q.score} short of alert`}`)),
+    el('div', { class: 'meter', 'aria-hidden': 'true' }, el('div', { class: 'fill', style: `width:${q.score}%;background:var(${FAM[q.fam || famOf(q.source)]})` }), el('div', { class: 'thr', style: `left:${thr}%` })),
+    el('div', { style: 'margin:10px 0 2px;font-weight:600' }, q.ticker ? `$${q.ticker} — ${q.subject}` : q.subject),
+    el('div', { class: 'mute', style: 'color:var(--ink-2);font-size:12px' }, `${q.actor}${q.role ? ' · ' + q.role : ''}`),
+    el('div', { style: 'color:var(--ink-2);font-size:12px;margin-bottom:10px' }, `${range(q.usdMin, q.usdMax)}${q.price != null ? ' @ ' + (q.price < 1 ? q.price.toFixed(3) : '$' + q.price.toFixed(2)) : ''} · ${q.sector} · ${ago(q.at)}`),
+    el('div', {}, parts.map((p) => el('div', { class: 'bd-row' },
+      el('span', { class: 'lbl', title: p.label }, p.label),
+      el('div', { class: 'bd-axis' }, el('div', { class: 'bd-bar', style: p.v >= 0 ? `left:30%;width:${(p.v / max) * 70}%;background:var(--pos);border-radius:0 4px 4px 0` : `right:70%;width:${(-p.v / max) * 30}%;background:var(--neg);border-radius:4px 0 0 4px` })),
+      el('span', { class: 'num', style: 'text-align:right;font-variant-numeric:tabular-nums' }, (p.v > 0 ? '+' : '') + p.v)))),
+    q.link ? el('div', { style: 'margin-top:10px' }, el('a', { href: q.link, target: '_blank', rel: 'noopener noreferrer' }, 'Official filing / market ↗')) : null,
+  );
+}
+
+// ── tables & panels ────────────────────────────────────────────────────────────────────────────
+function renderSignalsTape(s) {
+  const rows = s.funnel.slice(0, 60);
+  if (!rows.length) return $('signalsTape').replaceChildren(el('div', { class: 'empty' }, 'Nothing scored yet.'));
+  $('signalsTape').replaceChildren(el('table', {}, el('thead', {}, el('tr', {}, el('th', {}, 'Time'), el('th', {}, 'Source'), el('th', {}, 'Signal'), el('th', { class: 'num' }, 'Size'), el('th', { class: 'num' }, 'Score'), el('th', {}, 'Verdict'))),
+    el('tbody', {}, rows.map((x) => el('tr', { class: 'clickable', onclick: () => select(x) },
+      el('td', { class: 'mute' }, hhmm(x.at)), el('td', {}, srcCell(x.source, x.kind)),
+      el('td', {}, x.ticker ? el('span', {}, el('b', {}, `$${x.ticker}`), ` ${x.actor}`) : (x.subject || '').slice(0, 60)),
+      el('td', { class: 'num' }, range(x.usdMin, x.usdMax)), el('td', { class: 'num' }, x.score), el('td', {}, verdict(x, s.minScore)))))));
+}
+function renderNoise(s) {
+  const f = s.noise.form4, hz = s.noise.house, p = s.noise.poly;
+  const total = f.scanned + hz.transactions, kept = f.kept + hz.kept;
+  const rate = total ? (1 - kept / total) * 100 : null;
+  const max = Math.max(1, ...f.drops.map((d) => d.n));
+  $('noise').replaceChildren(
+    el('div', { class: 'hero' }, rate === null ? '—' : `${rate.toFixed(1)}%`),
+    el('div', { class: 'hero-sub' }, total ? `${fmt(total - kept)} of ${fmt(total)} filings/rows killed as noise · ${fmt(kept)} kept` : 'no filings scanned today yet'),
+    el('div', { class: 'bars' }, f.drops.length ? f.drops.slice(0, 7).map((d) => el('div', {},
+      el('div', { class: 'bar-row' }, el('span', { class: 'lbl', title: d.reason }, d.reason), el('span', { class: 'num', style: 'text-align:right;font-variant-numeric:tabular-nums' }, fmt(d.n))),
+      el('div', { class: 'bar-track' }, el('div', { class: 'bar-fill', style: `width:${(d.n / max) * 100}%` }))))
+      : el('div', { class: 'empty' }, s.header.sec ? 'Form 4 drop reasons appear after the first poll.' : 'Form 4 off: set SEC_USER_AGENT.')),
+    el('div', { class: 'split', style: 'margin-top:12px;font-size:12px;color:var(--ink-2)' },
+      el('div', {}, el('b', { style: 'color:var(--ink)' }, `${fmt(hz.kept)} / ${fmt(hz.transactions)}`), el('br'), 'House PTR rows kept'),
+      el('div', {}, el('b', { style: 'color:var(--ink)' }, `${fmt(p.watched)} / ${fmt(p.trades)}`), el('br'), 'Poly trades by watched wallets')),
+  );
+}
+function renderHeat(s) {
+  const rows = s.heat, W = $('heat').clientWidth || 500, lw = 112, cw = (W - lw - 8) / 24, ch = 16, H = rows.length * (ch + 2) + 34;
+  if (!rows.length) return $('heat').replaceChildren(el('div', { class: 'empty' }, 'No signals in the last 24 h.'));
+  const maxV = Math.max(1, ...rows.flatMap((r) => r.cells));
+  const bin = (v) => v === 0 ? '--h0' : ['--h1', '--h2', '--h3', '--h4', '--h5'][Math.min(4, Math.floor((v / maxV) * 4.999))];
+  const svg = sv('svg', { width: W, height: H, role: 'img', 'aria-label': 'Signals per sector per hour' });
+  const start = Date.parse(s.now) - 23 * 3600000;
+  rows.forEach((r, i) => {
+    svg.append(sv('text', { x: lw - 6, y: i * (ch + 2) + 12, 'text-anchor': 'end' }, r.sector));
+    r.cells.forEach((v, j) => {
+      const c = sv('rect', { x: lw + j * cw, y: i * (ch + 2), width: Math.max(1, cw - 2), height: ch, rx: 2, fill: css(bin(v)), tabindex: -1 });
+      c.addEventListener('pointermove', (ev) => showTip(ev.clientX, ev.clientY, [el('div', { class: 'v' }, `${v} signal${v === 1 ? '' : 's'}`), el('div', { class: 'k' }, `${r.sector} · ${new Date(start + j * 3600000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`)]));
+      c.addEventListener('pointerleave', hideTip);
+      svg.append(c);
+    });
+  });
+  for (let j = 0; j < 24; j += 4) svg.append(sv('text', { x: lw + j * cw, y: rows.length * (ch + 2) + 12 }, new Date(start + j * 3600000).toLocaleTimeString([], { hour: '2-digit' })));
+  const lg = rows.length * (ch + 2) + 20;
+  svg.append(sv('text', { x: lw, y: lg + 10 }, '0'));
+  ['--h0', '--h1', '--h2', '--h3', '--h4', '--h5'].forEach((k, i) => svg.append(sv('rect', { x: lw + 12 + i * 18, y: lg + 1, width: 16, height: 10, rx: 2, fill: css(k) })));
+  svg.append(sv('text', { x: lw + 12 + 6 * 18 + 4, y: lg + 10 }, `${maxV} / hour`));
+  $('heat').replaceChildren(svg);
+}
+function renderTimeline(s) {
+  const W = $('timeline').clientWidth || 700, H = 190, pl = 30, pb = 22, pt = 14;
+  const fams = ['form4', 'congress', 'whale', 'dip'];
+  const data = s.timeline, maxV = Math.max(4, ...data.map((b) => fams.reduce((a, f) => a + b[f], 0)));
+  const bw = (W - pl) / data.length, y = (v) => H - pb - (v / maxV) * (H - pb - pt);
+  const svg = sv('svg', { width: W, height: H + 18, role: 'img', 'aria-label': 'Signals per 30 minutes by source' });
+  for (let k = 0; k <= 4; k++) { const v = Math.round((maxV * k) / 4), yy = y(v); svg.append(sv('line', { x1: pl, x2: W, y1: yy, y2: yy, stroke: css(k ? '--grid' : '--axis') })); svg.append(sv('text', { x: pl - 6, y: yy + 3, 'text-anchor': 'end' }, v)); }
+  data.forEach((b, i) => {
+    let acc = 0; const x = pl + i * bw + 1, wbar = Math.max(1, bw - 2);
+    const segs = fams.filter((f) => b[f] > 0);
+    segs.forEach((f, si) => {
+      const y0 = y(acc), y1 = y(acc + b[f]); acc += b[f];
+      const top = si === segs.length - 1, hgt = Math.max(1, y0 - y1 - (top ? 0 : 2));
+      svg.append(top ? sv('path', { d: roundTop(x, y1, wbar, hgt, Math.min(4, wbar / 2)), fill: css(FAM[f]) }) : sv('rect', { x, y: y1 + 2, width: wbar, height: hgt, fill: css(FAM[f]) }));
+    });
+    if (b.alerts) svg.append(sv('text', { x: x + wbar / 2, y: y(acc) - 4, 'text-anchor': 'middle', style: `fill:${css('--warning')};font-size:9px` }, '▲'));
+    const hit = sv('rect', { x: pl + i * bw, y: pt, width: bw, height: H - pb - pt, fill: 'transparent' });
+    hit.addEventListener('pointermove', (ev) => showTip(ev.clientX, ev.clientY, [
+      el('div', { class: 'k' }, `${hhmm(b.t)}–${hhmm(new Date(Date.parse(b.t) + 1800000).toISOString())}`),
+      ...fams.map((f) => el('div', { class: 'row' }, el('span', { class: 'key', style: `background:var(${FAM[f]})` }), el('b', {}, String(b[f])), el('span', { class: 'k' }, FAM_LABEL[f]))),
+      el('div', { class: 'k' }, `${b.alerts} alert${b.alerts === 1 ? '' : 's'} sent`)]));
+    hit.addEventListener('pointerleave', hideTip);
+    svg.append(hit);
+    if (i % 8 === 0) svg.append(sv('text', { x, y: H - 6 }, hhmm(b.t)));
+  });
+  const lg = sv('g', { transform: `translate(${pl},${H + 8})` }); let lx = 0;
+  fams.forEach((f) => { lg.append(sv('rect', { x: lx, y: -1, width: 10, height: 10, rx: 2, fill: css(FAM[f]) })); const t = sv('text', { x: lx + 14, y: 8 }, FAM_LABEL[f]); lg.append(t); lx += 14 + FAM_LABEL[f].length * 6 + 18; });
+  svg.append(lg);
+  $('timeline').replaceChildren(svg);
+}
+function roundTop(x, y, w, h, r) { return `M${x},${y + h} V${y + r} Q${x},${y} ${x + r},${y} H${x + w - r} Q${x + w},${y} ${x + w},${y + r} V${y + h} Z`; }
+function renderCongress(s) {
+  if (!s.congress.length) return $('congress').replaceChildren(el('div', { class: 'empty' }, 'No congressional trades in 7 days.'));
+  $('congress').replaceChildren(el('table', {}, el('tbody', {}, s.congress.map((x) => {
+    const match = (x.reasons || []).some((r) => /committee oversees/.test(r));
+    return el('tr', { class: 'clickable', onclick: () => select(x) },
+      el('td', { class: 'mute' }, hhmm(x.at)),
+      el('td', {}, el('div', {}, el('b', {}, x.ticker ? `$${x.ticker}` : '—'), ` ${x.actor}`), el('div', { style: 'color:var(--ink-3);font-size:11px' }, `${range(x.usdMin, x.usdMax)} · ${(x.role || '').slice(0, 40)}`)),
+      el('td', { class: 'num' }, match ? el('span', { class: 'badge pass' }, '★ committee') : el('span', { class: 'badge' }, x.source === 'house' ? 'PTR' : 'eFD'), el('div', { style: 'margin-top:3px' }, x.score)));
+  }))));
+}
+function renderAgents(s) {
+  $('agents').replaceChildren(el('table', {}, el('thead', {}, el('tr', {}, el('th', {}, 'Bot'), el('th', {}, 'Every'), el('th', {}, 'Last run'), el('th', { class: 'num' }, 'Events'), el('th', {}, 'State'))),
+    el('tbody', {}, s.bots.map((b) => {
+      const st = !b.enabled ? el('span', { class: 'badge' }, '– off') : !b.last ? el('span', { class: 'badge' }, '… waiting') : b.last.ok ? el('span', { class: 'badge pass' }, '✓ ok') : el('span', { class: 'badge err', title: b.last.error || '' }, '✕ error');
+      return el('tr', {}, el('td', {}, b.bot), el('td', { class: 'mute' }, b.bot === 'stream' ? 'live' : `${b.everyMin}m`), el('td', { class: 'mute' }, b.last ? ago(b.last.at) : '—'),
+        el('td', { class: 'num' }, b.last ? (b.bot === 'stream' ? `${fmt(b.last.events)}/min` : fmt(b.last.events)) : '—'), el('td', {}, st));
+    }))));
+}
+function renderWatchlist(s) {
+  const wl = s.whales.watchlist;
+  $('wlSub').textContent = `${s.header.watched} wallets`;
+  if (!wl.length) return $('watchlist').replaceChildren(el('div', { class: 'empty' }, 'Watchlist builds on the first run (whales refresh).'));
+  $('watchlist').replaceChildren(
+    el('table', {}, el('thead', {}, el('tr', {}, el('th', {}, 'Wallet'), el('th', {}, 'Group'), el('th', { class: 'num' }, 'Win'), el('th', { class: 'num' }, 'Edge'))),
+      el('tbody', {}, wl.map((w) => el('tr', {},
+        el('td', {}, el('div', {}, (w.name || '').slice(0, 18)), el('div', { class: 'mono', style: 'color:var(--ink-3)' }, `${w.wallet.slice(0, 6)}…${w.wallet.slice(-4)} · ${usd(w.pnl)}`)),
+        el('td', {}, w.tags.map((t) => el('span', { class: 'tag' }, t))),
+        el('td', { class: 'num' }, w.winRate == null ? '—' : `${Math.round(w.winRate * 100)}%`),
+        el('td', { class: 'num' }, w.edge == null ? '—' : `${w.edge >= 0 ? '+' : ''}${Math.round(w.edge * 100)}`))))),
+    el('div', { style: 'color:var(--ink-3);font-size:11px;margin-top:8px' }, 'Edge = win rate − average entry price, in points, over the last 100 resolved bets (losing bets included). pnl = top profit · gainer = top % gain · sharp = proven edge.'),
+  );
+}
+const liveTrades = [];
+function renderTrades(s) {
+  const rows = liveTrades.length ? liveTrades : s.whales.trades.map((t) => ({ at: new Date(t.ts * 1000).toISOString(), name: t.name, side: t.side, usd: t.usd, price: t.price, outcome: t.outcome, title: t.title }));
+  if (!rows.length) return $('trades').replaceChildren(el('div', { class: 'empty' }, 'No watched-wallet trades in the last hour.'));
+  $('trades').replaceChildren(el('table', {}, el('tbody', {}, rows.slice(0, 30).map((t) => el('tr', {},
+    el('td', { class: 'mute' }, hhmm(t.at)), el('td', {}, el('div', {}, el('b', {}, (t.name || '').slice(0, 16)), ` ${t.side === 'BUY' ? 'bought' : 'sold'} ${t.outcome}`), el('div', { style: 'color:var(--ink-3);font-size:11px' }, (t.title || '').slice(0, 64))),
+    el('td', { class: 'num' }, usd(t.usd), el('div', { style: 'color:var(--ink-3);font-size:11px' }, `@ ${Number(t.price).toFixed(2)}`)))))));
+}
+function renderBriefs(s) {
+  $('briefSub').textContent = `${s.alerts.length} latest · ${s.header.telegram ? 'Telegram' : 'console'}`;
+  if (!s.alerts.length) return $('briefs').replaceChildren(el('div', { class: 'empty' }, `No alerts yet: only ${s.minScore}+ events are sent.`));
+  $('briefs').replaceChildren(...s.alerts.map((a) => el('div', { class: 'brief', style: `border-left-color:var(${FAM[famOf(a.source)]})` }, el('div', { style: 'color:var(--ink-3);font-size:11px;margin-bottom:2px' }, ago(a.at)), a.text)));
+}
+function renderLog(s) {
+  if (logLines.length) return;
+  for (const l of [...s.log].reverse()) addLog(l, false);
+}
+const logLines = [];
+function addLog(e, fresh = true) {
+  const ln = el('div', { class: 'ln' + (fresh ? ' new' : '') }, el('span', { class: 't' }, new Date(e.at).toLocaleTimeString([], { hour12: false })), el('span', {}, e.msg));
+  $('log').prepend(ln); logLines.push(ln); if (logLines.length > 120) logLines.shift().remove();
+}
+function renderDips(s) {
+  if (!s.dips.length) return $('dips').replaceChildren(el('div', { class: 'empty' }, 'No dip-and-turn setups right now.'));
+  $('dips').replaceChildren(el('table', {}, el('tbody', {}, s.dips.map((x) => el('tr', { class: 'clickable', onclick: () => select(x) },
+    el('td', {}, el('b', {}, `$${x.ticker}`), el('div', { style: 'color:var(--ink-3);font-size:11px' }, x.actor)),
+    el('td', { class: 'mute' }, (x.reasons.find((r) => /below the buyer/.test(r)) || '').replace(/^\+\d+\s/, '')),
+    el('td', { class: 'num' }, x.score))))));
+}
+function renderBacktest(s) {
+  const b = s.backtest, hist = s.history;
+  if (!b) return $('backtest').replaceChildren(el('div', { class: 'empty' }, `No backtest yet (${fmt(hist?.buys ?? 0)} historical buys stored). Run: node --experimental-strip-types src/main.ts backtest`));
+  $('btSub').textContent = `${fmt(b.priced)} buys · median lag ${b.medianLagTradingDays} trading days · ${b.shareBelowEntryAtDisclosure}% already below entry at disclosure · ${ago(b.generatedAt)}`;
+  const row = (label, st) => el('tr', {}, el('td', {}, label), el('td', { class: 'num' }, fmt(st.n)), el('td', { class: 'num' }, `${st.mean}%`), el('td', { class: 'num' }, `${st.median}%`), el('td', { class: 'num' }, `${st.hitRate}%`),
+    el('td', { class: 'num', style: `color:var(${st.meanExcess > 0 ? '--ink' : '--ink-2'})` }, `${st.meanExcess > 0 ? '+' : ''}${st.meanExcess}%`), el('td', { class: 'num' }, `${st.hitRateExcess}%`));
+  const tables = [20, 60].map((h) => el('div', {}, el('div', { style: 'font-weight:600;margin:4px 0' }, `${h} trading days after entry`),
+    el('table', {}, el('thead', {}, el('tr', {}, ['Strategy', 'n', 'Mean', 'Median', 'Win', 'vs SPY', 'Beat SPY'].map((t, i) => el('th', { class: i ? 'num' : '' }, t)))),
+      el('tbody', {}, row('Copy on disclosure day', b.copyAtDisclosure[`${h}d`]),
+        ...[10, 15].map((d) => row(`Already ≥${d}% below entry`, b.alreadyBelowEntryAtDisclosure[`dip${d}%_${h}d`])),
+        ...[10, 15, 20].map((d) => row(`Dip ≥${d}% then turn`, b.dipAndTurnAfterDisclosure[`dip${d}%_${h}d`]))))));
+  $('backtest').replaceChildren(el('div', { class: 'split' }, ...tables), el('div', { style: 'color:var(--ink-3);font-size:11px;margin-top:8px' }, 'Close-to-close, no costs. Entries only after disclosure. Small n = anecdote.'));
+}
+function renderCosts(s) {
+  $('costs').replaceChildren(el('table', {}, el('tbody', {}, s.costs.map((c) => el('tr', {}, el('td', {}, c.feed), el('td', { class: 'num' }, '$0'))),
+    el('tr', {}, el('td', {}, `LLM (${s.header.llmModel}) tokens today`), el('td', { class: 'num' }, fmt(s.header.llmTokens))))),
+    el('div', { style: 'color:var(--ink-3);font-size:11px;margin-top:8px' }, 'Only House PDFs and digest summaries use the LLM; scoring is rule-based.'));
+}
+
+// ── data flow: snapshot every 5 s + Server-Sent Events for the live bits ──────────────────────
+let first = true;
+async function refresh() {
+  try {
+    const s = await (await fetch('api/state', { cache: 'no-store' })).json();
+    const t = performance.now();
+    for (const x of s.funnel) if (!seenIds.has(x.id)) seenIds.set(x.id, first ? 0 : t);
+    STATE = s;
+    if (SELECTED) SELECTED = s.funnel.find((x) => x.id === SELECTED.id) || SELECTED;
+    if (first) { if (tapeItems.length < 8) for (const x of s.funnel.slice(0, 16 - tapeItems.length).reverse()) tapeItems.push(tapeForSignal({ ...x })); renderTape(); }
+    first = false;
+    renderHeader(s); layoutFunnel(); renderStages(s); renderFunnelTable(s); renderSelected(); renderSignalsTape(s); renderNoise(s); renderHeat(s); renderTimeline(s);
+    renderCongress(s); renderAgents(s); renderWatchlist(s); renderTrades(s); renderBriefs(s); renderLog(s); renderDips(s); renderBacktest(s); renderCosts(s);
+  } catch (e) { console.warn('state refresh failed', e); }
+}
+refresh(); setInterval(refresh, 5000);
+const es = new EventSource('api/events');
+es.addEventListener('log', (m) => addLog(JSON.parse(m.data)));
+es.addEventListener('signal', (m) => { const e = JSON.parse(m.data); pushTape(tapeForSignal(e)); tapeDirty = true; });
+es.addEventListener('alert', () => refresh());
+es.addEventListener('trade', (m) => { const e = JSON.parse(m.data); liveTrades.unshift(e); if (liveTrades.length > 40) liveTrades.pop(); pushTape(tapeForTrade(e)); tapeDirty = true; if (STATE) renderTrades(STATE); });
+let tapeDirty = false;
+setInterval(() => { if (tapeDirty) { tapeDirty = false; renderTape(); } }, 30000);
+</script>
+</body>
+</html>

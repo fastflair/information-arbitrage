@@ -1,0 +1,11 @@
+# Alternative to the always-on process: cron runs one pass per bot. `crontab -e` and paste (fix the path).
+# Each pass is idempotent (seen ids in SQLite), so overlaps and missed runs are harmless.
+APP=/path/to/information-arbitrage
+NODE="node --experimental-strip-types --no-warnings"
+
+*/5  * * * *  cd $APP && $NODE src/main.ts once form4  >> data/cron.log 2>&1
+*/5  * * * *  cd $APP && $NODE src/main.ts once whales >> data/cron.log 2>&1
+*/15 * * * *  cd $APP && $NODE src/main.ts once house  >> data/cron.log 2>&1
+*/30 * * * *  cd $APP && $NODE src/main.ts once dips   >> data/cron.log 2>&1
+# Cron cannot hold the real-time whale stream open: prefer the systemd service (`run`) for Polymarket.
+# */30 * * * * cd $APP && $NODE src/main.ts once senate >> data/cron.log 2>&1   # only after you accept the eFD terms yourself

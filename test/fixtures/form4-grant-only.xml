@@ -1,0 +1,12 @@
+<ownershipDocument><documentType>4</documentType><periodOfReport>2026-12-02</periodOfReport>
+<issuer><issuerCik>0000099999</issuerCik><issuerName>Grant Co</issuerName><issuerTradingSymbol>GRNT</issuerTradingSymbol></issuer>
+<reportingOwner><reportingOwnerId><rptOwnerCik>1</rptOwnerCik><rptOwnerName>Smith Bob</rptOwnerName></reportingOwnerId>
+<reportingOwnerRelationship><isDirector>0</isDirector><isOfficer>1</isOfficer><officerTitle>CFO</officerTitle></reportingOwnerRelationship></reportingOwner>
+<nonDerivativeTable>
+<nonDerivativeTransaction><transactionDate><value>2026-12-02</value></transactionDate><transactionCoding><transactionCode>A</transactionCode></transactionCoding>
+<transactionAmounts><transactionShares><value>100000</value></transactionShares><transactionPricePerShare><value>0</value></transactionPricePerShare><transactionAcquiredDisposedCode><value>A</value></transactionAcquiredDisposedCode></transactionAmounts></nonDerivativeTransaction>
+<nonDerivativeTransaction><transactionDate><value>2026-12-02</value></transactionDate><transactionCoding><transactionCode>M</transactionCode></transactionCoding>
+<transactionAmounts><transactionShares><value>5000</value></transactionShares><transactionPricePerShare><value>10</value></transactionPricePerShare><transactionAcquiredDisposedCode><value>A</value></transactionAcquiredDisposedCode></transactionAmounts></nonDerivativeTransaction>
+<nonDerivativeTransaction><transactionDate><value>2026-12-02</value></transactionDate><transactionCoding><transactionCode>S</transactionCode></transactionCoding>
+<transactionAmounts><transactionShares><value>5000</value></transactionShares><transactionPricePerShare><value>90</value></transactionPricePerShare><transactionAcquiredDisposedCode><value>D</value></transactionAcquiredDisposedCode></transactionAmounts></nonDerivativeTransaction>
+</nonDerivativeTable></ownershipDocument>

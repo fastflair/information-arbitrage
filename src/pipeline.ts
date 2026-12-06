@@ -1,0 +1,72 @@
+/** Wires the five bots together: sources → convergence → brief. */
+import { loadConfig, loadSecrets } from './config.ts';
+import type { Ctx } from './context.ts';
+import { openDb } from './db.ts';
+import { createLlm } from './lib/llm.ts';
+import { createSec } from './data/sec.ts';
+import { runForm4 } from './bots/form4.ts';
+import { runCongress } from './bots/congress.ts';
+import { refreshWatchlist, runWhales } from './bots/whales.ts';
+import { startWhaleStream } from './bots/whaleStream.ts';
+import { runDips } from './bots/dips.ts';
+import { converge } from './bots/convergence.ts';
+import { sendBriefs } from './bots/brief.ts';
+import type { Signal } from './types.ts';
+
+export type BotName = 'form4' | 'house' | 'senate' | 'whales' | 'dips';
+export const BOTS: BotName[] = ['form4', 'house', 'senate', 'whales', 'dips'];
+
+export function buildCtx(): Ctx {
+  const cfg = loadConfig();
+  const secrets = loadSecrets();
+  const db = openDb(cfg.dataDir);
+  const stamp = () => new Date().toISOString().replace('T', ' ').slice(0, 19);
+  return {
+    cfg, secrets, db,
+    llm: createLlm({ apiKey: secrets.openaiKey, model: secrets.openaiModel, db, dailyTokenBudget: cfg.llm.dailyTokenBudget }),
+    sec: createSec(db, secrets.secUserAgent),
+    log: (m) => { console.log(`[${stamp()}] ${m}`); try { db.emit('log', { msg: m }); } catch { /* db closed */ } },
+  };
+}
+
+export function botEnabled(ctx: Ctx, bot: BotName): boolean {
+  const c = ctx.cfg;
+  return bot === 'form4' ? c.form4.enabled : bot === 'house' ? c.congress.house.enabled : bot === 'senate' ? c.congress.senate.enabled : bot === 'dips' ? c.dips.enabled : c.whales.enabled;
+}
+
+export function botIntervalMs(ctx: Ctx, bot: BotName): number {
+  const c = ctx.cfg;
+  const m = bot === 'form4' ? c.form4.intervalMinutes : bot === 'house' ? c.congress.house.intervalMinutes : bot === 'senate' ? c.congress.senate.intervalMinutes : bot === 'dips' ? c.dips.intervalMinutes : c.whales.intervalMinutes;
+  return m * 60_000;
+}
+
+/** One pass of one source bot, then convergence and brief on whatever it found. */
+export async function runBot(ctx: Ctx, bot: BotName): Promise<{ events: number; alerts: number }> {
+  let signals: Signal[] = [];
+  try {
+    signals = bot === 'form4' ? await runForm4(ctx) : bot === 'whales' ? await runWhales(ctx) : bot === 'dips' ? await runDips(ctx) : await runCongress(ctx, bot);
+  } catch (e) {
+    ctx.log(`${bot}: poll failed: ${(e as Error).message}`);
+    ctx.db.kvSet(`bot:${bot}`, { at: new Date().toISOString(), events: 0, alerts: 0, ok: false, error: (e as Error).message });
+    return { events: 0, alerts: 0 };
+  }
+  const hits = await converge(ctx, signals);
+  const alerts = await sendBriefs(ctx, hits);
+  ctx.db.kvSet(`bot:${bot}`, { at: new Date().toISOString(), events: signals.length, alerts, ok: true });
+  return { events: signals.length, alerts };
+}
+
+/** Run forever: each enabled bot on its own interval, never overlapping itself. */
+export async function runForever(ctx: Ctx): Promise<never> {
+  const bots = BOTS.filter((b) => botEnabled(ctx, b));
+  ctx.log(`monitor up: ${bots.map((b) => `${b}/${botIntervalMs(ctx, b) / 60_000}m`).join(', ')} · min score ${ctx.cfg.minScore} · LLM ${ctx.llm.available ? ctx.llm.model : 'off'} · Telegram ${ctx.secrets.telegramToken ? 'on' : 'off (console)'}`);
+  if (ctx.cfg.whales.enabled && ctx.cfg.whales.realtime) {
+    await refreshWatchlist(ctx).catch((e) => ctx.log(`whales: watchlist refresh failed: ${(e as Error).message}`));
+    startWhaleStream(ctx, async (sigs) => { await sendBriefs(ctx, await converge(ctx, sigs)); });
+  }
+  for (const [i, b] of bots.entries()) {
+    const loop = async () => { await runBot(ctx, b); setTimeout(loop, botIntervalMs(ctx, b)); };
+    setTimeout(loop, i * 5_000); // stagger the first polls
+  }
+  return new Promise<never>(() => {});
+}

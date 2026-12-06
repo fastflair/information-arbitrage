@@ -1,0 +1,113 @@
+#!/usr/bin/env node
+/**
+ * information-arbitrage CLI
+ *   run                     monitor 24/7 (all enabled bots on their intervals)
+ *   once [bot ...]          one pass then exit (for cron); bots: form4 house senate whales
+ *   status                  last-24h counts, LLM tokens, what's configured
+ *   digest [hours]          print the CAPPZ product JSON locally (no payment)
+ *   serve                   CAPPZ paid agent (HTTP) + the monitor in the same process
+ *   dashboard [--port N]    live desk dashboard only (http://127.0.0.1:8788); `run` and `serve` start it too
+ *   whales refresh | list   rebuild the whale watchlist now / show it (it also refreshes every watchlistRefreshHours)
+ *   backfill house <year…> [--limit N] [--concurrency N] [--budget TOKENS]   load historical House PTRs
+ *   backtest [--sources house,senate,form4] [--min-score N]   copy-on-disclosure vs dip-and-turn returns
+ *   mm quote <slug>         one Avellaneda–Stoikov quote on a live Polymarket market
+ *   mm paper <slug> [min]   paper-trade the quoter on live books (default 30 min)
+ *   polyus balance          read-only check of your Polymarket US API keys (account balances)
+ */
+import { BOTS, botEnabled, buildCtx, runBot, runForever, type BotName } from './pipeline.ts';
+import { isoDaysAgo } from './context.ts';
+import { buildDigest } from './digest.ts';
+import { serveCappz } from './cappz/server.ts';
+import { loadMarket, paperLoop, snapshot } from './mm/paper.ts';
+import { loadWatchlist, refreshWatchlist } from './bots/whales.ts';
+import { backfillHouse } from './backfill.ts';
+import { runBacktest } from './backtest.ts';
+import { startDashboard } from './dashboard/server.ts';
+import { createPolyUs } from './polyus/client.ts';
+
+
+
+const [cmd = 'help', ...args] = process.argv.slice(2);
+const flag = (name: string, def: string) => { const i = args.indexOf(`--${name}`); return i >= 0 && args[i + 1] ? args[i + 1] : def; };
+const ctx = buildCtx();
+
+switch (cmd) {
+  case 'run':
+    if (ctx.cfg.dashboard.enabled) startDashboard(ctx);
+    await runForever(ctx);
+    break;
+  case 'once': {
+    const bots = (args.length ? args : BOTS.filter((b) => botEnabled(ctx, b))) as BotName[];
+    for (const b of bots) {
+      if (!BOTS.includes(b)) throw new Error(`Unknown bot "${b}". Use: ${BOTS.join(', ')}`);
+      await runBot(ctx, b);
+    }
+    break;
+  }
+  case 'status': {
+    const s = ctx.secrets;
+    console.log(JSON.stringify({
+      config: {
+        sec: s.secUserAgent ? 'set' : 'MISSING (form4 + sectors off) — set SEC_USER_AGENT',
+        openai: s.openaiKey ? `set (${s.openaiModel})` : 'MISSING (house PDFs + summaries off)',
+        telegram: s.telegramToken && s.telegramChatId ? 'set' : 'off (alerts print to console)',
+        bots: Object.fromEntries(BOTS.map((b) => [b, botEnabled(ctx, b)])),
+        minScore: ctx.cfg.minScore,
+      },
+      last24h: ctx.db.counts(isoDaysAgo(1)),
+      seen: Object.fromEntries(['form4', 'house', 'senate'].map((x) => [x, ctx.db.seenCount(x)])),
+      llmTokensToday: ctx.db.tokensToday(),
+      topAlerts: ctx.db.recent(isoDaysAgo(1), ctx.cfg.minScore).slice(0, 5).map((x) => `${x.score} ${x.source} ${x.ticker ?? x.subject} ${x.actor}`),
+    }, null, 2));
+    break;
+  }
+  case 'digest':
+    console.log(JSON.stringify(await buildDigest(ctx, { kind: 'digest', hours: Number(args[0]) || 24, minScore: args[1] !== undefined ? Number(args[1]) : undefined }, { includeCongress: true, summarize: args.includes('--summary') }), null, 2));
+    break;
+  case 'dashboard':
+    startDashboard(ctx, Number(flag('port', String(ctx.cfg.dashboard.port))));
+    break;
+  case 'serve':
+    await serveCappz(ctx);
+    if (ctx.cfg.dashboard.enabled) startDashboard(ctx);
+    if (!args.includes('--no-monitor')) await runForever(ctx);
+    break;
+  case 'whales': {
+    if (args[0] === 'refresh') await refreshWatchlist(ctx, true);
+    const list = loadWatchlist(ctx.db);
+    if (args[0] === 'list' || args[0] === 'refresh') for (const w of list) console.log(`${String(w.rank).padStart(3)}  ${w.wallet}  ${(w.name ?? '').slice(0, 24).padEnd(24)}  ${w.tags.join(',').padEnd(18)}  pnl $${Math.round(w.pnl).toLocaleString()}${w.stats ? `  win ${Math.round(w.stats.winRate * 100)}% edge ${w.stats.edge >= 0 ? '+' : ''}${Math.round(w.stats.edge * 100)}pts avg entry ${w.stats.avgEntry.toFixed(2)} (${w.stats.closed} resolved)` : ''}`);
+    else console.log('Usage: whales refresh | whales list');
+    break;
+  }
+  case 'backfill': {
+    if (args[0] !== 'house') throw new Error('Usage: backfill house <year…> [--limit N] [--concurrency N] [--budget TOKENS]');
+    const years = args.slice(1).filter((a) => /^\d{4}$/.test(a)).map(Number);
+    await backfillHouse(ctx, years.length ? years : [new Date().getUTCFullYear()], { limit: Number(flag('limit', '100000')), concurrency: Number(flag('concurrency', '4')), budget: Number(flag('budget', '0')) || undefined });
+    break;
+  }
+  case 'backtest':
+    await runBacktest(ctx, { sources: flag('sources', 'house,senate,form4').split(','), horizons: [20, 60], dips: [5, 10, 15, 20], minScore: Number(flag('min-score', '0')) });
+    break;
+  case 'polyus': {
+    if (args[0] !== 'balance') throw new Error('Usage: polyus balance');
+    const { balances } = await createPolyUs().balances();
+    if (!balances?.length) console.log('Polymarket US: keys accepted; no balances on the account yet.');
+    for (const b of balances ?? []) console.log(`Polymarket US ${b.currency}: balance ${b.currentBalance} · buying power ${b.buyingPower} · open orders ${b.openOrders ?? 0} · unsettled ${b.unsettledFunds ?? 0}${b.lastUpdated ? ' · as of ' + b.lastUpdated : ''}`);
+    break;
+  }
+  case 'mm': {
+    const [sub, slug, minutes] = args;
+    if (!slug) throw new Error('Usage: mm quote <market-slug> | mm paper <market-slug> [minutes]');
+    if (sub === 'quote') {
+      const m = await loadMarket(slug);
+      const snap = await snapshot(m, ctx, Number(process.env.MM_INVENTORY ?? 0));
+      console.log(JSON.stringify({ market: m.question, outcomes: m.outcomes, tick: m.tick, ...snap }, null, 2));
+    } else if (sub === 'paper') await paperLoop(ctx, slug, Number(minutes) || 30);
+    else throw new Error(`Unknown mm command "${sub}".`);
+    break;
+  }
+  default:
+    console.log(`Usage: npm start | npm run once [-- form4 house senate whales dips] | npm run status | whales refresh|list | backfill house 2025 | backtest | npm run serve | npm run mm -- quote <slug>
+See README.md.`);
+}
+if (cmd !== 'run' && cmd !== 'serve' && cmd !== 'dashboard' && !(cmd === 'mm' && args[0] === 'paper')) ctx.db.close();

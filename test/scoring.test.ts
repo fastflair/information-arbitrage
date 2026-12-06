@@ -1,0 +1,73 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { scoreSignal } from '../src/bots/convergence.ts';
+import { findConsensus, type WhaleTrade } from '../src/bots/whales.ts';
+import { formatBrief } from '../src/bots/brief.ts';
+import type { Signal } from '../src/types.ts';
+
+const base = (o: Partial<Signal>): Signal => ({
+  id: 'x', source: 'form4', detectedAt: '2026-12-04T21:00:00Z', eventDate: '2026-12-03', filedDate: '2026-12-04', actor: 'Doe Jane', role: 'CEO',
+  ticker: 'ACME', marketId: null, subject: 'Acme', side: 'buy', usdMin: 1_000_000, usdMax: 1_000_000, price: 25, sector: 'defense', link: 'https://sec', data: { roles: ['ceo'] }, ...o,
+});
+const ctx = { related: [] as Signal[], prioritySectors: ['defense', 'tech', 'energy'], clusterDays: 7 };
+
+test('a lone $1M CEO buy is not enough (67 < 80)', () => {
+  const r = scoreSignal(base({}), ctx);
+  assert.equal(r.score, 67);
+});
+
+test('a second insider buying the same week pushes it over 80', () => {
+  const r = scoreSignal(base({}), { ...ctx, related: [base({ id: 'y', actor: 'Roe Rick', data: { roles: ['director'] } })] });
+  assert.ok(r.score >= 80, r.reasons.join(', '));
+  assert.ok(r.reasons.some((x) => x.includes('cluster')));
+});
+
+test('the same insider filing twice is not a cluster', () => {
+  const r = scoreSignal(base({}), { ...ctx, related: [base({ id: 'y' })] });
+  assert.equal(r.score, 67);
+});
+
+test('Congress: committee-sector match + insider overlap', () => {
+  const s = base({ source: 'house', usdMin: 50_001, usdMax: 100_000, price: null, data: { amount: '$50,001 - $100,000', committeeSectors: ['defense'], lagDays: 6 } });
+  const lone = scoreSignal(s, ctx);
+  assert.equal(lone.score, 38 + 20 + 5 + 5);
+  const withInsider = scoreSignal(s, { ...ctx, related: [base({ id: 'f4' })] });
+  assert.ok(withInsider.score >= 80);
+});
+
+test('whales: 3 wallets is the floor; price > 0.85 is penalised', () => {
+  const w = (n: number, price = 0.4, usd = 60_000) => base({ source: 'whale', ticker: null, price, usdMin: usd, data: { wallets: Array(n).fill({}), bestRank: 20 } });
+  assert.equal(scoreSignal(w(3), ctx).score, 76);
+  assert.equal(scoreSignal(w(4), ctx).score, 83);
+  assert.equal(scoreSignal(w(4, 0.9), ctx).score, 73);
+});
+
+test('findConsensus: distinct wallets, BUYs, inside the window, price band', () => {
+  const now = 1_800_000_000;
+  const t = (wallet: string, tokenId: string, ago: number, o: Partial<WhaleTrade> = {}): WhaleTrade => ({ tx: `${wallet}${tokenId}${ago}`, tokenId, wallet, conditionId: 'c', outcome: 'Yes', side: 'BUY', size: 2000, price: 0.5, ts: now - ago, title: 'Q', slug: 's', eventSlug: 'e', ...o });
+  const trades = [t('a', 'T1', 60), t('a', 'T1', 120), t('b', 'T1', 300), t('c', 'T1', 800), t('d', 'T1', 2000), t('e', 'T2', 10), t('f', 'T2', 10), t('g', 'T2', 10, { side: 'SELL' }), t('h', 'T3', 5, { price: 0.97 }), t('i', 'T3', 5, { price: 0.97 }), t('j', 'T3', 5, { price: 0.97 })];
+  const g = findConsensus(trades, { windowMinutes: 15, minWallets: 3, minUsdPerWallet: 500, minPrice: 0.05, maxPrice: 0.92 }, now);
+  assert.equal(g.length, 1);
+  assert.equal(g[0].tokenId, 'T1');
+  assert.equal(g[0].wallets.length, 3); // d is outside 15 min
+  assert.equal(g[0].wallets[0].wallet, 'a'); // largest first (two trades)
+});
+
+test('findConsensus: wallets buying both sides of a market are hedgers, not consensus', () => {
+  const now = 1_800_000_000;
+  const t = (wallet: string, tokenId: string): WhaleTrade => ({ tx: wallet + tokenId, tokenId, wallet, conditionId: 'c', outcome: tokenId, side: 'BUY', size: 2000, price: 0.5, ts: now - 60, title: 'Q', slug: 's', eventSlug: 'e' });
+  const o = { windowMinutes: 15, minWallets: 3, minUsdPerWallet: 500, minPrice: 0.05, maxPrice: 0.92 };
+  assert.equal(findConsensus([t('a', 'YES'), t('b', 'YES'), t('c', 'YES')], o, now).length, 1);
+  assert.equal(findConsensus([t('a', 'YES'), t('b', 'YES'), t('c', 'YES'), t('c', 'NO')], o, now).length, 0);
+});
+
+test('brief is exactly 5 lines with the filing link last', async () => {
+  const s = { ...base({}), score: 86, reasons: ['+50 $1.00M open-market buy', '+12 C-suite buyer', '+15 cluster: 1 other insider bought within 7d'] };
+  const text = await formatBrief(s, { now: async () => 27.5, on: async () => null, mid: async () => null });
+  const lines = text.split('\n');
+  assert.equal(lines.length, 5);
+  assert.match(lines[0], /FORM 4 86\/100/);
+  assert.match(lines[2], /Entry \$25\.00 → now \$27\.50 \(\+10\.0%\)/);
+  assert.match(lines[3], /cluster/);
+  assert.equal(lines[4], 'Filing: https://sec');
+});

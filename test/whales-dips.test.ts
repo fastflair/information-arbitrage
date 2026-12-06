@@ -1,0 +1,103 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { findConviction, isMarketMakerLike, positionOutcome, selectWatchlist, sharpStats, type PositionRow, type WhaleTrade } from '../src/bots/whales.ts';
+import { freshCandidate, toWhaleTrade } from '../src/bots/whaleStream.ts';
+import { evaluateDip, isDipSetup } from '../src/bots/dips.ts';
+import { findDipEntry, stats } from '../src/backtest.ts';
+import { scoreSignal } from '../src/bots/convergence.ts';
+import type { Signal } from '../src/types.ts';
+import type { AppConfig } from '../src/config.ts';
+
+const whalesCfg = {
+  topPnl: 2, topGainers: 2, gainerPeriods: ['DAY', 'WEEK'], minGainerPnl: 1000, maxVolumeToPnl: 40, pinnedWallets: [{ wallet: '0xPIN', name: 'pinned one' }], blockedWallets: ['0xbad'],
+  sharp: { enabled: true, maxChecked: 10, sampleSize: 100, minClosed: 30, minEdge: 0.05, minWinRate: 0.55, maxAvgEntry: 0.85, maxWallets: 5 },
+} as unknown as AppConfig['whales'];
+
+test('market-maker filter', () => {
+  assert.equal(isMarketMakerLike(1_000_000, 100_000_000, 40), true);
+  assert.equal(isMarketMakerLike(1_000_000, 5_000_000, 40), false);
+  assert.equal(isMarketMakerLike(-5, 100, 40), true);
+});
+
+test('lost bets that stay OPEN at ~0 count as losses (no survivorship bias)', () => {
+  const now = '2026-12-06T12:00:00Z';
+  const rows: PositionRow[] = [
+    ...Array.from({ length: 6 }, (_, i) => ({ status: 'CLOSED', avg_price: 0.5, total_pnl: 50, total_cost_usdc: 50, current_price: 1, end_date: '2026-12-01', last_event_at: 100 + i })),
+    ...Array.from({ length: 4 }, (_, i) => ({ status: 'OPEN', avg_price: 0.5, total_pnl: -50, total_cost_usdc: 50, current_price: 0.0005, end_date: '2026-12-01', last_event_at: 200 + i })),
+    { status: 'OPEN', avg_price: 0.5, total_pnl: 0, total_cost_usdc: 50, current_price: 0.5, end_date: '2027-01-01', last_event_at: 300 }, // unresolved: ignored
+  ];
+  assert.equal(positionOutcome(rows[6], now), 'lost');
+  assert.equal(positionOutcome(rows[10], now), null);
+  const s = sharpStats(rows, now);
+  assert.equal(s.closed, 10);
+  assert.equal(s.winRate, 0.6);
+  assert.equal(s.edge, 0.1); // 60% wins buying at 0.50
+  // Closed winners report total_cost_usdc 0 in the public API: they must still count.
+  const zeroCost = sharpStats(rows.map((r) => (r.status === 'CLOSED' ? { ...r, total_cost_usdc: 0 } : r)), now);
+  assert.equal(zeroCost.winRate, 0.6);
+});
+
+test('watchlist merges profit, gainers, sharp, pinned; drops blocked and market makers', () => {
+  const c = (wallet: string, period: string, rank: number, pnl: number, volume: number) => ({ wallet, name: wallet, period, rank, pnl, volume });
+  const cands = [
+    c('0xa', 'ALL', 1, 5e6, 2e7), c('0xb', 'ALL', 2, 4e6, 1e9) /* MM */, c('0xbad', 'ALL', 3, 3e6, 1e7), c('0xc', 'ALL', 4, 2e6, 1e7),
+    c('0xd', 'WEEK', 9, 20_000, 40_000) /* 50% ROI gainer */, c('0xe', 'DAY', 12, 5_000, 20_000), c('0xf', 'WEEK', 40, 900, 1000) /* too small */,
+  ];
+  const stats = new Map([['0xc', { closed: 80, winRate: 0.7, avgEntry: 0.5, edge: 0.2 }], ['0xa', { closed: 80, winRate: 0.9, avgEntry: 0.88, edge: 0.02 }]]);
+  const list = selectWatchlist(cands, stats, whalesCfg);
+  const tags = Object.fromEntries(list.map((w) => [w.wallet, w.tags.join(',')]));
+  assert.equal(tags['0xa'], 'pnl');
+  assert.equal(tags['0xc'], 'pnl,sharp');
+  assert.equal(tags['0xd'], 'gainer');
+  assert.equal(tags['0xe'], 'gainer');
+  assert.equal(tags['0xpin'], 'pinned');
+  assert.ok(!tags['0xb'] && !tags['0xbad'] && !tags['0xf']);
+});
+
+test('conviction: one wallet, one big directional bet', () => {
+  const now = 1_800_000_000;
+  const t = (wallet: string, tokenId: string, size: number, price = 0.4): WhaleTrade => ({ tx: wallet + tokenId + size, tokenId, wallet, conditionId: 'c', outcome: tokenId, side: 'BUY', size, price, ts: now - 60, title: 'Q', slug: 's', eventSlug: 'e' });
+  const o = { windowMinutes: 15, convictionMinUsd: 25_000, minPrice: 0.05, maxPrice: 0.92 };
+  assert.equal(findConviction([t('a', 'YES', 40_000), t('a', 'YES', 40_000)], o, now).length, 1); // $32K
+  assert.equal(findConviction([t('a', 'YES', 40_000)], o, now).length, 0); // $16K
+  assert.equal(findConviction([t('a', 'YES', 100_000), t('a', 'NO', 100_000)], o, now).length, 0); // hedged
+});
+
+test('fresh-wallet pre-filter skips sports/crypto-minute markets and favourites', () => {
+  const o = { enabled: true, minUsd: 10_000, maxPrice: 0.6, maxPriorTrades: 15, excludeSlugPrefixes: ['nba-', 'btc-updown'] };
+  const base = toWhaleTrade({ proxyWallet: '0xNEW', asset: 'T', conditionId: 'c', outcome: 'Yes', side: 'BUY', size: 50_000, price: 0.3, timestamp: 1, title: 'Will X resign?', slug: 'will-x-resign', eventSlug: 'will-x-resign', transactionHash: '0x1' });
+  assert.equal(base.wallet, '0xnew');
+  assert.equal(freshCandidate(base, o), true);
+  assert.equal(freshCandidate({ ...base, eventSlug: 'nba-lal-bos-2026-12-06' }, o), false);
+  assert.equal(freshCandidate({ ...base, price: 0.8 }, o), false);
+  assert.equal(freshCandidate({ ...base, size: 1000 }, o), false);
+});
+
+const bars = (closes: number[], start = '2026-01-01') => closes.map((close, i) => ({ date: new Date(Date.parse(start) + i * 86_400_000).toISOString().slice(0, 10), close, low: close }));
+
+test('dip: below entry and turning up fires; still falling does not', () => {
+  const turning = evaluateDip(bars([100, 95, 90, 86, 85, 84, 87]), '2026-01-01', null)!;
+  assert.equal(turning.drawdownPct, 13);
+  assert.ok(isDipSetup(turning, { minDipPct: 10, maxDipPct: 40, reboundPct: 2 }));
+  const falling = evaluateDip(bars([100, 95, 90, 86, 85, 84, 83]), '2026-01-01', null)!;
+  assert.ok(!isDipSetup(falling, { minDipPct: 10, maxDipPct: 40, reboundPct: 2 }));
+  const collapsed = evaluateDip(bars([100, 60, 50, 45, 44, 43, 46]), '2026-01-01', null)!;
+  assert.ok(!isDipSetup(collapsed, { minDipPct: 10, maxDipPct: 40, reboundPct: 2 })); // -54%: something broke
+});
+
+test('backtest helpers: dip entry index and stats', () => {
+  const b = bars([100, 100, 100, 100, 100, 95, 89, 88, 90, 92]);
+  assert.equal(findDipEntry(b, 0, 100, { dip: 0.1, maxDip: 0.4, rebound: 0.02, maxDays: 90 }), 8);
+  const s = stats([{ ret: 0.1, excess: 0.05 }, { ret: -0.05, excess: -0.1 }, { ret: 0.2, excess: 0.1 }]);
+  assert.equal(s.n, 3); assert.equal(s.mean, 8.3); assert.equal(s.hitRate, 66.7);
+});
+
+test('scores: conviction by a proven-edge top wallet and a fresh long-shot bet clear 80', () => {
+  const ctx = { related: [] as Signal[], prioritySectors: ['defense'], clusterDays: 7 };
+  const w = (data: Record<string, unknown>, usd: number, price: number): Signal => ({ id: 'w', source: 'whale', detectedAt: '', eventDate: '', filedDate: '', actor: '', role: '', ticker: null, marketId: 'm', subject: '', side: 'buy', usdMin: usd, usdMax: usd, price, sector: null, link: '', data });
+  assert.equal(scoreSignal(w({ kind: 'conviction', bestRank: 3, bestEdge: 0.15 }, 120_000, 0.4), ctx).score, 85);
+  assert.equal(scoreSignal(w({ kind: 'conviction', bestRank: 40, bestEdge: 0 }, 30_000, 0.4), ctx).score, 60);
+  assert.equal(scoreSignal(w({ kind: 'fresh', priorTrades: 1 }, 60_000, 0.18), ctx).score, 85);
+  const dip: Signal = { ...w({ drawdownPct: 15, originalScore: 82, reboundPct: 3, buyersOnTicker: 2 }, 0, 50), source: 'dip', ticker: 'ACME', sector: 'defense' };
+  assert.equal(scoreSignal(dip, ctx).score, 40 + 15 + 15 + 10 + 5);
+});
