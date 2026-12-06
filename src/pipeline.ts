@@ -9,12 +9,13 @@ import { runCongress } from './bots/congress.ts';
 import { refreshWatchlist, runWhales } from './bots/whales.ts';
 import { startWhaleStream } from './bots/whaleStream.ts';
 import { runDips } from './bots/dips.ts';
+import { runFda } from './bots/fda.ts';
 import { converge } from './bots/convergence.ts';
 import { sendBriefs } from './bots/brief.ts';
 import type { Signal } from './types.ts';
 
-export type BotName = 'form4' | 'house' | 'senate' | 'whales' | 'dips';
-export const BOTS: BotName[] = ['form4', 'house', 'senate', 'whales', 'dips'];
+export type BotName = 'form4' | 'house' | 'senate' | 'whales' | 'dips' | 'fda';
+export const BOTS: BotName[] = ['form4', 'house', 'senate', 'whales', 'dips', 'fda'];
 
 export function buildCtx(): Ctx {
   const cfg = loadConfig();
@@ -31,12 +32,12 @@ export function buildCtx(): Ctx {
 
 export function botEnabled(ctx: Ctx, bot: BotName): boolean {
   const c = ctx.cfg;
-  return bot === 'form4' ? c.form4.enabled : bot === 'house' ? c.congress.house.enabled : bot === 'senate' ? c.congress.senate.enabled : bot === 'dips' ? c.dips.enabled : c.whales.enabled;
+  return bot === 'form4' ? c.form4.enabled : bot === 'house' ? c.congress.house.enabled : bot === 'senate' ? c.congress.senate.enabled : bot === 'dips' ? c.dips.enabled : bot === 'fda' ? c.fda.enabled : c.whales.enabled;
 }
 
 export function botIntervalMs(ctx: Ctx, bot: BotName): number {
   const c = ctx.cfg;
-  const m = bot === 'form4' ? c.form4.intervalMinutes : bot === 'house' ? c.congress.house.intervalMinutes : bot === 'senate' ? c.congress.senate.intervalMinutes : bot === 'dips' ? c.dips.intervalMinutes : c.whales.intervalMinutes;
+  const m = bot === 'form4' ? c.form4.intervalMinutes : bot === 'house' ? c.congress.house.intervalMinutes : bot === 'senate' ? c.congress.senate.intervalMinutes : bot === 'dips' ? c.dips.intervalMinutes : bot === 'fda' ? c.fda.intervalMinutes : c.whales.intervalMinutes;
   return m * 60_000;
 }
 
@@ -44,7 +45,7 @@ export function botIntervalMs(ctx: Ctx, bot: BotName): number {
 export async function runBot(ctx: Ctx, bot: BotName): Promise<{ events: number; alerts: number }> {
   let signals: Signal[] = [];
   try {
-    signals = bot === 'form4' ? await runForm4(ctx) : bot === 'whales' ? await runWhales(ctx) : bot === 'dips' ? await runDips(ctx) : await runCongress(ctx, bot);
+    signals = bot === 'form4' ? await runForm4(ctx) : bot === 'whales' ? await runWhales(ctx) : bot === 'dips' ? await runDips(ctx) : bot === 'fda' ? await runFda(ctx) : await runCongress(ctx, bot);
   } catch (e) {
     ctx.log(`${bot}: poll failed: ${(e as Error).message}`);
     ctx.db.kvSet(`bot:${bot}`, { at: new Date().toISOString(), events: 0, alerts: 0, ok: false, error: (e as Error).message });

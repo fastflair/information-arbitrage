@@ -35,7 +35,7 @@ async function alpacaDaily(ticker: string, startIso: string): Promise<Bar[] | nu
   try {
     for (let page = 0; page < 20; page++) {
       const j = await alpacaGet(`/${sym(ticker)}/bars?timeframe=1Day&start=${startIso}&end=${end}&adjustment=split&limit=10000${token ? `&page_token=${token}` : ''}`);
-      for (const b of j?.bars ?? []) if (b.c > 0) bars.push({ date: String(b.t).slice(0, 10), close: b.c, low: b.l ?? b.c });
+      for (const b of j?.bars ?? []) if (b.c > 0) bars.push({ date: String(b.t).slice(0, 10), close: b.c, low: b.l ?? b.c, high: b.h ?? b.c, volume: b.v ?? 0 });
       token = j?.next_page_token ?? '';
       if (!token) break;
     }
@@ -71,7 +71,7 @@ export async function closeOn(ticker: string, date: string): Promise<number | nu
   return [...bars].reverse().find((b) => b.date <= date.slice(0, 10))?.close ?? null;
 }
 
-export interface Bar { date: string; close: number; low: number }
+export interface Bar { date: string; close: number; low: number; high?: number; volume?: number }
 const histCache = new Map<string, { at: number; bars: Bar[] }>();
 
 /** Daily bars from `fromDate` to today (Alpaca, else Yahoo; cached 6h per ticker+start). */
@@ -85,7 +85,7 @@ export async function dailyHistory(ticker: string, fromDate: string): Promise<Ba
     const j = await getJson(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(ticker.toUpperCase().replace('.', '-'))}?period1=${p1}&period2=${Math.floor(Date.now() / 1000)}&interval=1d`, { userAgent: 'Mozilla/5.0', retries: 1 });
     const r = j?.chart?.result?.[0];
     const ts: number[] = r?.timestamp ?? [], q = r?.indicators?.quote?.[0] ?? {};
-    bars = ts.map((t, i) => ({ date: new Date(t * 1000).toISOString().slice(0, 10), close: q.close?.[i], low: q.low?.[i] ?? q.close?.[i] }))
+    bars = ts.map((t, i) => ({ date: new Date(t * 1000).toISOString().slice(0, 10), close: q.close?.[i], low: q.low?.[i] ?? q.close?.[i], high: q.high?.[i] ?? q.close?.[i], volume: q.volume?.[i] ?? 0 }))
       .filter((b) => typeof b.close === 'number' && b.close > 0);
   } catch { bars = []; }
   histCache.set(key, { at: Date.now(), bars });

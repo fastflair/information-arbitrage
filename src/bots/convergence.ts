@@ -88,6 +88,28 @@ export function scoreSignal(s: Signal, c: ScoreContext): { score: number; reason
     if (((s.data.reboundPct as number) ?? 0) >= 5) add(5, `rebounding +${s.data.reboundPct}% off the 5-day low`);
     if (((s.data.buyersOnTicker as number) ?? 1) >= 2) add(10, `${s.data.buyersOnTicker} separate buyers on this ticker`);
     if (s.sector && c.prioritySectors.includes(s.sector)) add(5, `priority sector (${s.sector})`);
+  } else if (s.source === 'fda') {
+    // UNVALIDATED weights: commercial significance dominates; a quiet record (no news, flat price) is the setup.
+    const d = s.data as Record<string, any>, lim = (d.limits ?? {}) as { smallCapUsd?: number; minAdvUsd?: number; minRunwayMonths?: number };
+    add(25, 'newly published FDA clearance, listed company');
+    add(Math.round((d.significance ?? 0) * 5), `significance ${d.significance ?? 0}/10: ${d.kind ?? 'unrated'}`);
+    const cat = d.category as string;
+    if (cat === 'quiet') add(15, 'no announcement found and no price/volume reaction');
+    else if (cat === 'announced-flat') add(5, 'announced, but the price has not reacted');
+    else if (cat === 'announced-breakout') add(-5, 'announced and already moving (chasing risk)');
+    else if (cat === 'moved-no-news') add(-5, 'price/volume moved without news (already being traded)');
+    if (d.clearanceType === 'De Novo') add(5, 'De Novo: a novel device type');
+    else if (d.clearanceType === 'Special') add(-10, 'Special 510(k): modification of its own device');
+    if ((d.priorSameCode ?? 0) >= 3) add(-5, `${d.priorSameCode} earlier clearances in the same product code`);
+    const adv = d.advUsd as number | null, minAdv = lim.minAdvUsd ?? 1_000_000;
+    if (adv === null || adv === undefined) add(-5, 'liquidity unknown');
+    else if (adv >= minAdv) add(5, `liquid: $${(adv / 1e6).toFixed(1)}M a day`);
+    else if (adv < minAdv / 4) add(-15, `illiquid: $${Math.round(adv / 1e3)}K a day`);
+    const cap = d.marketCap as number | null;
+    if (cap && cap <= (lim.smallCapUsd ?? 1e9)) add(5, `small cap ($${Math.round(cap / 1e6)}M): one product can matter`);
+    else if (cap && cap > 50e9) add(-10, `mega cap ($${Math.round(cap / 1e9)}B): one clearance is immaterial`);
+    if (d.runwayMonths !== null && d.runwayMonths !== undefined && d.runwayMonths < (lim.minRunwayMonths ?? 12)) add(-15, `dilution risk: ~${d.runwayMonths} months of cash`);
+    if (d.match === 'name') add(-10, 'company matched by name only: verify the applicant belongs to this issuer');
   }
   return { score: clamp(score), reasons };
 }

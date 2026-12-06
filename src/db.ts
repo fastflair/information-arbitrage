@@ -27,6 +27,9 @@ CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT NOT NULL, update
 CREATE TABLE IF NOT EXISTS llm_usage (day TEXT PRIMARY KEY, tokens INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, type TEXT NOT NULL, data TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS counters (day TEXT NOT NULL, key TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (day, key));
+CREATE TABLE IF NOT EXISTS fda_seen (k TEXT PRIMARY KEY, first_seen TEXT NOT NULL, decision_date TEXT, applicant TEXT, device TEXT, type TEXT, product_code TEXT, baseline INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS fda_paper (id TEXT PRIMARY KEY, k TEXT, ticker TEXT, strategy TEXT, category TEXT, detected_at TEXT, ref_date TEXT, ref_price REAL, status TEXT, adv_usd REAL,
+  entry_date TEXT, entry_price REAL, exit_date TEXT, exit_price REAL, exit_reason TEXT, ret REAL, r1 REAL, r5 REAL, r10 REAL, bench_r10 REAL);
 CREATE TABLE IF NOT EXISTS mm_fills (id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT, market TEXT, token_id TEXT, outcome TEXT, side TEXT, price REAL, size REAL);
 `;
 

@@ -187,6 +187,45 @@ The backtest only acts on information available at the time, so nothing is bough
 Each is measured 20 and 60 trading days later, in raw terms and relative to SPY. Costs are excluded. Results are saved to `data/backtest-<date>.json`.
 Treat small samples (n < 100) as anecdotes. Backfilled trades are scored but never alerted.
 
+## FDA early signals: device clearances before the market notices (unvalidated)
+
+The idea: FDA publishes 510(k) and De Novo clearances in its own database, sometimes before the company announces
+them. A small company with a meaningful new product, no press release yet and a flat share price may be mispriced.
+
+**How it works** (`src/bots/fda.ts`, hourly):
+
+1. Checks FDA's 510(k) download (`pmnlstmn.zip`, last ~2 months of decisions, republished weekly, usually Monday) and
+   downloads it only when it changes. The **first run stores a baseline**: everything already published is ignored, so
+   "first seen" is a real clock that starts now, with no look-ahead.
+2. Each newly published clearance is matched to a listed company with SEC's company list: `fda.applicantMap` in
+   `config/app.json` (verified subsidiaries, e.g. Cepheid → DHR) first, then the exact legal name, then a distinctive
+   first word (flagged **verify**, scored lower).
+3. Research: gpt-6-luna rates commercial significance 0–10 (new product / new indication / modification / line
+   extension), with the product-code name and earlier clearances in the same code from openFDA; SEC full-text search and
+   Google News check for an announcement; Alpaca/Yahoo bars measure the move since the decision **against the IHI
+   medical-device ETF**, compared with the stock's own volatility, plus volume spike and average dollar volume; SEC XBRL
+   facts give market cap and cash runway (under 12 months = dilution risk).
+4. It becomes a signal in one of four setups: **quiet** (no news, no move), **announced · flat**, **announced ·
+   moving**, **moved, no news**, and is scored like every other source (alert at 80+; Special 510(k)s, repeat
+   clearances, mega caps, illiquid names and short cash runway all lose points).
+
+**Paper trading** (`src/bots/fdaPaper.ts`): every candidate trading ≥ $250K a day is paper-traded two ways, side by
+side: **early** (buy at the close when first seen) and **confirm** (buy only after a +3% close on 1.5× volume within 5
+days). Exits: −7% stop, +14% target or 10 trading days; 60 bps round-trip costs; 1/5/10-day returns vs IHI are kept per
+setup. The dashboard shows the signals, a research report per clearance (for/against, evidence, position sizing by
+fixed dollar risk) and the paper results.
+
+Check any clearance in FDA's current file by hand:
+
+```bash
+node --experimental-strip-types src/main.ts fda check K263888
+```
+
+**Honest limits.** There is no history of when FDA records *first appeared*, so this cannot be backtested honestly;
+only the forward paper results count, and they need 100+ events before they mean anything. Most clearances are routine
+(a Special 510(k) is a change to the company's own device), large companies barely notice one clearance, Google News is
+an unofficial feed, name matching can be wrong, and microcaps gap through stops. Research tool, not trading advice.
+
 ## Avellaneda–Stoikov market maker (paper only)
 
 `src/mm/` implements the two-equation quoter from the "distinct-baguette" post. The math is corrected for binary prices in dollars:

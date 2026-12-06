@@ -12,6 +12,7 @@
  *   backtest [--sources house,senate,form4] [--min-score N]   copy-on-disclosure vs dip-and-turn returns
  *   mm quote <slug>         one Avellaneda–Stoikov quote on a live Polymarket market
  *   mm paper <slug> [min]   paper-trade the quoter on live books (default 30 min)
+ *   fda check <K-number>    analyse one clearance from FDA's current file now (no storing, no alert)
  *   polyus balance          read-only check of your Polymarket US API keys (account balances)
  */
 import { BOTS, botEnabled, buildCtx, runBot, runForever, type BotName } from './pipeline.ts';
@@ -24,6 +25,9 @@ import { backfillHouse } from './backfill.ts';
 import { runBacktest } from './backtest.ts';
 import { startDashboard } from './dashboard/server.ts';
 import { createPolyUs } from './polyus/client.ts';
+import { analyzeRecord, listedCompanies, loadFdaFile } from './bots/fda.ts';
+import { scoreSignal } from './bots/convergence.ts';
+import { formatBrief } from './bots/brief.ts';
 
 
 
@@ -88,6 +92,20 @@ switch (cmd) {
   case 'backtest':
     await runBacktest(ctx, { sources: flag('sources', 'house,senate,form4').split(','), horizons: [20, 60], dips: [5, 10, 15, 20], minScore: Number(flag('min-score', '0')) });
     break;
+  case 'fda': {
+    const k = (args[1] ?? '').toUpperCase();
+    if (args[0] !== 'check' || !k) throw new Error('Usage: fda check <K-number or DEN-number>');
+    const rec = (await loadFdaFile()).find((r) => r.k === k);
+    if (!rec) throw new Error(`${k} is not in FDA's current monthly file (it covers about the last two months)`);
+    const sig = await analyzeRecord(ctx, rec, await listedCompanies(ctx));
+    if (!sig) { console.log(`${k}: applicant "${rec.applicant}" is not matched to a listed company (add it to fda.applicantMap if it is a subsidiary)`); break; }
+    const scored = { ...sig, ...scoreSignal(sig, { related: [], prioritySectors: ctx.cfg.prioritySectors, clusterDays: ctx.cfg.form4.clusterDays }) };
+    console.log(await formatBrief(scored));
+    console.log('\nScore parts:\n  ' + scored.reasons.join('\n  '));
+    const d = sig.data as Record<string, any>;
+    console.log(`\nCategory ${d.category} · significance: ${d.significanceReason}\nEDGAR: ${d.edgar.map((e: any) => `${e.form} ${e.date}`).join(', ') || 'none'} · news: ${d.news.map((n: any) => `${n.date} ${n.title}`).join(' | ') || 'none'}`);
+    break;
+  }
   case 'polyus': {
     if (args[0] !== 'balance') throw new Error('Usage: polyus balance');
     const { balances } = await createPolyUs().balances();

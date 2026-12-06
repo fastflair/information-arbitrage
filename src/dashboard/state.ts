@@ -5,6 +5,7 @@ import type { Ctx } from '../context.ts';
 import { loadWatchlist } from '../bots/whales.ts';
 import type { MarketCategory } from '../data/marketTags.ts';
 import { priceSource } from '../data/prices.ts';
+import { paperSummary } from '../bots/fdaPaper.ts';
 import { BOTS, botEnabled, botIntervalMs } from '../pipeline.ts';
 
 const iso = (msAgo: number) => new Date(Date.now() - msAgo).toISOString();
@@ -30,7 +31,7 @@ export function buildState(ctx: Ctx) {
   const timeline = Array.from({ length: 49 }, (_, i) => ({ t: new Date(t0 + i * 1_800_000).toISOString(), form4: 0, congress: 0, whale: 0, dip: 0, alerts: 0 }));
   for (const s of last24) {
     const b = timeline[Math.floor((Date.parse(s.at) - t0) / 1_800_000)];
-    if (b) { (b as any)[s.family]++; if (s.alerted) b.alerts++; }
+    if (b && s.family in b) { (b as any)[s.family]++; if (s.alerted) b.alerts++; }
   }
   // Sector × hour heatmap (24 hourly columns).
   const h0 = Math.floor((Date.now() - 23 * 3_600_000) / 3_600_000) * 3_600_000;
@@ -71,6 +72,15 @@ export function buildState(ctx: Ctx) {
     .sort((a, b) => b.lastTs - a.lastTs).slice(0, 60);
   const finTagged = [...tagOf.values()].length;
 
+  // FDA early signals (last 45 days, live only) + paper-trading results.
+  const fdaSignals = q<Record<string, any>>("SELECT id, ticker, actor, subject, score, alerted_at, detected_at, link, reasons, data FROM signals WHERE source = 'fda' AND detected_at >= ? ORDER BY detected_at DESC LIMIT 60", iso(45 * 86_400_000))
+    .map((r) => { const d = JSON.parse(r.data ?? '{}'); return { id: r.id, ticker: r.ticker, company: r.actor, device: r.subject, score: r.score ?? 0, alerted: !!r.alerted_at, at: r.detected_at, link: r.link, reasons: JSON.parse(r.reasons ?? '[]'),
+      k: d.k, type: d.clearanceType, kind: d.kind, brand: d.brand, significance: d.significance, significanceReason: d.significanceReason, decisionDate: d.decisionDate, firstSeen: d.firstSeen, category: d.category,
+      disclosed: d.disclosed, edgar: d.edgar ?? [], news: d.news ?? [], lastPrice: d.last ?? null, movePct: d.movePct, excessPct: d.excessPct, thresholdPct: d.thresholdPct, volumeSpike: d.volumeSpike, advUsd: d.advUsd, marketCap: d.marketCap, runwayMonths: d.runwayMonths, match: d.match, applicant: d.applicant, specialty: d.specialty, productName: d.productName, priorSameCode: d.priorSameCode }; });
+  const fdaSeen = q<{ n: number; base: number; lastSeen: string | null }>('SELECT COUNT(*) n, SUM(baseline) base, MAX(CASE WHEN baseline = 0 THEN first_seen END) lastSeen FROM fda_seen')[0];
+  const fda = { signals: fdaSignals, paper: paperSummary(ctx), seen: fdaSeen, fileModified: db.kvGet<string>('fda:lastModified'), enabled: cfg.fda?.enabled ?? false,
+    rules: cfg.fda ? { stopPct: cfg.fda.paper.stopPct, targetPct: cfg.fda.paper.targetPct, maxHoldDays: cfg.fda.paper.maxHoldDays, confirmPct: cfg.fda.paper.confirmPct, benchmark: cfg.fda.paper.benchmark, costBps: cfg.fda.paper.costBps } : null };
+
   let backtest: unknown = null;
   if (existsSync(cfg.dataDir)) {
     const f = readdirSync(cfg.dataDir).filter((x) => /^backtest-.*\.json$/.test(x)).sort().at(-1);
@@ -92,13 +102,14 @@ export function buildState(ctx: Ctx) {
     congress: funnel.filter((s) => s.family === 'congress').slice(0, 14),
     dips: funnel.filter((s) => s.source === 'dip').slice(0, 10),
     finance: { markets: finMarkets, taggedEvents: finTagged },
+    fda,
     whales: { signals: funnel.filter((s) => s.source === 'whale').slice(0, 10), trades: whaleTrades, watchlist: watchlist.slice(0, 40).map((w) => ({ wallet: w.wallet, name: w.name, rank: w.rank, tags: w.tags, pnl: w.pnl, winRate: w.stats?.winRate ?? null, edge: w.stats?.edge ?? null, resolved: w.stats?.closed ?? null })) },
     alerts: db.lastEvents('alert', 8),
     log: db.lastEvents('log', 40),
     history, backtest,
     costs: [
       { feed: 'SEC EDGAR (Form 4)', cost: 0 }, { feed: 'House Clerk PTRs', cost: 0 }, { feed: 'Senate eFD', cost: 0 },
-      { feed: 'Polymarket stream + API', cost: 0 }, { feed: priceSource() === 'alpaca' ? 'Alpaca stock prices' : 'Yahoo daily prices', cost: 0 }, { feed: 'congress-legislators', cost: 0 },
+      { feed: 'Polymarket stream + API', cost: 0 }, { feed: priceSource() === 'alpaca' ? 'Alpaca stock prices' : 'Yahoo daily prices', cost: 0 }, { feed: 'congress-legislators', cost: 0 }, { feed: 'FDA 510(k) / De Novo file', cost: 0 },
     ],
   };
 }

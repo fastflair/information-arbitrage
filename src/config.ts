@@ -29,6 +29,11 @@ export interface AppConfig {
   dips: { enabled: boolean; intervalMinutes: number; lookbackDays: number; minDipPct: number; maxDipPct: number; reboundPct: number; sources: string[]; minOriginalScore: number };
   llm: { dailyTokenBudget: number };
   dashboard: { enabled: boolean; port: number; host: string };
+  fda: {
+    enabled: boolean; intervalMinutes: number; maxMovePct: number; maxVolumeSpike: number; minAdvUsd: number; smallCapUsd: number; minRunwayMonths: number;
+    applicantMap: Record<string, string>;
+    paper: { minAdvUsd: number; stopPct: number; targetPct: number; maxHoldDays: number; confirmPct: number; confirmVolumeX: number; confirmDays: number; costBps: number; benchmark: string };
+  };
   related: { maxMarkets: number; eventsPerQuery: number; sectorQueries: Record<string, string[]> };
   cappz: { port: number; host: string; includeCongress: boolean; offer: Record<string, unknown> };
   mm: { gamma: number; kappa: number; orderSize: number; maxInventory: number; feeRate: number; refreshSeconds: number };

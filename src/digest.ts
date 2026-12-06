@@ -14,7 +14,7 @@ const publicView = (s: Scored) => ({
 
 export async function buildDigest(ctx: Ctx, raw: unknown, opts: { includeCongress: boolean; summarize: boolean }) {
   const input = (typeof raw === 'string' ? (/^[A-Za-z.]{1,6}$/.test(raw.trim()) ? { kind: 'ticker', ticker: raw.trim() } : { kind: 'digest' }) : raw ?? {}) as DigestInput;
-  const sources = opts.includeCongress ? ['form4', 'whale', 'dip', 'house', 'senate'] : ['form4', 'whale'];
+  const sources = opts.includeCongress ? ['form4', 'whale', 'dip', 'fda', 'house', 'senate'] : ['form4', 'whale', 'fda'];
   let items: Scored[];
   let scope: string;
   if (input.kind === 'ticker') {

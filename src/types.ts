@@ -1,4 +1,4 @@
-export type SignalSource = 'form4' | 'house' | 'senate' | 'whale' | 'dip';
+export type SignalSource = 'form4' | 'house' | 'senate' | 'whale' | 'dip' | 'fda';
 
 /** One market-moving event from a public source, before scoring. */
 export interface Signal {

@@ -243,5 +243,43 @@
         "farm bill"
       ]
     }
+  },
+  "fda": {
+    "_comment": "FDA early-signal scanner. UNVALIDATED: paper-trade only until results justify money. applicantMap = verified applicant -> listed parent ticker.",
+    "enabled": true,
+    "intervalMinutes": 60,
+    "maxMovePct": 2,
+    "maxVolumeSpike": 2,
+    "minAdvUsd": 1000000,
+    "smallCapUsd": 1000000000,
+    "minRunwayMonths": 12,
+    "applicantMap": {
+      "Cepheid": "DHR",
+      "Beckman Coulter": "DHR",
+      "Radiometer": "DHR",
+      "Leica Biosystems": "DHR",
+      "Stryker Instruments": "SYK",
+      "Medtronic MiniMed": "MMED",
+      "Abbott Diabetes Care": "ABT",
+      "Siemens Healthcare Diagnostics": "SMMNY",
+      "Ethicon": "JNJ",
+      "DePuy Synthes": "JNJ",
+      "Biosense Webster": "JNJ",
+      "Covidien": "MDT",
+      "Zimmer": "ZBH",
+      "Hologic": "HOLX",
+      "Senseonics": "SENS"
+    },
+    "paper": {
+      "minAdvUsd": 250000,
+      "stopPct": 7,
+      "targetPct": 14,
+      "maxHoldDays": 10,
+      "confirmPct": 3,
+      "confirmVolumeX": 1.5,
+      "confirmDays": 5,
+      "costBps": 60,
+      "benchmark": "IHI"
+    }
   }
 }

@@ -179,6 +179,7 @@
       <span><span class="sw" style="background:var(--congress)"></span>Congress</span>
       <span><span class="sw" style="background:var(--whale)"></span>Polymarket whales</span>
       <span><span class="dia"></span>Dip setup</span>
+      <span><span class="sq" style="width:9px;height:9px;border:1.5px solid var(--ink);display:inline-block;margin-right:6px;vertical-align:-1px"></span>FDA clearance</span>
       <span><span class="ring"></span>Alert sent (pinned + labelled)</span>
       <span><span class="faint"></span>Filing dropped as noise today (1 dot = 1)</span>
     </div>
@@ -223,6 +224,16 @@
   <section class="card span-3">
     <h2>Agents <span class="sub">bots &amp; stream</span></h2>
     <div id="agents"></div>
+  </section>
+
+  <!-- FDA row -->
+  <section class="card span-7">
+    <h2>FDA early signals <span class="sub" id="fdaSub">new 510(k) / De Novo clearances for listed companies · unvalidated</span></h2>
+    <div class="scroll" style="max-height:320px" id="fda"></div>
+  </section>
+  <section class="card span-5">
+    <h2>FDA paper trades <span class="sub" id="fdaPaperSub"></span></h2>
+    <div class="scroll" style="max-height:320px" id="fdaPaper"></div>
   </section>
 
   <!-- Row 4 -->
@@ -273,8 +284,8 @@ function el(tag, attrs = {}, ...kids) {
 const SVGNS = 'http://www.w3.org/2000/svg';
 function sv(tag, attrs = {}, ...kids) { const n = document.createElementNS(SVGNS, tag); for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v); for (const c of kids) n.append(c instanceof Node ? c : document.createTextNode(String(c))); return n; }
 const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
-const FAM = { form4: '--form4', congress: '--congress', whale: '--whale', dip: '--dip' };
-const FAM_LABEL = { form4: 'Form 4', congress: 'Congress', whale: 'Whales', dip: 'Dip setup' };
+const FAM = { form4: '--form4', congress: '--congress', whale: '--whale', dip: '--dip', fda: '--ink-2' };
+const FAM_LABEL = { form4: 'Form 4', congress: 'Congress', whale: 'Whales', dip: 'Dip setup', fda: 'FDA clearance' };
 const famOf = (s) => (s === 'house' || s === 'senate') ? 'congress' : s;
 const usd = (n) => n == null ? '—' : n >= 1e6 ? `$${(n / 1e6).toFixed(2)}M` : n >= 1e3 ? `$${Math.round(n / 1e3)}K` : `$${Math.round(n)}`;
 const range = (a, b) => a === b ? usd(a) : `${usd(a)}–${usd(b)}`;
@@ -396,6 +407,7 @@ function drawFunnel(t) {
     const color = css(FAM[q.fam] || '--ink-2');
     g.lineWidth = 2;
     if (q.fam === 'dip') { g.save(); g.translate(p.x, p.y); g.rotate(Math.PI / 4); g.strokeStyle = ink; g.strokeRect(-4, -4, 8, 8); g.restore(); }
+    else if (q.fam === 'fda') { g.strokeStyle = ink; g.lineWidth = 1.5; g.strokeRect(p.x - 4.5, p.y - 4.5, 9, 9); }
     else { g.beginPath(); g.arc(p.x, p.y, q.alerted ? 5 : 4, 0, Math.PI * 2); g.fillStyle = color; g.fill(); g.strokeStyle = css('--surface'); g.stroke(); }
     if (q.alerted) {
       const pulse = 7 + 2 * Math.sin(now / 400 + hash(q.id) * 6);
@@ -836,6 +848,91 @@ $('tickerForm').addEventListener('submit', async (ev) => {
     el('div', { style: 'color:var(--ink-3);font-size:11px;margin-top:10px' }, 'Includes the 2025–26 House backfill. Click a trade to review it.'));
 });
 
+// ── FDA early signals: table, research report drawer, paper results ─────────────────────────────
+const FDA_CAT = { quiet: '✓ quiet', 'announced-flat': 'announced · flat', 'announced-breakout': '▲ announced · moving', 'moved-no-news': '! moved, no news' };
+function renderFda(s) {
+  const f = s.fda; if (!f) return;
+  $('fdaSub').textContent = `${fmt(f.seen?.n ?? 0)} clearances tracked · ${fmt((f.seen?.n ?? 0) - (f.seen?.base ?? 0))} new since baseline · FDA file ${f.fileModified ? f.fileModified.slice(5, 16) : 'not fetched yet'}`;
+  if (!f.signals.length) {
+    $('fda').replaceChildren(el('div', { class: 'empty' }, f.enabled
+      ? `Baseline stored: ${fmt(f.seen?.base ?? 0)} clearances already public. FDA republishes its file weekly (usually Monday); each newly published clearance from a listed company appears here with its research report.`
+      : 'FDA scanner is off (fda.enabled in config/app.json).'));
+  } else {
+    $('fda').replaceChildren(el('table', {}, el('thead', {}, el('tr', {}, ['First seen', 'Company', 'Clearance', 'Setup', 'vs ETF', 'Sig.', 'Score', ''].map((h, i) => el('th', { class: [4, 5, 6].includes(i) ? 'num' : '' }, h)))),
+      el('tbody', {}, f.signals.map((x) => el('tr', { class: 'clickable', title: 'Open the research report', onclick: () => openFda(x) },
+        el('td', { class: 'mute', style: 'white-space:nowrap' }, ago(x.firstSeen || x.at)),
+        el('td', {}, el('b', {}, `$${x.ticker}`), el('div', { style: 'color:var(--ink-3);font-size:11px' }, String(x.company || '').replace(/ \([A-Z.]+\)$/, '').slice(0, 30))),
+        el('td', {}, el('div', {}, (x.brand || x.device || '').slice(0, 42)), el('div', { style: 'color:var(--ink-3);font-size:11px' }, `${x.type || '510(k)'} · ${x.kind || ''} · ${x.k}`)),
+        el('td', {}, el('span', { class: 'badge' + (x.category === 'quiet' ? ' pass' : '') }, FDA_CAT[x.category] || x.category)),
+        el('td', { class: 'num' }, x.excessPct == null ? '—' : pctTxt(x.excessPct)),
+        el('td', { class: 'num' }, x.significance ?? '—'), el('td', { class: 'num' }, x.score), el('td', {}, x.alerted ? el('span', { class: 'badge alert' }, '▲') : null))))));
+  }
+  const p = f.paper, rules = f.rules;
+  $('fdaPaperSub').textContent = rules ? `stop −${rules.stopPct}% · target +${rules.targetPct}% · ${rules.maxHoldDays}-day exit · ${rules.costBps} bps costs · vs ${rules.benchmark}` : '';
+  const rows = p.summary.filter((r) => r.category === 'all' || r.signals >= 1);
+  $('fdaPaper').replaceChildren(rows.length
+    ? el('table', {}, el('thead', {}, el('tr', {}, ['Entry · setup', 'n', 'Closed', 'Avg net', 'Win', 'Worst', '5d', '10d', `vs ${rules?.benchmark ?? 'ETF'}`].map((h, i) => el('th', { class: i ? 'num' : '' }, h)))),
+      el('tbody', {}, rows.map((r) => el('tr', {},
+        el('td', {}, el('b', {}, r.strategy), ` · ${r.category === 'all' ? 'all setups' : FDA_CAT[r.category] || r.category}`, r.waiting ? el('div', { style: 'color:var(--ink-3);font-size:11px' }, `${r.waiting} awaiting confirmation · ${r.expired} expired`) : null),
+        el('td', { class: 'num' }, r.signals), el('td', { class: 'num' }, r.closed), el('td', { class: 'num' }, r.avgNet == null ? '—' : pctTxt(r.avgNet)),
+        el('td', { class: 'num' }, r.winRate == null ? '—' : `${r.winRate}%`), el('td', { class: 'num' }, r.worst == null ? '—' : pctTxt(r.worst)),
+        el('td', { class: 'num' }, r.r5 == null ? '—' : pctTxt(r.r5)), el('td', { class: 'num' }, r.r10 == null ? '—' : pctTxt(r.r10)), el('td', { class: 'num' }, r.excess10 == null ? '—' : pctTxt(r.excess10))))))
+    : el('div', { class: 'empty' }, 'No paper trades yet. Every new clearance from a listed company trading ≥ $250K a day is paper-traded two ways: "early" (buy when first seen) and "confirm" (buy only after a +3% close on 1.5× volume within 5 days). Judge the strategy only after 100+ events.'));
+}
+function openFda(x) {
+  drawerReturn = document.activeElement;
+  drawer.classList.add('open'); drawerBack.style.display = 'block';
+  const kpi = (l, v, sub) => el('div', { class: 'kpi' }, el('div', { class: 'l' }, l), el('div', { class: 'v' }, v), el('div', { class: 's' }, sub || ''));
+  const parts = (x.reasons || []).map((r) => { const m = /^([+-]\d+)\s+(.*)$/.exec(r); return m ? { v: Number(m[1]), label: m[2] } : null; }).filter(Boolean);
+  const pros = parts.filter((p) => p.v > 0), cons = parts.filter((p) => p.v < 0);
+  const list = (items, empty) => items.length ? el('ul', { style: 'margin:4px 0 0;padding-left:18px' }, items.map((p) => el('li', {}, `${p.label} (${p.v > 0 ? '+' : ''}${p.v})`))) : el('div', { class: 'empty' }, empty);
+  // Position sizing, as in the plan: risk a fixed dollar amount between entry and stop.
+  const rules = STATE?.fda?.rules || { stopPct: 7, targetPct: 14 };
+  const sizeOut = el('div', { style: 'margin-top:6px' });
+  const riskIn = el('input', { type: 'number', min: '10', step: '10', value: '100', 'aria-label': 'Maximum planned loss in dollars', style: 'width:90px;background:var(--surface-2);color:var(--ink);border:1px solid var(--hair);border-radius:6px;padding:3px 6px;font:12px var(--sans)' });
+  const priceIn = el('input', { type: 'number', min: '0.01', step: '0.01', value: x.lastPrice ?? '', placeholder: 'entry $', 'aria-label': 'Entry price', style: 'width:90px;background:var(--surface-2);color:var(--ink);border:1px solid var(--hair);border-radius:6px;padding:3px 6px;font:12px var(--sans)' });
+  const calc = () => {
+    const risk = Number(riskIn.value), px = Number(priceIn.value);
+    if (!(risk > 0 && px > 0)) { sizeOut.replaceChildren(el('span', { class: 'empty' }, 'Enter an entry price.')); return; }
+    const stop = px * (1 - rules.stopPct / 100), target = px * (1 + rules.targetPct / 100), shares = Math.floor(risk / (px - stop));
+    sizeOut.replaceChildren(el('table', {}, el('tbody', {},
+      [['Shares', fmt(shares)], ['Invested', `$${(shares * px).toFixed(0)}`], [`Stop (−${rules.stopPct}%)`, `$${stop.toFixed(2)} → −$${(shares * (px - stop)).toFixed(0)}`], [`Target (+${rules.targetPct}%)`, `$${target.toFixed(2)} → +$${(shares * (target - px)).toFixed(0)}`], ['Reward / risk', `${(rules.targetPct / rules.stopPct).toFixed(1)} : 1 before costs`]]
+        .map(([a, b]) => el('tr', {}, el('td', { class: 'mute' }, a), el('td', { class: 'num' }, b))))),
+      el('div', { style: 'color:var(--ink-3);font-size:11px;margin-top:4px' }, `${x.advUsd ? `Your order is ${((shares * px) / x.advUsd * 100).toFixed(2)}% of a typical day's dollar volume. ` : ''}Gaps and thin trading can lose far more than the planned stop.`));
+  };
+  riskIn.addEventListener('input', calc); priceIn.addEventListener('input', calc);
+  drawer.replaceChildren(
+    el('div', { class: 'dw-head' },
+      el('div', { style: 'flex:1;min-width:0' },
+        el('div', { class: 'nm', id: 'dwName' }, `$${x.ticker} · ${x.brand || x.device}`),
+        el('div', { style: 'color:var(--ink-2)' }, `${String(x.company || '').replace(/ \([A-Z.]+\)$/, '')} · applicant ${x.applicant}`),
+        el('div', { style: 'color:var(--ink-3);font-size:12px;margin-top:4px' }, `${x.type || ''} ${String(x.k).startsWith('DEN') ? 'De Novo' : '510(k)'} ${x.k} · decided ${x.decisionDate} · first seen by the scanner ${String(x.firstSeen || '').slice(0, 16).replace('T', ' ')} UTC`),
+        el('div', { style: 'margin-top:6px' }, el('span', { class: 'tag' }, x.specialty || 'device'), el('span', { class: 'tag' }, x.productName ? x.productName.slice(0, 60) : ''), ' ',
+          el('a', { href: x.link, target: '_blank', rel: 'noopener noreferrer', style: 'font-size:12px' }, 'FDA record ↗'))),
+      el('button', { class: 'tog', onclick: closeWallet, 'aria-label': 'Close' }, '✕ Close')),
+    ...(x.match === 'name' ? [el('div', { class: 'brief', style: 'border-left-color:var(--warning);margin-top:12px' }, `⚠ Matched by name only: confirm "${x.applicant}" belongs to ${x.company} (investor-relations site or 10-K subsidiaries list), then add it to fda.applicantMap.`)] : []),
+    el('div', { class: 'dw-stats' },
+      kpi('Score', `${x.score}/100`, x.alerted ? '▲ alert sent' : `alert bar ${STATE?.minScore ?? 80}`),
+      kpi('Significance', `${x.significance ?? '—'}/10`, x.kind || ''),
+      kpi('Setup', FDA_CAT[x.category] || x.category, x.disclosed ? 'announcement found' : 'no announcement found'),
+      kpi('Move vs ETF', pctTxt(x.excessPct), `abnormal beyond ±${x.thresholdPct ?? '—'}% · volume ${x.volumeSpike ?? '—'}×`),
+      kpi('Market cap', x.marketCap ? usd(x.marketCap) : '—', x.advUsd ? `${usd(x.advUsd)} traded a day` : 'volume n/a'),
+      kpi('Cash runway', x.runwayMonths == null ? 'n/a' : `${x.runwayMonths} mo`, x.runwayMonths != null && x.runwayMonths < 12 ? 'dilution risk' : 'from last 10-K burn')),
+    el('h3', {}, 'Why it matters (or not)'),
+    el('div', { style: 'color:var(--ink-2)' }, x.significanceReason || '—', x.priorSameCode ? ` · ${x.priorSameCode} earlier clearance(s) in the same product code in 3 years.` : ''),
+    el('div', { class: 'split', style: 'margin-top:8px' }, el('div', {}, el('b', {}, 'For'), list(pros, 'Nothing in favour.')), el('div', {}, el('b', {}, 'Against'), list(cons, 'No red flags found.'))),
+    el('h3', {}, 'Disclosure evidence'),
+    (x.edgar.length || x.news.length) ? el('table', {}, el('tbody', {},
+      x.edgar.map((e) => el('tr', {}, el('td', { class: 'mute' }, e.date), el('td', {}, `SEC ${e.form}`), el('td', {}, el('a', { href: e.url, target: '_blank', rel: 'noopener noreferrer' }, 'filing ↗')))),
+      x.news.map((n) => el('tr', {}, el('td', { class: 'mute' }, n.date), el('td', {}, 'news'), el('td', {}, el('a', { href: n.link, target: '_blank', rel: 'noopener noreferrer' }, n.title.slice(0, 90)))))))
+      : el('div', { class: 'empty' }, 'No SEC filing naming the product and no clearance headline naming the company since the decision. Check the company’s investor-relations page before acting: press releases do not always reach these sources.'),
+    el('h3', {}, 'Position sizing (plan: fixed risk per trade)'),
+    el('div', { style: 'display:flex;gap:10px;align-items:center;flex-wrap:wrap' }, el('label', {}, 'Max loss $ ', riskIn), el('label', {}, 'Entry ', priceIn)), sizeOut,
+    el('div', { style: 'color:var(--ink-3);font-size:11px;margin-top:12px;line-height:1.5' }, 'Unvalidated strategy: paper-trade it (panel on the main page) until 100+ events show positive results after costs. Microcaps can be illiquid and manipulated. This is research, not a recommendation.'),
+  );
+  calc(); drawer.focus();
+}
+
 // ── data flow: snapshot every 5 s + Server-Sent Events for the live bits ──────────────────────
 let first = true;
 async function refresh() {
@@ -848,7 +945,7 @@ async function refresh() {
     if (first) { if (tapeItems.length < 8) for (const x of s.funnel.slice(0, 16 - tapeItems.length).reverse()) tapeItems.push(tapeForSignal({ ...x })); renderTape(); }
     first = false;
     renderHeader(s); layoutFunnel(); renderStages(s); renderFunnelTable(s); renderSelected(); renderSignalsTape(s); renderNoise(s); renderHeat(s); renderTimeline(s);
-    renderCongress(s); renderAgents(s); renderWatchlist(s); renderFinance(s); renderTrades(s); renderBriefs(s); renderLog(s); renderDips(s); renderBacktest(s); renderCosts(s);
+    renderCongress(s); renderAgents(s); renderWatchlist(s); renderFinance(s); renderFda(s); renderTrades(s); renderBriefs(s); renderLog(s); renderDips(s); renderBacktest(s); renderCosts(s);
   } catch (e) { console.warn('state refresh failed', e); }
 }
 refresh(); setInterval(refresh, 5000);
