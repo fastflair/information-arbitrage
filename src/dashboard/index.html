@@ -68,6 +68,7 @@
   .legend .faint { width: 4px; height: 4px; border-radius: 50%; background: var(--ink-3); display: inline-block; margin-right: 6px; vertical-align: 1px; }
   button.tog { background: var(--surface-2); color: var(--ink-2); border: 1px solid var(--hair); border-radius: 6px; font: 11px var(--sans); padding: 3px 9px; cursor: pointer; }
   button.tog:hover, button.tog:focus-visible { color: var(--ink); outline: 1px solid var(--axis); }
+  button.tog[aria-pressed="true"] { color: var(--ink); border-color: var(--ink-3); background: var(--surface); }
   .stage-rail { position: absolute; right: 14px; bottom: 44px; display: grid; gap: 7px; pointer-events: none; }
   .stage { border-left: 2px solid var(--axis); padding: 1px 0 1px 8px; font-size: 11px; color: var(--ink-2); }
   .stage b { color: var(--ink); font-weight: 600; display: block; font-size: 12px; }
@@ -197,6 +198,18 @@
     </section>
   </div>
 
+  <!-- FDA row -->
+  <section class="card span-7">
+    <h2>FDA early signals <span class="sub" id="fdaSub">new 510(k) / De Novo clearances for listed companies · unvalidated</span></h2>
+    <div class="scroll" style="max-height:150px" id="fda"></div>
+    <h2 style="margin-top:14px">Recent clearances, listed companies <span class="sub" id="fdaCandSub">already public · ranked by score · click to research</span></h2>
+    <div class="scroll" style="max-height:330px" id="fdaCand"></div>
+  </section>
+  <section class="card span-5">
+    <h2>FDA paper trades <span class="sub" id="fdaPaperSub"></span></h2>
+    <div class="scroll" style="max-height:520px" id="fdaPaper"></div>
+  </section>
+
   <!-- Row 2 -->
   <section class="card span-5">
     <h2>Signals tape <span class="sub">every scored event · newest first</span></h2>
@@ -224,16 +237,6 @@
   <section class="card span-3">
     <h2>Agents <span class="sub">bots &amp; stream</span></h2>
     <div id="agents"></div>
-  </section>
-
-  <!-- FDA row -->
-  <section class="card span-7">
-    <h2>FDA early signals <span class="sub" id="fdaSub">new 510(k) / De Novo clearances for listed companies · unvalidated</span></h2>
-    <div class="scroll" style="max-height:320px" id="fda"></div>
-  </section>
-  <section class="card span-5">
-    <h2>FDA paper trades <span class="sub" id="fdaPaperSub"></span></h2>
-    <div class="scroll" style="max-height:320px" id="fdaPaper"></div>
   </section>
 
   <!-- Row 4 -->
@@ -855,7 +858,7 @@ function renderFda(s) {
   $('fdaSub').textContent = `${fmt(f.seen?.n ?? 0)} clearances tracked · ${fmt((f.seen?.n ?? 0) - (f.seen?.base ?? 0))} new since baseline · FDA file ${f.fileModified ? f.fileModified.slice(5, 16) : 'not fetched yet'}`;
   if (!f.signals.length) {
     $('fda').replaceChildren(el('div', { class: 'empty' }, f.enabled
-      ? `Baseline stored: ${fmt(f.seen?.base ?? 0)} clearances already public. FDA republishes its file weekly (usually Monday); each newly published clearance from a listed company appears here with its research report.`
+      ? `No early signals yet. The ${fmt(f.seen?.base ?? 0)} clearances already in FDA's file were public before the scanner started, so they cannot be early. FDA republishes weekly (usually Monday); newly published clearances from listed companies appear here, alert at 80+ and are paper-traded.`
       : 'FDA scanner is off (fda.enabled in config/app.json).'));
   } else {
     $('fda').replaceChildren(el('table', {}, el('thead', {}, el('tr', {}, ['First seen', 'Company', 'Clearance', 'Setup', 'vs ETF', 'Sig.', 'Score', ''].map((h, i) => el('th', { class: [4, 5, 6].includes(i) ? 'num' : '' }, h)))),
@@ -867,6 +870,7 @@ function renderFda(s) {
         el('td', { class: 'num' }, x.excessPct == null ? '—' : pctTxt(x.excessPct)),
         el('td', { class: 'num' }, x.significance ?? '—'), el('td', { class: 'num' }, x.score), el('td', {}, x.alerted ? el('span', { class: 'badge alert' }, '▲') : null))))));
   }
+  renderFdaCandidates(f);
   const p = f.paper, rules = f.rules;
   $('fdaPaperSub').textContent = rules ? `stop −${rules.stopPct}% · target +${rules.targetPct}% · ${rules.maxHoldDays}-day exit · ${rules.costBps} bps costs · vs ${rules.benchmark}` : '';
   const rows = p.summary.filter((r) => r.category === 'all' || r.signals >= 1);
@@ -878,6 +882,39 @@ function renderFda(s) {
         el('td', { class: 'num' }, r.winRate == null ? '—' : `${r.winRate}%`), el('td', { class: 'num' }, r.worst == null ? '—' : pctTxt(r.worst)),
         el('td', { class: 'num' }, r.r5 == null ? '—' : pctTxt(r.r5)), el('td', { class: 'num' }, r.r10 == null ? '—' : pctTxt(r.r10)), el('td', { class: 'num' }, r.excess10 == null ? '—' : pctTxt(r.excess10))))))
     : el('div', { class: 'empty' }, 'No paper trades yet. Every new clearance from a listed company trading ≥ $250K a day is paper-traded two ways: "early" (buy when first seen) and "confirm" (buy only after a +3% close on 1.5× volume within 5 days). Judge the strategy only after 100+ events.'));
+}
+let fdaSort = 'score';
+function renderFdaCandidates(f) {
+  const list = (f.candidates || []).filter((c) => c.baseline);
+  const done = list.filter((c) => c.research).length;
+  $('fdaCandSub').textContent = `${list.length} from listed companies · ${done} researched${done < list.length ? ` (2 a minute in the background)` : ''} · already public: never alerted or paper-traded`;
+  if (!list.length) { $('fdaCand').replaceChildren(el('div', { class: 'empty' }, 'Matching FDA applicants to listed companies… (needs SEC_USER_AGENT in .env)')); return; }
+  const key = (c) => fdaSort === 'date' ? c.decisionDate : (c.research ? c.research.score : -1);
+  const rows = [...list].sort((a, b) => (key(b) > key(a) ? 1 : key(b) < key(a) ? -1 : 0));
+  const sortBtn = (k, label) => el('button', { class: 'tog' + (fdaSort === k ? ' on' : ''), 'aria-pressed': String(fdaSort === k), onclick: () => { fdaSort = k; renderFdaCandidates(f); } }, label);
+  $('fdaCand').replaceChildren(
+    el('div', { style: 'display:flex;gap:6px;margin-bottom:6px' }, el('span', { class: 'mute', style: 'align-self:center' }, 'Sort'), sortBtn('score', 'Score'), sortBtn('date', 'Decision date')),
+    el('table', {}, el('thead', {}, el('tr', {}, ['Decided', 'Company', 'Device', 'Setup', 'vs ETF', 'Sig.', 'Score'].map((h, i) => el('th', { class: i >= 4 ? 'num' : '' }, h)))),
+      el('tbody', {}, rows.map((c) => { const r = c.research; return el('tr', { class: 'clickable', title: r ? 'Open the research report' : 'Research now (10–30 s)', onclick: () => openFdaK(c) },
+        el('td', { class: 'mute', style: 'white-space:nowrap' }, c.decisionDate.slice(5)),
+        el('td', {}, el('b', {}, `$${c.ticker}`), el('div', { style: 'color:var(--ink-3);font-size:11px' }, c.company.slice(0, 28) + (c.match === 'name' ? ' · verify' : ''))),
+        el('td', {}, el('div', {}, (r?.brand || c.device).slice(0, 40)), el('div', { style: 'color:var(--ink-3);font-size:11px' }, `${c.type || '510(k)'}${r ? ` · ${r.kind}` : ''} · ${c.k}`)),
+        el('td', {}, r ? el('span', { class: 'badge' + (r.category === 'quiet' ? ' pass' : '') }, FDA_CAT[r.category] || r.category) : el('span', { class: 'mute' }, 'not yet')),
+        el('td', { class: 'num' }, r && r.excessPct != null ? pctTxt(r.excessPct) : '—'),
+        el('td', { class: 'num' }, r ? (r.significance ?? '—') : '—'), el('td', { class: 'num' }, r ? r.score : '—')); }))));
+}
+async function openFdaK(c) {
+  if (c.research) return openFda(c.research);
+  drawerReturn = document.activeElement;
+  drawer.classList.add('open'); drawerBack.style.display = 'block';
+  drawer.replaceChildren(el('div', { class: 'dw-head' }, el('div', { style: 'flex:1' }, el('div', { class: 'nm', id: 'dwName' }, `$${c.ticker} · ${c.device.slice(0, 60)}`), el('div', { class: 'mute' }, `Researching ${c.k}: FDA, SEC, news, prices and the AI significance check (10–30 s)…`)), el('button', { class: 'tog', onclick: closeWallet, 'aria-label': 'Close' }, '✕ Close')));
+  drawer.focus();
+  try {
+    const r = await fetch(`/api/fda?k=${encodeURIComponent(c.k)}`);
+    if (!r.ok) throw new Error(await r.text());
+    const v = await r.json(); c.research = v;
+    if (drawer.classList.contains('open')) openFda(v);
+  } catch (e) { drawer.append(el('div', { class: 'empty', style: 'margin-top:12px' }, `Research failed: ${e.message}`)); }
 }
 function openFda(x) {
   drawerReturn = document.activeElement;
@@ -910,6 +947,7 @@ function openFda(x) {
         el('div', { style: 'margin-top:6px' }, el('span', { class: 'tag' }, x.specialty || 'device'), el('span', { class: 'tag' }, x.productName ? x.productName.slice(0, 60) : ''), ' ',
           el('a', { href: x.link, target: '_blank', rel: 'noopener noreferrer', style: 'font-size:12px' }, 'FDA record ↗'))),
       el('button', { class: 'tog', onclick: closeWallet, 'aria-label': 'Close' }, '✕ Close')),
+    ...(x.baseline ? [el('div', { class: 'brief', style: 'margin-top:12px' }, 'ℹ Already public when the scanner started: shown for research only. It has no first-seen edge, so it is never alerted or paper-traded.')] : []),
     ...(x.match === 'name' ? [el('div', { class: 'brief', style: 'border-left-color:var(--warning);margin-top:12px' }, `⚠ Matched by name only: confirm "${x.applicant}" belongs to ${x.company} (investor-relations site or 10-K subsidiaries list), then add it to fda.applicantMap.`)] : []),
     el('div', { class: 'dw-stats' },
       kpi('Score', `${x.score}/100`, x.alerted ? '▲ alert sent' : `alert bar ${STATE?.minScore ?? 80}`),

@@ -215,6 +215,11 @@ days). Exits: −7% stop, +14% target or 10 trading days; 60 bps round-trip cost
 setup. The dashboard shows the signals, a research report per clearance (for/against, evidence, position sizing by
 fixed dollar risk) and the paper results.
 
+Until FDA publishes new records, the panel also lists **recent clearances from listed companies** already in FDA's
+file, researched in the background (two a minute) or on click, ranked by score. They were public before the scanner
+started, so they are for research only: never alerted, never paper-traded. A match on the company name alone must
+also be filed by SEC under a medical-device or diagnostics industry code, and is labelled "verify".
+
 Check any clearance in FDA's current file by hand:
 
 ```bash

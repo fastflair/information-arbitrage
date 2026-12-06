@@ -91,7 +91,7 @@ export function scoreSignal(s: Signal, c: ScoreContext): { score: number; reason
   } else if (s.source === 'fda') {
     // UNVALIDATED weights: commercial significance dominates; a quiet record (no news, flat price) is the setup.
     const d = s.data as Record<string, any>, lim = (d.limits ?? {}) as { smallCapUsd?: number; minAdvUsd?: number; minRunwayMonths?: number };
-    add(25, 'newly published FDA clearance, listed company');
+    add(25, d.baseline ? 'FDA clearance, listed company (already public)' : 'newly published FDA clearance, listed company');
     add(Math.round((d.significance ?? 0) * 5), `significance ${d.significance ?? 0}/10: ${d.kind ?? 'unrated'}`);
     const cat = d.category as string;
     if (cat === 'quiet') add(15, 'no announcement found and no price/volume reaction');

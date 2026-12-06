@@ -6,6 +6,7 @@ import { loadWatchlist } from '../bots/whales.ts';
 import type { MarketCategory } from '../data/marketTags.ts';
 import { priceSource } from '../data/prices.ts';
 import { paperSummary } from '../bots/fdaPaper.ts';
+import { candidatesForState, fdaView } from '../bots/fdaResearch.ts';
 import { BOTS, botEnabled, botIntervalMs } from '../pipeline.ts';
 
 const iso = (msAgo: number) => new Date(Date.now() - msAgo).toISOString();
@@ -74,11 +75,9 @@ export function buildState(ctx: Ctx) {
 
   // FDA early signals (last 45 days, live only) + paper-trading results.
   const fdaSignals = q<Record<string, any>>("SELECT id, ticker, actor, subject, score, alerted_at, detected_at, link, reasons, data FROM signals WHERE source = 'fda' AND detected_at >= ? ORDER BY detected_at DESC LIMIT 60", iso(45 * 86_400_000))
-    .map((r) => { const d = JSON.parse(r.data ?? '{}'); return { id: r.id, ticker: r.ticker, company: r.actor, device: r.subject, score: r.score ?? 0, alerted: !!r.alerted_at, at: r.detected_at, link: r.link, reasons: JSON.parse(r.reasons ?? '[]'),
-      k: d.k, type: d.clearanceType, kind: d.kind, brand: d.brand, significance: d.significance, significanceReason: d.significanceReason, decisionDate: d.decisionDate, firstSeen: d.firstSeen, category: d.category,
-      disclosed: d.disclosed, edgar: d.edgar ?? [], news: d.news ?? [], lastPrice: d.last ?? null, movePct: d.movePct, excessPct: d.excessPct, thresholdPct: d.thresholdPct, volumeSpike: d.volumeSpike, advUsd: d.advUsd, marketCap: d.marketCap, runwayMonths: d.runwayMonths, match: d.match, applicant: d.applicant, specialty: d.specialty, productName: d.productName, priorSameCode: d.priorSameCode }; });
+    .map((r) => fdaView({ id: r.id, ticker: r.ticker, actor: r.actor, subject: r.subject, link: r.link, detectedAt: r.detected_at, data: JSON.parse(r.data ?? '{}') }, r.score ?? 0, JSON.parse(r.reasons ?? '[]'), !!r.alerted_at));
   const fdaSeen = q<{ n: number; base: number; lastSeen: string | null }>('SELECT COUNT(*) n, SUM(baseline) base, MAX(CASE WHEN baseline = 0 THEN first_seen END) lastSeen FROM fda_seen')[0];
-  const fda = { signals: fdaSignals, paper: paperSummary(ctx), seen: fdaSeen, fileModified: db.kvGet<string>('fda:lastModified'), enabled: cfg.fda?.enabled ?? false,
+  const fda = { signals: fdaSignals, candidates: candidatesForState(ctx), paper: paperSummary(ctx), seen: fdaSeen, fileModified: db.kvGet<string>('fda:lastModified'), enabled: cfg.fda?.enabled ?? false,
     rules: cfg.fda ? { stopPct: cfg.fda.paper.stopPct, targetPct: cfg.fda.paper.targetPct, maxHoldDays: cfg.fda.paper.maxHoldDays, confirmPct: cfg.fda.paper.confirmPct, benchmark: cfg.fda.paper.benchmark, costBps: cfg.fda.paper.costBps } : null };
 
   let backtest: unknown = null;

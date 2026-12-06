@@ -50,8 +50,27 @@ const SUFFIX = /\b(inc|incorporated|corp|corporation|co|company|llc|l\.l\.c|ltd|
 export const normalizeCo = (n: string) => n.toLowerCase().replace(/[®™©]/g, '').replace(/&/g, ' and ').replace(/[^a-z0-9 ]+/g, ' ').replace(SUFFIX, ' ').replace(/\s+/g, ' ').trim();
 const GENERIC = new Set(['medical', 'health', 'healthcare', 'bio', 'biomedical', 'surgical', 'systems', 'system', 'technologies', 'technology', 'devices', 'device', 'diagnostics', 'life', 'sciences', 'science', 'global', 'american', 'united', 'national', 'general', 'advanced', 'precision', 'innovative', 'dental', 'orthopedics', 'imaging', 'labs', 'laboratories', 'pharma', 'therapeutics', 'instruments', 'products', 'solutions', 'new', 'first', 'one', 'care', 'vision', 'spine']);
 
+/** Place names that start many unrelated company names (mostly Chinese manufacturers). */
+const PLACES = new Set(['jiangsu', 'zhejiang', 'guangdong', 'sichuan', 'shandong', 'hubei', 'hunan', 'henan', 'fujian', 'anhui', 'hebei', 'liaoning', 'shaanxi', 'jiangxi', 'yunnan', 'hangzhou', 'shenzhen', 'shanghai', 'beijing', 'guangzhou', 'suzhou', 'ningbo', 'foshan', 'wuhan', 'changzhou', 'xiamen', 'tianjin', 'qingdao', 'nanjing', 'chengdu', 'dongguan', 'zhuhai', 'wuxi', 'changsha', 'hefei', 'jinan', 'shenyang', 'dalian', 'taizhou', 'wenzhou', 'zhengzhou', 'xian', 'kunshan', 'yangzhou', 'nantong', 'taiwan', 'taipei', 'korea', 'seoul', 'tokyo', 'osaka', 'india', 'mumbai', 'europe', 'european', 'nordic', 'pacific', 'atlantic', 'western', 'eastern', 'northern', 'southern', 'quality', 'marine', 'premier', 'standard', 'royal']);
 export interface Listed { ticker: string; cik: number; title: string }
 export interface Match extends Listed { confidence: 'verified' | 'exact' | 'name' }
+
+/** Normalized-name index over the SEC list (built once per list; matching 500 applicants stays fast). */
+const indexCache = new WeakMap<Listed[], { byNorm: Map<string, Listed>; byFirst: Map<string, Listed[]> }>();
+function listedIndex(listed: Listed[]) {
+  let ix = indexCache.get(listed);
+  if (!ix) {
+    ix = { byNorm: new Map(), byFirst: new Map() };
+    for (const l of listed) {
+      const n = normalizeCo(l.title);
+      if (!ix.byNorm.has(n)) ix.byNorm.set(n, l);
+      const f = n.split(' ')[0];
+      ix.byFirst.set(f, [...(ix.byFirst.get(f) ?? []), l]);
+    }
+    indexCache.set(listed, ix);
+  }
+  return ix;
+}
 
 /** Pure: applicant → listed company. Config map wins; then exact normalized legal name; then a distinctive first word. */
 export function matchApplicant(applicant: string, listed: Listed[], map: Record<string, string>): Match | null {
@@ -59,12 +78,26 @@ export function matchApplicant(applicant: string, listed: Listed[], map: Record<
   for (const [k, t] of Object.entries(map)) {
     if (normalizeCo(k) === norm || norm.startsWith(normalizeCo(k) + ' ')) { const l = listed.find((x) => x.ticker === t.toUpperCase()); return l ? { ...l, confidence: 'verified' } : { ticker: t.toUpperCase(), cik: 0, title: k, confidence: 'verified' }; }
   }
-  const exact = listed.find((l) => normalizeCo(l.title) === norm);
+  const ix = listedIndex(listed);
+  const exact = ix.byNorm.get(norm);
   if (exact) return { ...exact, confidence: 'exact' };
-  const first = norm.split(' ')[0];
-  if (!first || first.length < 5 || GENERIC.has(first)) return null;
-  const cands = listed.filter((l) => normalizeCo(l.title).split(' ')[0] === first);
-  return cands.length === 1 ? { ...cands[0], confidence: 'name' } : null; // ambiguous first word: no match
+  const words = norm.split(' '), first = words[0];
+  if (!first || first.length < 5 || GENERIC.has(first) || PLACES.has(first)) return null;
+  const cands = ix.byFirst.get(first) ?? [];
+  if (cands.length !== 1) return null; // ambiguous first word: no match
+  // When both names go on with a distinctive second word, it must agree too ("Quality Electrodynamics" is not "Quality Industrial").
+  const second = (ws: string[]) => ws.slice(1).find((w) => !GENERIC.has(w) && w.length > 2);
+  const a = second(words), b = second(normalizeCo(cands[0].title).split(' '));
+  return a && b && a !== b ? null : { ...cands[0], confidence: 'name' };
+}
+
+/** SEC industry codes for medical devices and diagnostics; a name-only match must be one of these. */
+export const DEVICE_SIC = new Set(['3841', '3842', '3843', '3844', '3845', '3851', '3826', '2835', '2836', '5047', '8071']);
+/** A name-only match counts only if SEC files the company under a device/diagnostics industry code. */
+export async function confirmMatch(ctx: Ctx, m: Match | null): Promise<Match | null> {
+  if (!m || m.confidence !== 'name') return m;
+  const sic = m.cik ? await ctx.sec.sicFor(m.cik) : null;
+  return sic && DEVICE_SIC.has(String(sic.sic)) ? m : null;
 }
 
 async function listedCompanies(ctx: Ctx): Promise<Listed[]> {
@@ -206,7 +239,7 @@ export function fdaCategory(disclosed: boolean, r: Pick<Reaction, 'excessPct' | 
 /** Everything about one clearance for a listed company, as an unscored signal (null = applicant not listed). */
 export async function analyzeRecord(ctx: Ctx, rec: FdaRecord, listed: Listed[], now = new Date().toISOString()): Promise<Signal | null> {
   const o = ctx.cfg.fda;
-  const m = matchApplicant(rec.applicant, listed, o.applicantMap);
+  const m = await confirmMatch(ctx, matchApplicant(rec.applicant, listed, o.applicantMap));
   if (!m) return null;
   const ageDays = Math.round((Date.parse(now) - Date.parse(rec.decisionDate)) / DAY);
   const product = await productInfo(ctx, rec.productCode);

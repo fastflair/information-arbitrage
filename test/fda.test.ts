@@ -29,6 +29,10 @@ test('applicant → listed company: verified map, exact name, distinctive first 
   assert.equal(matchApplicant('Cepheid®', listed, { Cepheid: 'DHR' })?.confidence, 'verified');
   assert.equal(matchApplicant('Medical Devices LLC', listed, {}), null); // generic first word
   assert.equal(matchApplicant('Shenzhen Mindray Bio-Medical', listed, {}), null);
+  const more = [...listed, { ticker: 'QIND', cik: 5, title: 'Quality Industrial Corp' }, { ticker: 'HZ', cik: 6, title: 'Hangzhou Steam Turbine Co' }, { ticker: 'TCMD', cik: 7, title: 'Tactile Systems Technology Inc' }];
+  assert.equal(matchApplicant('Quality Electrodynamics', more, {}), null); // distinctive second words differ
+  assert.equal(matchApplicant('Hangzhou AllTest Biotech Co., Ltd.', more, {}), null); // place name
+  assert.equal(matchApplicant('Tactile Medical', more, {})?.ticker, 'TCMD'); // generic second word is ignored
 });
 
 test('announcement headlines must name the issuer or brand', () => {

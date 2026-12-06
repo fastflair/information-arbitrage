@@ -268,7 +268,17 @@
       "Covidien": "MDT",
       "Zimmer": "ZBH",
       "Hologic": "HOLX",
-      "Senseonics": "SENS"
+      "Senseonics": "SENS",
+      "Abbott": "ABT",
+      "Stryker": "SYK",
+      "Medtronic": "MDT",
+      "Teleflex": "TFX",
+      "Alphatec": "ATEC",
+      "Tactile Medical": "TCMD",
+      "Boston Scientific": "BSX",
+      "Becton Dickinson": "BDX",
+      "Intuitive Surgical": "ISRG",
+      "Globus Medical": "GMED"
     },
     "paper": {
       "minAdvUsd": 250000,

@@ -33,6 +33,7 @@ export function createSec(db: DB, userAgent: string) {
   return {
     enabled: !!userAgent,
     userAgent,
+    sicFor,
     async sectorForCik(cik: number | string) { const s = await sicFor(cik); return sectorForSic(s?.sic); },
     async sectorForTicker(ticker: string) {
       if (!userAgent) return null;

@@ -9,6 +9,7 @@ import { buildState } from './state.ts';
 import { isWallet, walletDetail } from './wallet.ts';
 import { tagRecentMarkets } from '../data/marketTags.ts';
 import { reviewSignal } from '../data/relatedMarkets.ts';
+import { researchOne, researchSome } from '../bots/fdaResearch.ts';
 
 export function startDashboard(ctx: Ctx, port = ctx.cfg.dashboard?.port ?? 8788, host = ctx.cfg.dashboard?.host ?? '127.0.0.1') {
   const page = new URL('./index.html', import.meta.url);
@@ -44,6 +45,14 @@ export function startDashboard(ctx: Ctx, port = ctx.cfg.dashboard?.port ?? 8788,
         res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
         return res.end(body);
       }
+      if (url.pathname === '/api/fda') {
+        const k = (url.searchParams.get('k') ?? '').toUpperCase();
+        if (!/^(K|DEN)\d{6}$/.test(k)) { res.writeHead(400, { 'content-type': 'text/plain' }); return res.end('k must be a K or DEN number'); }
+        const view = await researchOne(ctx, k, url.searchParams.get('refresh') === '1');
+        if (!view) { res.writeHead(404, { 'content-type': 'text/plain' }); return res.end('not a stored clearance from a listed company'); }
+        res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
+        return res.end(JSON.stringify(view));
+      }
       if (url.pathname === '/api/events') {
         res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive' });
         let last = Number(req.headers['last-event-id'] ?? url.searchParams.get('after') ?? ctx.db.maxEventId() - 60);
@@ -64,4 +73,8 @@ export function startDashboard(ctx: Ctx, port = ctx.cfg.dashboard?.port ?? 8788,
   let tagging = false;
   const tag = async () => { if (tagging) return; tagging = true; try { await tagRecentMarkets(ctx); } catch { /* next pass */ } finally { tagging = false; } };
   void tag(); setInterval(tag, 60_000).unref();
+  // FDA candidates: match stored clearances to listed companies and research two a minute in the background.
+  let researching = false;
+  const research = async () => { if (researching || !ctx.cfg.fda?.enabled) return; researching = true; try { await researchSome(ctx, 2); } catch { /* next pass */ } finally { researching = false; } };
+  setTimeout(research, 5_000).unref(); setInterval(research, 60_000).unref();
 }
