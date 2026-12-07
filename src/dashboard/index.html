@@ -60,7 +60,9 @@
 
   /* Funnel */
   .funnel-card { padding: 10px 12px 8px; }
-  #funnel { width: 100%; height: 600px; display: block; cursor: crosshair; }
+  #funnel { width: 100%; height: 600px; display: block; cursor: grab; touch-action: pan-y; user-select: none; }
+  #funnel.hot { cursor: pointer; }
+  #funnel.dragging { cursor: grabbing; }
   .legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 11px; color: var(--ink-2); align-items: center; }
   .legend .sw { width: 9px; height: 9px; border-radius: 50%; display: inline-block; margin-right: 5px; vertical-align: -1px; }
   .legend .dia { width: 8px; height: 8px; border: 1.5px solid var(--ink); transform: rotate(45deg); display: inline-block; margin-right: 6px; vertical-align: 0; }
@@ -187,7 +189,7 @@
   </section>
 
   <section class="card span-6 funnel-card">
-    <h2>Signal funnel <span class="sub">angle = sector · distance from centre = score (stock alerts ≥ <span id="thr">80</span>, whales ≥ <span id="wthr">90</span>) · last 7 days</span>
+    <h2>Signal funnel <span class="sub">angle = sector · distance from centre = score (stock alerts ≥ <span id="thr">80</span>, whales ≥ <span id="wthr">90</span>) · last 7 days · drag to rotate / tilt, double-click to reset</span>
       <button class="tog" id="funnelTable" aria-pressed="false">Table</button></h2>
     <canvas id="funnel" role="img" aria-label="Radial funnel of scored signals; use the Table button for an accessible list"></canvas>
     <div class="stage-rail" id="stages"></div>
@@ -373,6 +375,8 @@ function tapeForTrade(e) {
 // ── funnel (canvas) ────────────────────────────────────────────────────────────────────────────
 const cvs = $('funnel'), g = cvs.getContext('2d');
 let pts = [], geo = null, hoverPt = null;
+// view: user-controlled rotation (radians, around the funnel axis) and elevation (radians; tilt = sin(elev))
+const VIEW0 = { rot: 0, elev: Math.asin(0.42) }, view = { ...VIEW0 };
 function sectorsOf(s) {
   const fixed = ['defense', 'tech', 'energy', 'healthcare', 'financials', 'industrials', 'materials', 'consumer', 'telecom', 'transport', 'agriculture', 'realestate', 'prediction markets', 'unknown'];
   const present = new Set(s.funnel.map((x) => x.sector));
@@ -383,9 +387,13 @@ function layoutFunnel() {
   const dpr = devicePixelRatio || 1, w = cvs.clientWidth, h = cvs.clientHeight;
   cvs.width = w * dpr; cvs.height = h * dpr; g.setTransform(dpr, 0, 0, dpr, 0, 0);
   const secs = sectorsOf(s);
-  const R = Math.min(w * 0.33, h * 0.95), cx = w * 0.42, cy = h * 0.40, tilt = 0.42, depth = h * 0.34;
-  geo = { w, h, R, cx, cy, tilt, depth, secs };
-  const proj = (r, a) => ({ x: cx + r * Math.cos(a), y: cy + r * Math.sin(a) * tilt + depth * Math.pow(Math.max(0, 1 - r / R), 1.6) });
+  const R = Math.min(w * 0.33, h * 0.95), cx = w * 0.42, cy = h * 0.40, depth0 = h * 0.34 / Math.cos(VIEW0.elev);
+  geo = { w, h, R, cx, cy, secs };
+  // reads `view` at call time, so dragging re-projects everything without a relayout
+  const proj = (r, a) => {
+    const tilt = Math.sin(view.elev), depth = depth0 * Math.cos(view.elev), b = a + view.rot;
+    return { x: cx + r * Math.cos(b), y: cy + r * Math.sin(b) * tilt + depth * Math.pow(Math.max(0, 1 - r / R), 1.6) };
+  };
   geo.proj = proj;
   const rOf = (score) => R * (0.1 + 0.9 * (1 - Math.min(100, Math.max(0, score)) / 100));
   geo.rOf = rOf;
@@ -398,7 +406,7 @@ function layoutFunnel() {
 }
 function drawFunnel(t) {
   if (!geo) return;
-  const { w, h, R, cx, cy, tilt, proj, rOf, secs } = geo;
+  const { w, h, R, cx, cy, proj, rOf, secs } = geo, tilt = Math.sin(view.elev);
   g.clearRect(0, 0, w, h);
   const grid = css('--grid'), axis = css('--axis'), ink2 = css('--ink-2'), ink3 = css('--ink-3'), ink = css('--ink'), warn = css('--warning');
   // funnel rings (score 0 at the rim → 100 at the throat)
@@ -406,7 +414,7 @@ function drawFunnel(t) {
     const r = rOf(sc); g.beginPath();
     for (let k = 0; k <= 96; k++) { const p = proj(r, (k / 96) * Math.PI * 2); k ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y); }
     g.strokeStyle = sc === STATE.minScore ? warn : sc % 20 === 0 ? axis : grid; g.lineWidth = sc === STATE.minScore ? 1.5 : 1; g.stroke();
-    if (sc % 20 === 0 || sc === STATE.minScore) { const p = proj(r, Math.PI); g.fillStyle = sc === STATE.minScore ? warn : ink3; g.font = '10px system-ui'; g.textAlign = 'center'; g.fillText(sc === STATE.minScore ? `${sc} alert` : String(sc), p.x, p.y - 4); g.textAlign = 'left'; }
+    if (sc % 20 === 0 || sc === STATE.minScore) { const p = proj(r, Math.PI - view.rot); g.fillStyle = sc === STATE.minScore ? warn : ink3; g.font = '10px system-ui'; g.textAlign = 'center'; g.fillText(sc === STATE.minScore ? `${sc} alert` : String(sc), p.x, p.y - 4); g.textAlign = 'left'; }
   }
   // spokes + sector labels
   const wedge = (Math.PI * 2) / secs.length;
@@ -424,10 +432,10 @@ function drawFunnel(t) {
   for (let i = 0; i < dropped; i++) { const p = proj(R * (1.0 + hash('n' + i) * 0.09), hash('a' + i) * Math.PI * 2 + t / 90000); g.fillRect(p.x, p.y, 1.5, 1.5); }
   g.globalAlpha = 1;
   // throat
-  const throat = proj(rOf(100), 0); g.beginPath(); g.ellipse(cx, throat.y, rOf(100), rOf(100) * tilt, 0, 0, Math.PI * 2); g.fillStyle = css('--page'); g.fill(); g.strokeStyle = warn; g.lineWidth = 1; g.stroke();
+  const throat = proj(rOf(100), -view.rot); g.beginPath(); g.ellipse(cx, throat.y, rOf(100), rOf(100) * tilt, 0, 0, Math.PI * 2); g.fillStyle = css('--page'); g.fill(); g.strokeStyle = warn; g.lineWidth = 1; g.stroke();
   // signals (back to front for depth)
   const now = performance.now();
-  const sorted = [...pts].sort((a, b) => Math.sin(a.a) - Math.sin(b.a));
+  const sorted = [...pts].sort((a, b) => Math.sin(a.a + view.rot) - Math.sin(b.a + view.rot));
   for (const q of sorted) {
     const born = seenIds.get(q.id) ?? 0, k = Math.min(1, (now - born) / 1400), ease = 1 - Math.pow(1 - k, 3);
     const p = proj(R * 1.08 + (q.r - R * 1.08) * ease, q.a); q.x = p.x; q.y = p.y;
@@ -466,8 +474,31 @@ function nearest(ev) {
   for (const q of pts) { const d = (q.x - x) ** 2 + (q.y - y) ** 2; if (d < bd) { bd = d; best = q; } }
   return best;
 }
+// drag to rotate (horizontal) / tilt (vertical); a press that moves < 5px is still a click
+let drag = null;
+cvs.addEventListener('pointerdown', (ev) => {
+  if (ev.button !== 0) return;
+  drag = { x: ev.clientX, y: ev.clientY, rot: view.rot, elev: view.elev, moved: false, id: ev.pointerId };
+});
+cvs.addEventListener('pointerup', (ev) => {
+  const d = drag; drag = null; cvs.classList.remove('dragging');
+  if (d && d.moved) { try { cvs.releasePointerCapture(ev.pointerId); } catch {} return; }
+  const q = nearest(ev); if (q) select(q);
+});
+cvs.addEventListener('pointercancel', () => { drag = null; cvs.classList.remove('dragging'); });
+cvs.addEventListener('dblclick', (ev) => { if (!nearest(ev)) Object.assign(view, VIEW0); });
 cvs.addEventListener('pointermove', (ev) => {
+  if (drag) {
+    const dx = ev.clientX - drag.x, dy = ev.clientY - drag.y;
+    if (!drag.moved && dx * dx + dy * dy > 25) { drag.moved = true; cvs.classList.add('dragging'); try { cvs.setPointerCapture(drag.id); } catch {} hoverPt = null; hideTip(); }
+    if (drag.moved) {
+      view.rot = drag.rot + dx * 0.008;
+      if (ev.pointerType !== 'touch') view.elev = Math.min(1.45, Math.max(0.12, drag.elev + dy * 0.006));
+      return;
+    }
+  }
   hoverPt = nearest(ev);
+  cvs.classList.toggle('hot', !!hoverPt);
   if (!hoverPt) return hideTip();
   const q = hoverPt;
   showTip(ev.clientX, ev.clientY, [
@@ -478,8 +509,7 @@ cvs.addEventListener('pointermove', (ev) => {
     el('div', { class: 'k' }, q.alerted ? '▲ alert sent' : mutedWhy(q) ? `– muted: ${mutedWhy(q)}` : q.score >= barOf(q) ? '✓ alert-grade' : `stored (below the ${barOf(q)} bar)`),
   ]);
 });
-cvs.addEventListener('pointerleave', () => { hoverPt = null; hideTip(); });
-cvs.addEventListener('click', (ev) => { const q = nearest(ev); if (q) select(q); });
+cvs.addEventListener('pointerleave', () => { if (drag?.moved) return; hoverPt = null; cvs.classList.remove('hot'); hideTip(); });
 addEventListener('resize', () => layoutFunnel());
 $('funnelTable').addEventListener('click', (e) => {
   const on = e.target.getAttribute('aria-pressed') !== 'true'; e.target.setAttribute('aria-pressed', String(on));
