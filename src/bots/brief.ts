@@ -14,7 +14,16 @@ async function polyMid(tokenId: string): Promise<number | null> {
   try { const j = await getJson<{ mid: string }>(`https://clob.polymarket.com/midpoint?token_id=${tokenId}`, { retries: 1 }); return Number(j.mid) || null; } catch { return null; }
 }
 
-export async function formatBrief(s: Scored, prices: { now: (t: string) => Promise<number | null>; on: (t: string, d: string) => Promise<number | null>; mid: (tok: string) => Promise<number | null> } = { now: currentPrice, on: closeOn, mid: polyMid }): Promise<string> {
+type Prices = { now: (t: string) => Promise<number | null>; on: (t: string, d: string) => Promise<number | null>; mid: (tok: string) => Promise<number | null> };
+const LIVE: Prices = { now: currentPrice, on: closeOn, mid: polyMid };
+type Parts = { tag: string; score: number; line1: string; line2: string; line3: string; signal: string; link: string };
+
+export async function formatBrief(s: Scored, prices: Prices = LIVE): Promise<string> {
+  return single(await briefParts(s, prices));
+}
+const single = (p: Parts) => [`🔔 ${p.tag} ${p.score}/100 · ${p.line1}`, p.line2, p.line3, `Signal: ${p.signal}`, `Filing: ${p.link}`].join('\n');
+
+async function briefParts(s: Scored, prices: Prices): Promise<Parts> {
   const kind = s.data.kind as string | undefined;
   const tag = s.source === 'form4' ? 'FORM 4' : s.source === 'whale' ? (kind === 'conviction' ? 'WHALE BET' : kind === 'fresh' ? 'NEW WALLET' : 'WHALES') : s.source === 'dip' ? 'DIP SETUP' : s.source === 'fda' ? 'FDA' : s.source === 'house' ? 'HOUSE' : 'SENATE';
   const signal = s.reasons.filter((r) => !/open-market buy|range|combined|top wallets entered|one big bet|large bet|now trading below/.test(r)).slice(0, 3).join('; ') || s.reasons[0] || '';
@@ -43,33 +52,76 @@ export async function formatBrief(s: Scored, prices: { now: (t: string) => Promi
     line2 = `Size: ${s.usdMin === s.usdMax ? usd(s.usdMin) : `${usd(s.usdMin)}–${usd(s.usdMax)}`} on ${s.eventDate}, filed ${s.filedDate}`;
     line3 = `Entry ${entry ? `$${entry.toFixed(2)}${s.price ? '' : ' (close that day)'}` : 'n/a'} → now ${now ? `$${now.toFixed(2)}` : 'n/a'}${entry && now ? ` (${pct(entry, now)})` : ''}`;
   }
-  return [
-    `🔔 ${tag} ${s.score}/100 · ${line1}`,
-    line2,
-    line3,
-    `Signal: ${signal}`,
-    `Filing: ${s.link}`,
-  ].join('\n');
+  return { tag, score: s.score, line1, line2, line3, signal, link: s.link };
+}
+
+const TELEGRAM_MAX = 4096;
+
+/**
+ * One message for several alerts on the same ticker (e.g. two directors' buys both turning into dip setups).
+ * Lines every alert shares (typically "entry → now") are printed once under the header; each alert then gets
+ * its own numbered block. Over Telegram's 4096-character limit, the blocks are split across messages.
+ */
+export async function formatGroup(group: Scored[], prices: Prices = LIVE): Promise<string[]> {
+  return (await buildGroup(group, prices)).messages;
+}
+
+/** The message(s) for a group, plus each alert's own five-line text (for the dashboard's event log). */
+async function buildGroup(group: Scored[], prices: Prices): Promise<{ messages: string[]; singles: Map<string, string> }> {
+  const items = [...group].sort((a, b) => b.score - a.score);
+  const parts = await Promise.all(items.map((s) => briefParts(s, prices)));
+  const singles = new Map(items.map((s, i) => [s.id, single(parts[i])]));
+  if (items.length === 1) return { messages: [singles.get(items[0].id)!], singles };
+  const ticker = items[0].ticker, tags = [...new Set(parts.map((p) => p.tag))], mixed = tags.length > 1;
+  const shared = (k: 'line2' | 'line3' | 'signal') => parts.every((p) => p[k] === parts[0][k]);
+  const s2 = shared('line2'), s3 = shared('line3'), sSig = shared('signal');
+  const strip = (l: string) => (ticker ? l.replace(new RegExp(`^\\$${ticker.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s+`), '') : l);
+  const head = [`🔔 $${ticker} · ${parts.length} ${tags.join(' + ')} alerts · top ${parts[0].score}/100`, ...(s2 ? [parts[0].line2] : []), ...(s3 ? [parts[0].line3] : []), ...(sSig ? [`Signal: ${parts[0].signal}`] : [])].join('\n');
+  const blocks = parts.map((p, i) => [
+    `${i + 1}) ${mixed ? p.tag + ' ' : ''}${p.score}/100 · ${strip(p.line1)}`,
+    ...(s2 ? [] : [`   ${p.line2}`]), ...(s3 ? [] : [`   ${p.line3}`]), ...(sSig ? [] : [`   Signal: ${p.signal}`]),
+    `   Filing: ${p.link}`,
+  ].join('\n'));
+  const out: string[] = []; let cur = head;
+  for (const b of blocks) {
+    if (cur.length + 2 + b.length > TELEGRAM_MAX) { out.push(cur); cur = `🔔 $${ticker} (continued)`; }
+    cur += `\n\n${b}`;
+  }
+  out.push(cur);
+  return { messages: out, singles };
+}
+
+/** Alerts on the same ticker within one batch travel together; tickerless alerts (whales) stay one per message. */
+export function groupByTicker(hits: Scored[]): Scored[][] {
+  const groups = new Map<string, Scored[]>();
+  for (const s of hits) { const k = s.ticker ? `t:${s.ticker.toUpperCase()}` : `id:${s.id}`; (groups.get(k) ?? groups.set(k, []).get(k)!).push(s); }
+  return [...groups.values()];
 }
 
 export async function sendBriefs(ctx: Ctx, hits: Scored[]): Promise<number> {
   const { secrets, db, log } = ctx;
-  let sent = 0;
-  for (const s of hits) {
-    const text = await formatBrief(s);
-    if (secrets.telegramToken && secrets.telegramChatId) {
-      const res = await httpFetch(`https://api.telegram.org/bot${secrets.telegramToken}/sendMessage`, {
-        method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ chat_id: secrets.telegramChatId, text, disable_web_page_preview: true }),
-      });
-      if (!res.ok) { log(`brief: Telegram refused (${res.status}) ${(await res.text()).slice(0, 160)}`); continue; }
-    } else {
-      console.log(`\n${text}\n`);
+  const telegram = !!(secrets.telegramToken && secrets.telegramChatId);
+  let sent = 0, messages = 0;
+  groups: for (const group of groupByTicker(hits)) {
+    const { messages: texts, singles } = await buildGroup(group, LIVE);
+    for (const text of texts) {
+      if (telegram) {
+        const res = await httpFetch(`https://api.telegram.org/bot${secrets.telegramToken}/sendMessage`, {
+          method: 'POST', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ chat_id: secrets.telegramChatId, text, disable_web_page_preview: true }),
+        });
+        if (!res.ok) { log(`brief: Telegram refused (${res.status}) ${(await res.text()).slice(0, 160)}`); continue groups; }
+      } else {
+        console.log(`\n${text}\n`);
+      }
+      messages++;
     }
-    db.markAlerted(s.id);
-    db.emit('alert', { id: s.id, source: s.source, score: s.score, text, telegram: !!(secrets.telegramToken && secrets.telegramChatId) });
-    sent++;
+    for (const s of group) {
+      db.markAlerted(s.id);
+      db.emit('alert', { id: s.id, source: s.source, score: s.score, text: singles.get(s.id), telegram, grouped: group.length });
+      sent++;
+    }
   }
-  if (hits.length) log(`brief: ${sent}/${hits.length} alerts delivered${secrets.telegramToken ? ' to Telegram' : ' to console'}`);
+  if (hits.length) log(`brief: ${sent}/${hits.length} alerts delivered in ${messages} message${messages === 1 ? '' : 's'}${telegram ? ' to Telegram' : ' to console'}`);
   return sent;
 }

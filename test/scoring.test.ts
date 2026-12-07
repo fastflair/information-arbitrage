@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { scoreSignal } from '../src/bots/convergence.ts';
 import { findConsensus, type WhaleTrade } from '../src/bots/whales.ts';
-import { formatBrief } from '../src/bots/brief.ts';
+import { formatBrief, formatGroup, groupByTicker } from '../src/bots/brief.ts';
 import type { Signal } from '../src/types.ts';
 
 const base = (o: Partial<Signal>): Signal => ({
@@ -70,4 +70,25 @@ test('brief is exactly 5 lines with the filing link last', async () => {
   assert.match(lines[2], /Entry \$25\.00 → now \$27\.50 \(\+10\.0%\)/);
   assert.match(lines[3], /cluster/);
   assert.equal(lines[4], 'Filing: https://sec');
+});
+
+test('same-ticker alerts combine into one message; shared lines appear once', async () => {
+  const dip = (id: string, actor: string, usd: number, orig: number) => ({
+    ...base({ id, source: 'dip', actor, role: 'Director', ticker: 'ABTC', usdMin: usd, usdMax: usd, price: 4.88, link: `https://sec/${id}`,
+      data: { entry: 5.98, drawdownPct: 18.2, originalTradeDate: '2026-12-02', originalScore: orig, reboundPct: 3.4 } }),
+    score: 86, reasons: ['+18 18.2% below the buyer\'s entry', `+8 original buy scored ${orig}`],
+  });
+  const hits = [dip('a', 'Mateen Justin', 4_040_000, 78), dip('b', 'Busch Richard', 269_000, 74), { ...base({ id: 'c', ticker: 'OTHER' }), score: 90, reasons: [] }];
+  const groups = groupByTicker(hits);
+  assert.equal(groups.length, 2);
+  const [msg, ...rest] = await formatGroup(groups[0], { now: async () => 4.88, on: async () => null, mid: async () => null });
+  assert.equal(rest.length, 0);
+  const lines = msg.split('\n');
+  assert.equal(lines[0], '🔔 $ABTC · 2 DIP SETUP alerts · top 86/100');
+  assert.equal(lines[1], 'Their entry $5.98 → now $4.88 · +3.4% off 5-day low'); // shared, printed once
+  assert.equal(msg.match(/Their entry/g)?.length, 1);
+  assert.match(msg, /1\) 86\/100 · 18\.2% below Mateen Justin's entry/);
+  assert.match(msg, /2\) 86\/100 · 18\.2% below Busch Richard's entry/);
+  assert.match(msg, /Their size: \$4\.04M · original score 78/);
+  assert.match(msg, /Filing: https:\/\/sec\/a[\s\S]*Filing: https:\/\/sec\/b/);
 });
