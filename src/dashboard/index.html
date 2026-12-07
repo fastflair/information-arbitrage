@@ -46,6 +46,11 @@
   .kpi .l { font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); }
   .kpi .v { font-size: 20px; font-weight: 650; line-height: 1.2; }
   .kpi .s { font-size: 11px; color: var(--ink-3); }
+  button.copyt { display: inline-flex; align-items: center; gap: 7px; background: var(--surface-2); color: var(--ink); border: 1px solid var(--axis); border-radius: 8px; font: 600 12px var(--sans); padding: 6px 11px; cursor: pointer; }
+  button.copyt:hover, button.copyt:focus-visible { border-color: var(--ink-3); outline: none; background: var(--surface); }
+  button.copyt:disabled { opacity: .5; cursor: default; }
+  button.copyt .n { color: var(--ink-3); font-weight: 400; font-family: var(--mono); font-size: 11px; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  button.copyt.ok { border-color: var(--good); }
   .clock { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
 
   /* Live tape */
@@ -176,6 +181,7 @@
   <header class="top">
     <div class="brand"><span class="mark" aria-hidden="true"></span>FILINGS DESK <span style="color:var(--ink-3);font-weight:400;letter-spacing:0">insider &amp; whale monitor</span></div>
     <div class="chips" id="chips"></div>
+    <button class="copyt" id="copyTickers" disabled title="Copy the top 10 buy candidates as comma-separated tickers"><span class="l">Copy top 10 buys</span><span class="n" id="copyTickersPreview">loading…</span></button>
     <div class="clock" id="clock">--:--:--</div>
     <div class="kpis" id="kpis"></div>
   </header>
@@ -337,7 +343,40 @@ let STATE = null, SELECTED = null;
 const seenIds = new Map(); // id -> first-seen time, for fly-in animation
 
 // ── header ─────────────────────────────────────────────────────────────────────────────────────
+// Copy button: top 10 unique 'Buy candidate' tickers from Candidate rankings, in rank order, as UPBD,KOD,ETRA.
+// Class shares use the dash form most apps expect (BRK.B → BRK-B).
+let COPY_TICKERS = '';
+function topBuyTickers(s, n = 10) {
+  const out = [];
+  for (const h of s.highlights?.list ?? []) {
+    if (h.assessment !== 'buy' || !h.ticker) continue;
+    const t = String(h.ticker).trim().toUpperCase().replace(/\.(?=[A-Z]$)/, '-');
+    if (!out.includes(t)) out.push(t);
+    if (out.length >= n) break;
+  }
+  return out;
+}
+function renderCopyTickers(s) {
+  const list = topBuyTickers(s), btn = $('copyTickers');
+  COPY_TICKERS = list.join(',');
+  btn.disabled = !list.length;
+  $('copyTickersPreview').textContent = list.length ? COPY_TICKERS : 'no buy candidates yet';
+  btn.title = list.length ? `Copy ${list.length} buy candidate${list.length === 1 ? '' : 's'}: ${COPY_TICKERS}` : 'No buy candidates ranked yet';
+}
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch {}
+  const ta = el('textarea', { style: 'position:fixed;opacity:0' }); ta.value = text; document.body.append(ta); ta.select(); // fallback for non-secure origins
+  let ok = false; try { ok = document.execCommand('copy'); } catch {} ta.remove(); return ok;
+}
+$('copyTickers').addEventListener('click', async () => {
+  if (!COPY_TICKERS) return;
+  const btn = $('copyTickers'), label = btn.querySelector('.l'), ok = await copyText(COPY_TICKERS);
+  label.textContent = ok ? '✓ Copied' : 'Copy failed: select the text'; btn.classList.toggle('ok', ok);
+  if (!ok) { const r = document.createRange(); r.selectNodeContents($('copyTickersPreview')); getSelection().removeAllRanges(); getSelection().addRange(r); }
+  clearTimeout(btn._t); btn._t = setTimeout(() => { label.textContent = 'Copy top 10 buys'; btn.classList.remove('ok'); }, 1800);
+});
 function renderHeader(s) {
+  renderCopyTickers(s);
   const h = s.header, st = h.stream;
   const chip = (ok, label) => el('span', { class: 'chip' }, el('span', { class: 'dot', style: `background:var(${ok === null ? '--ink-3' : ok ? '--good' : '--critical'})` }), ok === null ? label : `${ok ? '✓' : '✕'} ${label}`);
   $('chips').replaceChildren(
