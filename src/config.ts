@@ -35,7 +35,8 @@ export interface AppConfig {
   alerts?: { digestOnlySources?: string[]; groupWindowSeconds?: number };
   /** Paper portfolio of recommended buys (src/strategy.ts, src/bots/picks.ts). */
   picks?: { enabled?: boolean; maxPositions?: number; positionPct?: number; costBps?: number; cooldownDays?: number; entry?: { minScore: number };
-    exit?: { stopPct: number | null; trailPct: number | null; takePct: number | null; maxHoldDays: number | null; trend: 'none' | 'ma20' | 'ma50'; onSignalLoss: boolean } };
+    exit?: { stopPct: number | null; trailPct: number | null; takePct: number | null; maxHoldDays: number | null; trend: 'none' | 'sma5' | 'sma10' | 'ma20' | 'ma50'; onSignalLoss: boolean;
+      trendConfirm?: 1 | 2; macd?: 'none' | 'hist' | 'int5' | 'int10'; rsi?: 'none' | 'drop70' | 'over80'; atrTrail?: number | null; breakevenPct?: number | null; notWorkingDays?: number | null } };
   dashboard: { enabled: boolean; port: number; host: string };
   fda: {
     enabled: boolean; intervalMinutes: number; maxMovePct: number; maxVolumeSpike: number; minAdvUsd: number; smallCapUsd: number; minRunwayMonths: number;

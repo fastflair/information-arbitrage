@@ -12,6 +12,7 @@
  *   backtest [--sources house,senate,form4] [--min-score N]   copy-on-disclosure vs dip-and-turn returns
  *   picks                   the paper portfolio of recommended buys (open and closed)
  *   brief                   preview the morning Telegram brief (prints; sends nothing)
+ *   strategy lab [--fresh]  try every exit idea; keep only what adds profit (cached replay; honest 60/40 check)
  *   strategy [--start YYYY-MM-DD]   backtest the picks portfolio: replay rankings day by day, grid-search the sell rule
  *   mm quote <slug>         one Avellaneda–Stoikov quote on a live Polymarket market
  *   mm paper <slug> [min]   paper-trade the quoter on live books (default 30 min)
@@ -27,6 +28,7 @@ import { loadWatchlist, refreshWatchlist } from './bots/whales.ts';
 import { backfillForm4, backfillHouse } from './backfill.ts';
 import { runBacktest } from './backtest.ts';
 import { runStrategyBacktest } from './strategy.ts';
+import { runStrategyLab } from './strategyLab.ts';
 import { picksView } from './bots/picks.ts';
 import { buildMorningBrief } from './bots/daily.ts';
 import { startDashboard } from './dashboard/server.ts';
@@ -119,6 +121,25 @@ switch (cmd) {
     console.log(await buildMorningBrief(ctx, false)); // preview only: nothing is sent
     break;
   case 'strategy': {
+    if (args[0] === 'lab') {
+      const L = await runStrategyLab(ctx, { start: flag('start', '2025-03-01'), fresh: args.includes('--fresh') });
+      const sc = (s: any) => `${String(s.total).padStart(6)}%  thirds ${s.thirds.map((x: number) => `${x}%`).join(' / ')}  maxDD ${s.dd}%  trades ${s.trades}  win ${s.win}%`;
+      console.log(`\n${L.start} → ${L.end} · ${L.tradingDays} sessions · SPY ${L.spy.total}% (thirds ${L.spy.thirds.join('% / ')}%)`);
+      console.log(`never sell:        ${sc(L.never)}\nconfigured rule:   ${sc(L.configured)}  (${L.configured.rule})\n`);
+      console.log('── each idea alone: added to "never sell" | added to the configured rule  (✓ = helps by the keep rule) ──');
+      for (const a of L.alone) console.log(`${a.dim.padEnd(20)} ${a.change.padEnd(34)} ${String(a.aloneTotal).padStart(6)}% ${a.aloneHelps ? '✓' : ' '} | ${String(a.withConfigured).padStart(6)}% ${a.withConfiguredHelps ? '✓' : ' '}`);
+      const showLog = (title: string, g: any) => { console.log(`\n── ${title} ──`); for (const l of g.log) console.log(l.kept ? `round ${l.round}: KEEP ${l.kept}  ${l.from}% → ${l.to}% (thirds ${l.thirds.join('% / ')}%)` : `round ${l.round}: nothing else passes (best tried: ${l.bestTried.slice(0, 3).map((t: any) => `${t.change} ${t.total}%`).join(', ')})`); console.log(`RESULT: ${g.rule}\n         ${sc(g)}`); };
+      showLog('greedy build from "never sell" (full history)', L.greedy);
+      showLog('greedy build from the configured rule (full history)', L.greedyFromConfigured);
+      const h = L.holdout;
+      console.log(`\n── honest check: built on the first 60% only, scored on ${h.from} → ${h.to} (never seen) ──`);
+      console.log(`chosen on train: ${h.chosenOnTrain}\n  on the unseen 40%: ${h.chosen.total}%  |  configured rule ${h.configured.total}%  |  full-history greedy ${h.fullGreedy.total}%  |  never sell ${h.never.total}%  |  SPY ${h.spy.total}%`);
+      const R = L.random;
+      console.log(`\n── ${R.n} random combinations ── median ${R.median}%, ${R.beatConfigured} beat the configured rule · median on the unseen 40%: ${R.medianTest}%`);
+      for (const t of R.top) console.log(`${String(t.total).padStart(6)}%  test ${String(t.test).padStart(6)}%  ${t.rule}`);
+      console.log(`best on the first 60% alone: ${R.bestOnTrain.rule}: ${R.bestOnTrain.train}% then ${R.bestOnTrain.test}% unseen · top-10 ranks on the unseen part: ${R.testRankOfTop10.join(', ')} of ${R.n}`);
+      break;
+    }
     const r = await runStrategyBacktest(ctx, { start: flag('start', '2025-03-01') });
     const row = (label: string, m: any) => console.log(`${label.padEnd(58)} total ${String(m.totalPct).padStart(7)}%  CAGR ${String(m.cagrPct).padStart(6)}%  maxDD ${String(m.maxDrawdownPct).padStart(5)}%  halves ${m.firstHalfPct}% / ${m.secondHalfPct}%  trades ${String(m.trades).padStart(4)}  win ${m.winRatePct}%  avg ${m.avgTradePct}% over ${m.avgDays}d  invested ${m.exposurePct}%`);
     console.log(`\n${r.start} → ${r.end} · ${r.tradingDays} trading days · ${r.combos} rules tried, ${r.qualifying} made money in both halves with ≥20 trades · ~${r.avgBuyCandidates} buy candidates a day`);
@@ -130,7 +151,8 @@ switch (cmd) {
     console.log('\n── median total return of all rules sharing a setting ──');
     for (const [k, v] of Object.entries(r.families)) console.log(`${k.padEnd(26)} ${Object.entries(v as Record<string, number>).map(([x, n]) => `${x}: ${n}%`).join('   ')}`);
     const w = r.walkForward; console.log(`\nwalk-forward: best rule on the first half alone = ${w.chosenOnFirstHalf}: ${w.firstHalfPct}% then ${w.secondHalfPct}% in the unseen second half (SPY ${w.spySecondHalfPct}%) · the chosen rule ranks #${w.chosenRuleSecondHalfRank} on the second half`);
-    console.log(`\nCHOSEN: ${r.chosen.rules.entry.minScore ? `score≥${r.chosen.rules.entry.minScore} · ` : ''}${r.chosen.describe}`);
+    console.log(`\nBEST IN GRID: ${r.bestInGrid.describe}`); row('', r.bestInGrid);
+    console.log(`\nCONFIGURED (picks.exit): ${r.chosen.describe}`);
     row('', r.chosen);
     console.log(`exit reasons: ${r.exitReasons.map(([k, n]: [string, number]) => `${k} ${n}`).join(', ')}`);
     break;

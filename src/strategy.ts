@@ -18,9 +18,27 @@ import type { Ctx } from './context.ts';
 import { dailyHistory, type Bar } from './data/prices.ts';
 import { evaluateTicker, highlightOpts, byRank, type SignalRow } from './bots/highlights.ts';
 
-export interface ExitRule { stopPct: number | null; trailPct: number | null; takePct: number | null; maxHoldDays: number | null; trend: 'none' | 'ma20' | 'ma50'; onSignalLoss: boolean }
+export type Trend = 'none' | 'sma5' | 'sma10' | 'ma20' | 'ma50';
+export interface ExitRule {
+  stopPct: number | null; trailPct: number | null; takePct: number | null; maxHoldDays: number | null; trend: Trend; onSignalLoss: boolean;
+  /** Closes under the trend average needed in a row (1 = the first close under it). */
+  trendConfirm?: 1 | 2;
+  /** MACD(12,26,9): 'hist' = histogram below 0; 'int5' / 'int10' = its sum over the last 5 / 10 sessions below 0 (momentum integral). */
+  macd?: 'none' | 'hist' | 'int5' | 'int10';
+  /** RSI(14): 'drop70' = falls back under 70 after being above; 'over80' = at or above 80. */
+  rsi?: 'none' | 'drop70' | 'over80';
+  /** Chandelier stop: the highest close since entry minus this many ATR(14). */
+  atrTrail?: number | null;
+  /** Once the highest close is this % above entry, a close back at entry sells. */
+  breakevenPct?: number | null;
+  /** After this many sessions, sell if not above the entry price. */
+  notWorkingDays?: number | null;
+}
 export interface Rules { maxPositions: number; positionPct: number; costBps: number; cooldownDays: number; entry: { minScore: number }; exit: ExitRule }
-export interface Quote { close: number; ma20: number | null; ma50: number | null }
+/** Indicators for one session (null until enough history). `p*` = the previous session's value. */
+export interface Ind { sma5: number | null; sma10: number | null; sma20: number | null; sma50: number | null; pclose: number | null; psma5: number | null; psma10: number | null; psma20: number | null; psma50: number | null;
+  hist: number | null; int5: number | null; int10: number | null; rsi: number | null; prsi: number | null; atr: number | null }
+export interface Quote { close: number; ma20: number | null; ma50: number | null; ind?: Ind }
 export interface Position { ticker: string; entryDate: string; entryPrice: number; shares: number; cost: number; peak: number; score: number; setup: string; why?: string }
 export interface Closed extends Position { exitDate: string; exitPrice: number; reason: string; ret: number; days: number }
 export interface Candidate { ticker: string; score: number; setup: string; why?: string }
@@ -31,19 +49,69 @@ export const DEFAULT_RULES: Rules = {
   exit: { stopPct: null, trailPct: 15, takePct: null, maxHoldDays: 20, trend: 'none', onSignalLoss: false }, // chosen by `strategy` (2025-03 → 2026-12)
 };
 
+const TREND_N: Record<Trend, string> = { none: '', sma5: '5', sma10: '10', ma20: '20', ma50: '50' };
 export const describeExit = (r: ExitRule) => [
-  r.stopPct !== null ? `stop −${r.stopPct}%` : '', r.trailPct !== null ? `trailing stop ${r.trailPct}%` : '', r.takePct !== null ? `target +${r.takePct}%` : '',
-  r.trend !== 'none' ? `close under ${r.trend === 'ma20' ? '20' : '50'}-day avg` : '', r.onSignalLoss ? 'leaves buy list' : '', r.maxHoldDays !== null ? `max ${r.maxHoldDays} trading days` : '',
+  r.stopPct !== null ? `stop −${r.stopPct}%` : '', r.trailPct !== null ? `trailing stop ${r.trailPct}%` : '', r.atrTrail ? `trail ${r.atrTrail}×ATR` : '',
+  r.breakevenPct ? `breakeven after +${r.breakevenPct}%` : '', r.takePct !== null ? `target +${r.takePct}%` : '',
+  r.trend !== 'none' ? `${r.trendConfirm === 2 ? '2 closes' : 'close'} under ${TREND_N[r.trend]}-day avg` : '',
+  r.macd && r.macd !== 'none' ? (r.macd === 'hist' ? 'MACD histogram < 0' : `MACD ${r.macd === 'int5' ? '5' : '10'}-day integral < 0`) : '',
+  r.rsi && r.rsi !== 'none' ? (r.rsi === 'drop70' ? 'RSI back under 70' : 'RSI ≥ 80') : '', r.notWorkingDays ? `not up after ${r.notWorkingDays} days` : '',
+  r.onSignalLoss ? 'leaves buy list' : '', r.maxHoldDays !== null ? `max ${r.maxHoldDays} trading days` : '',
 ].filter(Boolean).join(' · ') || 'hold (no exit)';
+
+/** Pure: indicators for every bar, one pass (SMA 5/10/20/50, MACD 12/26/9 histogram + 5/10-day integrals, Wilder RSI 14 and ATR 14). */
+export function computeIndicators(bars: Bar[]): Ind[] {
+  const n = bars.length, out: Ind[] = [], c = bars.map((b) => b.close);
+  const sma = (len: number) => { const v: (number | null)[] = []; let sum = 0; for (let i = 0; i < n; i++) { sum += c[i]; if (i >= len) sum -= c[i - len]; v.push(i + 1 >= len ? sum / len : null); } return v; };
+  const s5 = sma(5), s10 = sma(10), s20 = sma(20), s50 = sma(50);
+  const k12 = 2 / 13, k26 = 2 / 27, k9 = 2 / 10;
+  let e12 = c[0] ?? 0, e26 = c[0] ?? 0, sig = 0;
+  const hist: (number | null)[] = [];
+  for (let i = 0; i < n; i++) {
+    if (i) { e12 += k12 * (c[i] - e12); e26 += k26 * (c[i] - e26); }
+    const m = e12 - e26;
+    sig = i === 25 ? m : i > 25 ? sig + k9 * (m - sig) : 0;
+    hist.push(i >= 34 ? m - sig : null);
+  }
+  const roll = (len: number) => hist.map((_, i) => { if (i + 1 < len || hist[i - len + 1] === null) return null; let t = 0; for (let j = i - len + 1; j <= i; j++) t += hist[j]!; return t; });
+  const i5 = roll(5), i10 = roll(10);
+  const rsi: (number | null)[] = [], atr: (number | null)[] = [];
+  let ag = 0, al = 0, tr = 0;
+  for (let i = 0; i < n; i++) {
+    const d = i ? c[i] - c[i - 1] : 0, g = Math.max(0, d), l = Math.max(0, -d);
+    if (i >= 1 && i <= 14) { ag += g / 14; al += l / 14; } else if (i > 14) { ag = (ag * 13 + g) / 14; al = (al * 13 + l) / 14; }
+    rsi.push(i >= 14 ? (al === 0 ? 100 : 100 - 100 / (1 + ag / al)) : null);
+    const hi = bars[i].high ?? c[i], lo = bars[i].low ?? c[i], t = i ? Math.max(hi - lo, Math.abs(hi - c[i - 1]), Math.abs(lo - c[i - 1])) : hi - lo;
+    if (i < 14) tr += t / 14; else tr = (tr * 13 + t) / 14;
+    atr.push(i >= 13 ? tr : null);
+  }
+  for (let i = 0; i < n; i++) out.push({ sma5: s5[i], sma10: s10[i], sma20: s20[i], sma50: s50[i], pclose: i ? c[i - 1] : null, psma5: i ? s5[i - 1] : null, psma10: i ? s10[i - 1] : null, psma20: i ? s20[i - 1] : null, psma50: i ? s50[i - 1] : null,
+    hist: hist[i], int5: i5[i], int10: i10[i], rsi: rsi[i], prsi: i ? rsi[i - 1] : null, atr: atr[i] });
+  return out;
+}
 
 /** Pure: why a position should be sold today, or null to keep it. Checked on the close (live: the latest price). */
 export function exitReason(p: Pick<Position, 'entryPrice' | 'peak'>, q: Quote, daysHeld: number, stillBuy: boolean, r: ExitRule): string | null {
   const chg = q.close / p.entryPrice - 1;
   if (r.stopPct !== null && chg <= -r.stopPct / 100) return `stop-loss (−${r.stopPct}%)`;
   if (r.trailPct !== null && q.close <= p.peak * (1 - r.trailPct / 100)) return `trailing stop (${r.trailPct}% off the high of $${p.peak.toFixed(2)})`;
+  const x = q.ind;
+  if (r.atrTrail && x?.atr && q.close <= p.peak - r.atrTrail * x.atr) return `ATR trailing stop (${r.atrTrail}×ATR off the high of $${p.peak.toFixed(2)})`;
+  if (r.breakevenPct && p.peak >= p.entryPrice * (1 + r.breakevenPct / 100) && q.close <= p.entryPrice) return `breakeven stop (was up ${r.breakevenPct}%+)`;
   if (r.takePct !== null && chg >= r.takePct / 100) return `profit target (+${r.takePct}%)`;
-  const ma = r.trend === 'ma20' ? q.ma20 : r.trend === 'ma50' ? q.ma50 : null;
-  if (ma !== null && daysHeld >= 3 && q.close < ma) return `closed under its ${r.trend === 'ma20' ? '20' : '50'}-day average ($${ma.toFixed(2)})`;
+  if (daysHeld >= 3 && r.trend !== 'none') { // indicator exits wait 3 sessions (entries are usually above their averages)
+    const key = r.trend === 'ma20' ? 'sma20' : r.trend === 'ma50' ? 'sma50' : r.trend;
+    const ma = x ? x[key as 'sma5'] : r.trend === 'ma20' ? q.ma20 : r.trend === 'ma50' ? q.ma50 : null;
+    const prevOk = r.trendConfirm !== 2 || (x?.pclose != null && x[`p${key}` as 'psma5'] != null && x.pclose < x[`p${key}` as 'psma5']!);
+    if (ma != null && q.close < ma && prevOk) return `${r.trendConfirm === 2 ? '2 closes' : 'closed'} under its ${TREND_N[r.trend]}-day average ($${ma.toFixed(2)})`;
+  }
+  if (daysHeld >= 3 && x && r.macd && r.macd !== 'none') {
+    const v = r.macd === 'hist' ? x.hist : r.macd === 'int5' ? x.int5 : x.int10;
+    if (v !== null && v < 0) return r.macd === 'hist' ? 'MACD histogram turned negative' : `MACD momentum integral (${r.macd === 'int5' ? 5 : 10} days) turned negative`;
+  }
+  if (x && r.rsi === 'drop70' && x.prsi !== null && x.rsi !== null && x.prsi > 70 && x.rsi <= 70) return 'RSI fell back under 70';
+  if (x && r.rsi === 'over80' && x.rsi !== null && x.rsi >= 80) return 'RSI at 80+ (overbought)';
+  if (r.notWorkingDays && daysHeld >= r.notWorkingDays && q.close <= p.entryPrice) return `not working (not up after ${r.notWorkingDays} sessions)`;
   if (r.onSignalLoss && !stillBuy) return 'dropped off the buy list';
   if (r.maxHoldDays !== null && daysHeld >= r.maxHoldDays) return `time exit (${r.maxHoldDays} trading days)`;
   return null;
@@ -88,13 +156,13 @@ export function stepDay(st: PortState, date: string, quote: (t: string) => Quote
 }
 
 // ── backtest ────────────────────────────────────────────────────────────────────────────────────────────────────
-interface Series { dates: string[]; idx: Map<string, number>; close: number[]; ma20: (number | null)[]; ma50: (number | null)[]; bars: Bar[] }
-function series(bars: Bar[]): Series {
-  const close = bars.map((b) => b.close), ma = (n: number) => close.map((_, i) => (i + 1 >= n ? close.slice(i + 1 - n, i + 1).reduce((a, b) => a + b, 0) / n : null));
-  return { dates: bars.map((b) => b.date), idx: new Map(bars.map((b, i) => [b.date, i])), close, ma20: ma(20), ma50: ma(50), bars };
+export interface Series { dates: string[]; idx: Map<string, number>; close: number[]; ma20: (number | null)[]; ma50: (number | null)[]; ind: Ind[]; bars: Bar[] }
+export function series(bars: Bar[]): Series {
+  const ind = computeIndicators(bars);
+  return { dates: bars.map((b) => b.date), idx: new Map(bars.map((b, i) => [b.date, i])), close: bars.map((b) => b.close), ma20: ind.map((x) => x.sma20), ma50: ind.map((x) => x.sma50), ind, bars };
 }
 /** Index of the last bar on or before `date`. */
-function upto(s: Series, date: string): number {
+export function upto(s: Series, date: string): number {
   let lo = 0, hi = s.dates.length - 1, ans = -1;
   while (lo <= hi) { const m = (lo + hi) >> 1; if (s.dates[m] <= date) { ans = m; lo = m + 1; } else hi = m - 1; }
   return ans;
@@ -157,7 +225,7 @@ export function simulate(days: DayRank[], ser: Map<string, Series>, r: Rules, ca
     const quote = (t: string): Quote | null => {
       const s = ser.get(t); if (!s) return null;
       const i = s.idx.get(day.date); if (i === undefined) return null;
-      return { close: s.close[i], ma20: s.ma20[i], ma50: s.ma50[i] };
+      return { close: s.close[i], ma20: s.ma20[i], ma50: s.ma50[i], ind: s.ind[i] };
     };
     const res = stepDay(st, day.date, quote, day.candidates, new Set(day.buy), r, tradingDays);
     value.push(res.value);
@@ -192,7 +260,7 @@ export function exitGrid(): ExitRule[] {
   return out;
 }
 
-/** Run the grid. Picks the highest total return among rules that made money in BOTH halves with ≥ 20 trades. */
+/** Run the grid and score the configured rule; `bestInGrid` = highest total among rules that made money in BOTH halves with ≥ 20 trades. */
 export async function runStrategyBacktest(ctx: Ctx, opts: { start: string }) {
   const { days, series: ser, spy } = await replayRankings(ctx, opts.start);
   if (days.length < 60) throw new Error('not enough history to backtest');
@@ -206,7 +274,9 @@ export async function runStrategyBacktest(ctx: Ctx, opts: { start: string }) {
   const ok = rows.filter((x) => x.m.trades >= 20 && x.m.firstHalfPct > 0 && x.m.secondHalfPct > 0);
   const best = [...(ok.length ? ok : rows)].sort((a, b) => b.m.totalPct - a.m.totalPct)[0];
   const byTotal = [...rows].sort((a, b) => b.m.totalPct - a.m.totalPct);
-  const chosenSim = simulate(days, ser, best.rules, cal);
+  // The dashboard shows the rule actually configured (`picks.exit`, chosen by `strategy lab`); the grid's own best is listed in `top`.
+  const configured: Rules = { ...base, entry: { minScore: 0 } };
+  const chosenSim = simulate(days, ser, configured, cal), chosenM = metrics(chosenSim, days, spy);
   const baselines = {
     'hold forever (no exit)': rows.find((x) => x.rules.entry.minScore === 0 && describeExit(x.rules.exit) === 'hold (no exit)')!.m,
     'hold 60 trading days': rows.find((x) => x.rules.entry.minScore === 0 && describeExit(x.rules.exit) === 'max 60 trading days')!.m,
@@ -237,7 +307,7 @@ export async function runStrategyBacktest(ctx: Ctx, opts: { start: string }) {
   const result = {
     generatedAt: new Date().toISOString(), start: days[0].date, end: days.at(-1)!.date, tradingDays: days.length, combos: rows.length, qualifying: ok.length,
     avgBuyCandidates: Math.round(days.reduce((a, d) => a + d.buy.length, 0) / days.length),
-    chosen: { rules: best.rules, describe: describeExit(best.rules.exit), ...best.m },
+    chosen: { rules: configured, describe: describeExit(configured.exit), ...chosenM }, bestInGrid: { rules: best.rules, describe: describeExit(best.rules.exit), ...best.m },
     top: byTotal.slice(0, 15).map((x) => ({ minScore: x.rules.entry.minScore, exit: describeExit(x.rules.exit), rule: x.rules.exit, qualifies: ok.includes(x), ...x.m })),
     baselines, families, cleanByHold, walkForward,
     curve: days.filter((_, i) => i % step === 0 || i === days.length - 1).map((d) => ({ d: d.date, v: Math.round(chosenSim.value[days.indexOf(d)] * 100) / 100, spy: Math.round(spy.close[upto(spy, d.date)] / spy0 * 10_000) / 100 })),

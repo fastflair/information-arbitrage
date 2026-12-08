@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DEFAULT_RULES, exitReason, simulate, stepDay, type PortState, type Quote, type Rules } from '../src/strategy.ts';
+import { DEFAULT_RULES, computeIndicators, exitReason, series, simulate, stepDay, type PortState, type Quote, type Rules } from '../src/strategy.ts';
 import { forwardFrom } from '../src/trackRecord.ts';
 import { healthIssues } from '../src/bots/daily.ts';
 import { etClock } from '../src/bots/picks.ts';
@@ -44,7 +44,7 @@ test('portfolio: 10% of current value per pick, at most N open, cash never negat
 });
 
 test('simulate: compounding equity curve over trading days', () => {
-  const mk = (closes: number[]) => { const bars = closes.map((c, i) => ({ date: `2026-01-${String(i + 1).padStart(2, '0')}`, close: c, low: c })); return { dates: bars.map((b) => b.date), idx: new Map(bars.map((b, i) => [b.date, i])), close: closes, ma20: closes.map(() => null), ma50: closes.map(() => null), bars }; };
+  const mk = (closes: number[]) => series(closes.map((c, i) => ({ date: `2026-01-${String(i + 1).padStart(2, '0')}`, close: c, low: c })));
   const ser = new Map([['A', mk([10, 11, 12.1, 13.31])]]);
   const days = ser.get('A')!.dates.map((d) => ({ date: d, candidates: [{ ticker: 'A', score: 90, setup: 'momentum' }], buy: ['A'] }));
   const r: Rules = { ...DEFAULT_RULES, maxPositions: 1, positionPct: 100, costBps: 0, exit: rule({}) };
@@ -81,4 +81,30 @@ test('market clock: regular hours in New York only, weekdays', () => {
 
 test('copy list: unique buy tickers in rank order, class shares dashed', () => {
   assert.deepEqual(topBuyTickers([{ ticker: 'BRK.B', assessment: 'buy' }, { ticker: 'brk.b', assessment: 'buy' }, { ticker: 'X', assessment: 'watch' }, { ticker: 'KOD', assessment: 'buy' }]), ['BRK-B', 'KOD']);
+});
+
+test('indicators: SMA, RSI extremes, MACD histogram sign, ATR on a constant range', () => {
+  const up = computeIndicators(Array.from({ length: 60 }, (_, i) => ({ date: String(i), close: 100 + i, low: 99 + i, high: 101 + i })));
+  assert.equal(up[59].sma5, (155 + 156 + 157 + 158 + 159) / 5);
+  assert.equal(up[59].rsi, 100);                       // only gains
+  assert.ok(up[40].hist !== null && up[39].hist !== null);
+  assert.ok(Math.abs(up[59].atr! - 2) < 1e-9);        // high − low = 2, gaps of 1 inside the range
+  const down = computeIndicators(Array.from({ length: 60 }, (_, i) => ({ date: String(i), close: 200 - i * (i > 40 ? 3 : 0.1), low: 0 })));
+  assert.ok(down[50].hist! < 0 && down[50].int5! < 0); // a sharp fall turns the momentum integral negative
+  assert.equal(up[10].sma20, null);
+});
+
+test('new exits: ATR chandelier, breakeven, not working, 2-close SMA confirm, MACD integral, RSI', () => {
+  const ind = (o: object) => ({ sma5: null, sma10: null, sma20: null, sma50: null, pclose: null, psma5: null, psma10: null, psma20: null, psma50: null, hist: null, int5: null, int10: null, rsi: null, prsi: null, atr: null, ...o });
+  const qi = (close: number, o: object) => ({ close, ma20: null, ma50: null, ind: ind(o) });
+  assert.match(exitReason({ entryPrice: 100, peak: 120 }, qi(112, { atr: 2.5 }), 5, true, rule({ atrTrail: 3 }))!, /ATR/); // stop at 120 − 7.5 = 112.5
+  assert.equal(exitReason({ entryPrice: 100, peak: 120 }, qi(113, { atr: 2.5 }), 5, true, rule({ atrTrail: 3 })), null);
+  assert.match(exitReason({ entryPrice: 100, peak: 111 }, qi(100, {}), 5, true, rule({ breakevenPct: 10 }))!, /breakeven/);
+  assert.equal(exitReason({ entryPrice: 100, peak: 109 }, qi(100, {}), 5, true, rule({ breakevenPct: 10 })), null);
+  assert.match(exitReason({ entryPrice: 100, peak: 102 }, qi(99, {}), 10, true, rule({ notWorkingDays: 10 }))!, /not working/);
+  assert.equal(exitReason({ entryPrice: 100, peak: 102 }, qi(101, {}), 10, true, rule({ notWorkingDays: 10 })), null);
+  assert.equal(exitReason({ entryPrice: 100, peak: 110 }, qi(104, { sma10: 105, pclose: 106, psma10: 105 }), 5, true, rule({ trend: 'sma10', trendConfirm: 2 })), null);
+  assert.match(exitReason({ entryPrice: 100, peak: 110 }, qi(104, { sma10: 105, pclose: 104.5, psma10: 105 }), 5, true, rule({ trend: 'sma10', trendConfirm: 2 }))!, /2 closes/);
+  assert.match(exitReason({ entryPrice: 100, peak: 110 }, qi(104, { int10: -0.1 }), 5, true, rule({ macd: 'int10' }))!, /integral/);
+  assert.match(exitReason({ entryPrice: 100, peak: 110 }, qi(104, { prsi: 72, rsi: 69 }), 1, true, rule({ rsi: 'drop70' }))!, /RSI/);
 });

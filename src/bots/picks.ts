@@ -10,7 +10,7 @@
 import type { Ctx } from '../context.ts';
 import { currentPrice, dailyHistory } from '../data/prices.ts';
 import type { Highlight } from './highlights.ts';
-import { DEFAULT_RULES, describeExit, stepDay, type Candidate, type PortState, type Position, type Quote, type Rules } from '../strategy.ts';
+import { DEFAULT_RULES, computeIndicators, describeExit, stepDay, type Candidate, type PortState, type Position, type Quote, type Rules } from '../strategy.ts';
 import { sendTelegram } from '../lib/telegram.ts';
 
 export const picksRules = (ctx: Ctx): Rules => {
@@ -43,14 +43,14 @@ async function calendar(fromDay: string, today: string): Promise<(a: string, b: 
   return (a, b) => rank(b) - rank(a);
 }
 
-/** Latest price plus 20/50-day averages that include it (as the backtest's averages include that day's close). */
-async function liveQuote(ticker: string, today: string, withMa: boolean): Promise<Quote | null> {
+/** Latest price plus the indicators the backtest sees, computed with today's bar = the latest price (as the backtest uses that day's close). */
+async function liveQuote(ticker: string, today: string, withInd: boolean): Promise<Quote | null> {
   const close = await currentPrice(ticker);
   if (!close) return null;
-  if (!withMa) return { close, ma20: null, ma50: null };
-  const done = (await dailyHistory(ticker, new Date(Date.now() - 120 * 86_400_000).toISOString().slice(0, 10)).catch(() => [])).filter((b) => b.date < today).map((b) => b.close);
-  const ma = (n: number) => (done.length >= n - 1 ? avg([...done.slice(-(n - 1)), close]) : null);
-  return { close, ma20: ma(20), ma50: ma(50) };
+  if (!withInd) return { close, ma20: null, ma50: null };
+  const done = (await dailyHistory(ticker, new Date(Date.now() - 200 * 86_400_000).toISOString().slice(0, 10)).catch(() => [])).filter((b) => b.date < today);
+  const ind = computeIndicators([...done, { date: today, close, high: close, low: close }]).at(-1)!;
+  return { close, ma20: ind.sma20, ma50: ind.sma50, ind };
 }
 
 export async function runPicks(ctx: Ctx, highlights: Highlight[], at = new Date()): Promise<void> {
@@ -67,7 +67,7 @@ export async function runPicks(ctx: Ctx, highlights: Highlight[], at = new Date(
     positions: rows.map((p) => ({ ticker: p.ticker, entryDate: p.entry_date, entryPrice: p.entry_price, shares: p.shares, cost: p.cost, peak: p.peak, score: p.score, setup: p.setup, why: p.why ?? undefined })) };
   const buys = highlights.filter((h) => h.assessment === 'buy');
   const candidates: Candidate[] = buys.slice(0, 40).map((h) => ({ ticker: h.ticker, score: h.score, setup: h.setup, why: h.why }));
-  const needMa = r.exit.trend !== 'none';
+  const e = r.exit, needMa = e.trend !== 'none' || (e.macd ?? 'none') !== 'none' || (e.rsi ?? 'none') !== 'none' || !!e.atrTrail;
   const quotes = new Map<string, Quote | null>();
   for (const p of st.positions) quotes.set(p.ticker, await liveQuote(p.ticker, today, needMa));
   if (clock.open) for (const c of candidates.slice(0, r.maxPositions * 3)) if (!quotes.has(c.ticker)) quotes.set(c.ticker, await liveQuote(c.ticker, today, false));

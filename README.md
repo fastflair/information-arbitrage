@@ -264,6 +264,28 @@ What held up across the grid, and what did not:
   because Form 4 history starts in September 2026. Polymarket whale flow is not in the history, delisted stocks have no prices, and fills are at the
   close. The live record is the real test; re-run `strategy` as history grows.
 
+### What else was tried (`strategy lab`)
+
+`node --experimental-strip-types src/main.ts strategy lab [--fresh]` tests every other exit idea, alone and in combination, and keeps a change
+only if it adds ≥ 1 point of total return **and** helps in at least 2 of 3 equal time periods. It also builds a rule on the first 60% of the
+history and scores it on the last 40%. The day-by-day replay is cached for 12 h, so a run takes a few minutes. Results:
+`data/strategy-lab-<date>.json`.
+
+Ideas: holds of 10–60 sessions; profit targets of 10/20/30/50%; stop-losses of 5–20%; trailing stops of 8–25%; ATR (chandelier) stops of
+2–4×ATR; breakeven stops; "not working" exits (not up after 5/10/15 sessions); one or two closes under the 5/10/20/50-day SMA; MACD histogram
+below 0 and its 5/10-day integral below 0; RSI falling back under 70 or reaching 80; leaving the buy list; re-buy cooldowns of 0–20 days.
+
+Findings (2025-03-03 → 2026-12-08):
+* **Nothing improved the configured rule** (15% trailing stop, max 20 sessions: +46.1%) by the keep rule. The best build from "never sell",
+  +50% target with a 20-session hold, made +47.9%, which is within noise, so the configured rule stays.
+* **Indicator exits lose consistently.** Closes under the 5/10/20-day SMA, MACD histogram or integral turning negative, and leaving the buy
+  list cost 15–36 points alone and with the configured rule. These stocks chop around their averages, so fast exits sell the dips and miss the
+  rebounds. This is the one robust result.
+* **The rest is noise.** Holding 10 sessions made −19%, 20 sessions +17%, 30 sessions −7%, 60 sessions +10%: a jagged pattern like that is luck,
+  not a law. Of 2,777 random combinations, the in-sample top 10 ranked anywhere from 7th to 1,589th on the unseen 40%.
+* **Out of sample, no sell rule beat holding.** Built on the first 60% and scored on 2026-03-25 → 2026-12-08: the lab's rule −1.1%, the configured
+  rule −0.3%, never selling +10.4%, SPY +10.3%. Most of the configured rule's backtest gain came in its first third (2025).
+
 ## Morning brief, track record and health
 
 * **Morning brief** (`digest`, 08:00 machine time, weekdays): picks performance vs SPY with each open pick's gain, the last day's buys and sales,
