@@ -11,7 +11,8 @@ import { startWhaleStream } from './bots/whaleStream.ts';
 import { runDips } from './bots/dips.ts';
 import { runFda } from './bots/fda.ts';
 import { converge } from './bots/convergence.ts';
-import { sendBriefs } from './bots/brief.ts';
+import { flushHeldAlerts, sendBriefs } from './bots/brief.ts';
+import { checkHealth, maybeMorningBrief } from './bots/daily.ts';
 import type { Signal } from './types.ts';
 
 export type BotName = 'form4' | 'house' | 'senate' | 'whales' | 'dips' | 'fda';
@@ -54,6 +55,7 @@ export async function runBot(ctx: Ctx, bot: BotName): Promise<{ events: number; 
   const hits = await converge(ctx, signals);
   const alerts = await sendBriefs(ctx, hits);
   ctx.db.kvSet(`bot:${bot}`, { at: new Date().toISOString(), events: signals.length, alerts, ok: true });
+  ctx.db.kvSet(`botok:${bot}`, { at: new Date().toISOString() });
   return { events: signals.length, alerts };
 }
 
@@ -69,5 +71,13 @@ export async function runForever(ctx: Ctx): Promise<never> {
     const loop = async () => { await runBot(ctx, b); setTimeout(loop, botIntervalMs(ctx, b)); };
     setTimeout(loop, i * 5_000); // stagger the first polls
   }
+  // Health watchdog + morning brief every 10 min; held alerts (alerts.groupWindowSeconds) every 30 s.
+  const startedAt = Date.now(), watched = bots.map((b) => ({ name: b, everyMs: botIntervalMs(ctx, b) }));
+  const tick = async () => {
+    await checkHealth(ctx, watched, startedAt).catch((e) => ctx.log(`health: ${(e as Error).message}`));
+    await maybeMorningBrief(ctx).catch((e) => ctx.log(`digest: ${(e as Error).message}`));
+  };
+  setInterval(tick, 10 * 60_000); setTimeout(tick, 60_000);
+  if ((ctx.cfg.alerts?.groupWindowSeconds ?? 0) > 0) setInterval(() => { flushHeldAlerts(ctx).catch((e) => ctx.log(`brief: ${(e as Error).message}`)); }, 30_000);
   return new Promise<never>(() => {});
 }

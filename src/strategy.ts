@@ -1,0 +1,250 @@
+/**
+ * PICKS STRATEGY — the rules that turn Candidate rankings into a paper portfolio, shared by the live picks and the backtest.
+ *
+ * Entry: each trading day, the "Buy candidate" stocks in rank order (score ≥ entry.minScore) fill any free slot.
+ * Sizing: at most `maxPositions` (10) at once; each new pick gets `positionPct` (10%) of the portfolio's current value,
+ *   or whatever cash is left if less. Cash earns nothing. Costs: `costBps` on each side.
+ * Exit: the first of stop-loss, trailing stop, take-profit, trend break (close under the 20/50-day average),
+ *   dropping off the buy list, or a maximum holding time — whichever the chosen rule enables.
+ * Cumulative return = portfolio value ÷ starting value − 1 (compounding, cash drag included), shown against SPY.
+ *
+ * The backtest replays the rankings day by day using only filings public by that day (filed date ≤ day) and bars up
+ * to that day's close, then runs the portfolio for every exit rule in a grid. Limits: Polymarket whale flow is not in
+ * the history (it adds ≤ 20 catalyst points live), delisted tickers have no bars (survivorship), fills are at the close.
+ */
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import type { Ctx } from './context.ts';
+import { dailyHistory, type Bar } from './data/prices.ts';
+import { evaluateTicker, highlightOpts, byRank, type SignalRow } from './bots/highlights.ts';
+
+export interface ExitRule { stopPct: number | null; trailPct: number | null; takePct: number | null; maxHoldDays: number | null; trend: 'none' | 'ma20' | 'ma50'; onSignalLoss: boolean }
+export interface Rules { maxPositions: number; positionPct: number; costBps: number; cooldownDays: number; entry: { minScore: number }; exit: ExitRule }
+export interface Quote { close: number; ma20: number | null; ma50: number | null }
+export interface Position { ticker: string; entryDate: string; entryPrice: number; shares: number; cost: number; peak: number; score: number; setup: string; why?: string }
+export interface Closed extends Position { exitDate: string; exitPrice: number; reason: string; ret: number; days: number }
+export interface Candidate { ticker: string; score: number; setup: string; why?: string }
+export interface PortState { cash: number; start: number; positions: Position[]; closed: Closed[]; lastExit: Record<string, string> }
+
+export const DEFAULT_RULES: Rules = {
+  maxPositions: 10, positionPct: 10, costBps: 10, cooldownDays: 10, entry: { minScore: 0 },
+  exit: { stopPct: null, trailPct: 15, takePct: null, maxHoldDays: 20, trend: 'none', onSignalLoss: false }, // chosen by `strategy` (2025-03 → 2026-12)
+};
+
+export const describeExit = (r: ExitRule) => [
+  r.stopPct !== null ? `stop −${r.stopPct}%` : '', r.trailPct !== null ? `trailing stop ${r.trailPct}%` : '', r.takePct !== null ? `target +${r.takePct}%` : '',
+  r.trend !== 'none' ? `close under ${r.trend === 'ma20' ? '20' : '50'}-day avg` : '', r.onSignalLoss ? 'leaves buy list' : '', r.maxHoldDays !== null ? `max ${r.maxHoldDays} trading days` : '',
+].filter(Boolean).join(' · ') || 'hold (no exit)';
+
+/** Pure: why a position should be sold today, or null to keep it. Checked on the close (live: the latest price). */
+export function exitReason(p: Pick<Position, 'entryPrice' | 'peak'>, q: Quote, daysHeld: number, stillBuy: boolean, r: ExitRule): string | null {
+  const chg = q.close / p.entryPrice - 1;
+  if (r.stopPct !== null && chg <= -r.stopPct / 100) return `stop-loss (−${r.stopPct}%)`;
+  if (r.trailPct !== null && q.close <= p.peak * (1 - r.trailPct / 100)) return `trailing stop (${r.trailPct}% off the high of $${p.peak.toFixed(2)})`;
+  if (r.takePct !== null && chg >= r.takePct / 100) return `profit target (+${r.takePct}%)`;
+  const ma = r.trend === 'ma20' ? q.ma20 : r.trend === 'ma50' ? q.ma50 : null;
+  if (ma !== null && daysHeld >= 3 && q.close < ma) return `closed under its ${r.trend === 'ma20' ? '20' : '50'}-day average ($${ma.toFixed(2)})`;
+  if (r.onSignalLoss && !stillBuy) return 'dropped off the buy list';
+  if (r.maxHoldDays !== null && daysHeld >= r.maxHoldDays) return `time exit (${r.maxHoldDays} trading days)`;
+  return null;
+}
+
+export const portfolioValue = (st: PortState, quote: (t: string) => Quote | null) =>
+  st.cash + st.positions.reduce((a, p) => a + p.shares * (quote(p.ticker)?.close ?? p.entryPrice), 0);
+
+/**
+ * Pure: one day (or one live check) of the portfolio — mark, sell, then buy. `tradingDays(a, b)` counts sessions from a to b.
+ * Mutates `st`; returns what changed.
+ */
+export function stepDay(st: PortState, date: string, quote: (t: string) => Quote | null, candidates: Candidate[], buySet: Set<string>, r: Rules,
+  tradingDays: (a: string, b: string) => number, opts: { allowEntries?: boolean } = {}): { opened: Position[]; closed: Closed[]; value: number } {
+  const cost = r.costBps / 10_000, opened: Position[] = [], closed: Closed[] = [];
+  for (const p of [...st.positions]) {
+    const q = quote(p.ticker);
+    if (!q) continue; // no price today (halt / missing bar): hold
+    p.peak = Math.max(p.peak, q.close);
+    const days = tradingDays(p.entryDate, date);
+    const why = exitReason(p, q, days, buySet.has(p.ticker), r.exit);
+    if (!why) continue;
+    st.cash += p.shares * q.close * (1 - cost);
+    const c: Closed = { ...p, exitDate: date, exitPrice: q.close, reason: why, ret: (p.shares * q.close * (1 - cost)) / p.cost - 1, days };
+    st.positions.splice(st.positions.indexOf(p), 1); st.closed.push(c); closed.push(c); st.lastExit[p.ticker] = date;
+  }
+  if (opts.allowEntries !== false) {
+    for (const c of candidates) {
+      if (st.positions.length >= r.maxPositions) break;
+      if (c.score < r.entry.minScore || st.positions.some((p) => p.ticker === c.ticker)) continue;
+      const last = st.lastExit[c.ticker];
+      if (last && tradingDays(last, date) < r.cooldownDays) continue;
+      const q = quote(c.ticker);
+      if (!q) continue;
+      const target = portfolioValue(st, quote) * r.positionPct / 100, alloc = Math.min(st.cash, target);
+      if (alloc < target * 0.5) break; // out of cash
+      const p: Position = { ticker: c.ticker, entryDate: date, entryPrice: q.close, shares: (alloc * (1 - cost)) / q.close, cost: alloc, peak: q.close, score: c.score, setup: c.setup, why: c.why };
+      st.cash -= alloc; st.positions.push(p); opened.push(p);
+    }
+  }
+  return { opened, closed, value: portfolioValue(st, quote) };
+}
+
+// ── backtest ────────────────────────────────────────────────────────────────────────────────────────────────────
+interface Series { dates: string[]; idx: Map<string, number>; close: number[]; ma20: (number | null)[]; ma50: (number | null)[]; bars: Bar[] }
+function series(bars: Bar[]): Series {
+  const close = bars.map((b) => b.close), ma = (n: number) => close.map((_, i) => (i + 1 >= n ? close.slice(i + 1 - n, i + 1).reduce((a, b) => a + b, 0) / n : null));
+  return { dates: bars.map((b) => b.date), idx: new Map(bars.map((b, i) => [b.date, i])), close, ma20: ma(20), ma50: ma(50), bars };
+}
+/** Index of the last bar on or before `date`. */
+function upto(s: Series, date: string): number {
+  let lo = 0, hi = s.dates.length - 1, ans = -1;
+  while (lo <= hi) { const m = (lo + hi) >> 1; if (s.dates[m] <= date) { ans = m; lo = m + 1; } else hi = m - 1; }
+  return ans;
+}
+
+export interface DayRank { date: string; candidates: Candidate[]; buy: string[] }
+
+/** Replay the rankings for every trading day from `start`, point in time. */
+export async function replayRankings(ctx: Ctx, start: string, log = ctx.log): Promise<{ days: DayRank[]; series: Map<string, Series>; spy: Series }> {
+  const { db, cfg } = ctx, o = highlightOpts(ctx), src = cfg.dips.sources, look = cfg.dips.lookbackDays;
+  const rows = db.raw.prepare(`SELECT id, ticker, actor, role, source, side, event_date, filed_date, price, score, subject, sector, usd_min, usd_max, link FROM signals
+    WHERE ticker IS NOT NULL AND filed_date IS NOT NULL AND source IN (${src.map(() => '?').join(',')})`).all(...src) as unknown as SignalRow[];
+  const byTicker = new Map<string, SignalRow[]>();
+  for (const r of rows) byTicker.set(r.ticker, [...(byTicker.get(r.ticker) ?? []), r]);
+  const from = new Date(Date.parse(start + 'T00:00:00Z') - (look + 200) * 86_400_000).toISOString().slice(0, 10);
+  const spy = series(await dailyHistory('SPY', from));
+  const tickers = [...byTicker.keys()].filter((t) => byTicker.get(t)!.some((r) => r.side === 'buy' && String(r.filed_date).slice(0, 10) >= from));
+  log(`strategy: loading daily bars for ${tickers.length} tickers…`);
+  const ser = new Map<string, Series>();
+  let next = 0;
+  await Promise.all(Array.from({ length: 8 }, async () => {
+    while (next < tickers.length) {
+      const t = tickers[next++];
+      const bars = await dailyHistory(t, from).catch(() => [] as Bar[]);
+      if (bars.length >= 25) ser.set(t, series(bars));
+    }
+  }));
+  const days: DayRank[] = [];
+  const cal = spy.dates.filter((d) => d >= start);
+  for (const [n, d] of cal.entries()) {
+    const lookFrom = new Date(Date.parse(d + 'T00:00:00Z') - look * 86_400_000).toISOString().slice(0, 10);
+    const ranked = [];
+    for (const [t, list] of byTicker) {
+      const s = ser.get(t);
+      if (!s) continue;
+      const live = list.filter((r) => String(r.filed_date).slice(0, 10) <= d && String(r.event_date).slice(0, 10) >= lookFrom);
+      if (!live.some((r) => r.side === 'buy')) continue;
+      const i = upto(s, d);
+      if (i < 24 || s.dates[i] < cal[Math.max(0, n - 5)]) continue; // stale: no recent bar (delisted / halted)
+      const h = evaluateTicker(t, live, s.bars.slice(0, i + 1), o, d);
+      if (h) ranked.push(h);
+    }
+    ranked.sort(byRank);
+    const buys = ranked.filter((h) => h.assessment === 'buy');
+    days.push({ date: d, candidates: buys.slice(0, 40).map((h) => ({ ticker: h.ticker, score: h.score, setup: h.setup })), buy: buys.map((h) => h.ticker) });
+    if (n % 50 === 0) log(`strategy: ranked ${n + 1}/${cal.length} days (${d}: ${buys.length} buy candidates)`);
+  }
+  return { days, series: ser, spy };
+}
+
+export interface SimResult { rules: Rules; value: number[]; trades: Closed[]; open: Position[]; exposure: number }
+
+export function simulate(days: DayRank[], ser: Map<string, Series>, r: Rules, calendar: string[]): SimResult {
+  const st: PortState = { cash: 100, start: 100, positions: [], closed: [], lastExit: {} };
+  const pos = new Map(calendar.map((d, i) => [d, i]));
+  const tradingDays = (a: string, b: string) => (pos.get(b) ?? 0) - (pos.get(a) ?? 0);
+  const value: number[] = [];
+  let invested = 0;
+  for (const day of days) {
+    const quote = (t: string): Quote | null => {
+      const s = ser.get(t); if (!s) return null;
+      const i = s.idx.get(day.date); if (i === undefined) return null;
+      return { close: s.close[i], ma20: s.ma20[i], ma50: s.ma50[i] };
+    };
+    const res = stepDay(st, day.date, quote, day.candidates, new Set(day.buy), r, tradingDays);
+    value.push(res.value);
+    invested += 1 - st.cash / Math.max(1e-9, res.value);
+  }
+  return { rules: r, value, trades: st.closed, open: st.positions, exposure: invested / Math.max(1, days.length) };
+}
+
+const pct = (x: number) => Math.round(x * 1000) / 10;
+export function metrics(sim: SimResult, days: DayRank[], spy: Series) {
+  const v = sim.value, n = v.length, mid = Math.floor(n / 2);
+  const spyAt = (d: string) => spy.close[upto(spy, d)];
+  let peak = -Infinity, dd = 0;
+  for (const x of v) { peak = Math.max(peak, x); dd = Math.max(dd, 1 - x / peak); }
+  const years = n / 252, total = v[n - 1] / 100 - 1;
+  const t = sim.trades;
+  return {
+    totalPct: pct(total), cagrPct: pct(Math.pow(1 + total, 1 / Math.max(years, 1e-9)) - 1), maxDrawdownPct: pct(dd),
+    firstHalfPct: pct(v[mid] / 100 - 1), secondHalfPct: pct(v[n - 1] / v[mid] - 1),
+    spyPct: pct(spyAt(days[n - 1].date) / spyAt(days[0].date) - 1), spyFirstHalfPct: pct(spyAt(days[mid].date) / spyAt(days[0].date) - 1), spySecondHalfPct: pct(spyAt(days[n - 1].date) / spyAt(days[mid].date) - 1),
+    trades: t.length, winRatePct: t.length ? pct(t.filter((x) => x.ret > 0).length / t.length) : 0,
+    avgTradePct: t.length ? pct(t.reduce((a, x) => a + x.ret, 0) / t.length) : 0, avgDays: t.length ? Math.round(t.reduce((a, x) => a + x.days, 0) / t.length) : 0,
+    exposurePct: pct(sim.exposure),
+  };
+}
+
+export function exitGrid(): ExitRule[] {
+  const out: ExitRule[] = [];
+  for (const stopPct of [null, 8, 12, 20]) for (const trailPct of [null, 10, 15, 25]) for (const takePct of [null, 20, 40])
+    for (const maxHoldDays of [null, 20, 40, 60, 120]) for (const trend of ['none', 'ma20', 'ma50'] as const) for (const onSignalLoss of [false, true])
+      out.push({ stopPct, trailPct, takePct, maxHoldDays, trend, onSignalLoss });
+  return out;
+}
+
+/** Run the grid. Picks the highest total return among rules that made money in BOTH halves with ≥ 20 trades. */
+export async function runStrategyBacktest(ctx: Ctx, opts: { start: string }) {
+  const { days, series: ser, spy } = await replayRankings(ctx, opts.start);
+  if (days.length < 60) throw new Error('not enough history to backtest');
+  const cal = spy.dates;
+  const base = { ...DEFAULT_RULES, ...(ctx.cfg.picks ?? {}) } as Rules;
+  const rows: Array<{ rules: Rules; m: ReturnType<typeof metrics> }> = [];
+  for (const minScore of [0, 85]) for (const exit of exitGrid()) {
+    const r: Rules = { ...base, entry: { minScore }, exit };
+    rows.push({ rules: r, m: metrics(simulate(days, ser, r, cal), days, spy) });
+  }
+  const ok = rows.filter((x) => x.m.trades >= 20 && x.m.firstHalfPct > 0 && x.m.secondHalfPct > 0);
+  const best = [...(ok.length ? ok : rows)].sort((a, b) => b.m.totalPct - a.m.totalPct)[0];
+  const byTotal = [...rows].sort((a, b) => b.m.totalPct - a.m.totalPct);
+  const chosenSim = simulate(days, ser, best.rules, cal);
+  const baselines = {
+    'hold forever (no exit)': rows.find((x) => x.rules.entry.minScore === 0 && describeExit(x.rules.exit) === 'hold (no exit)')!.m,
+    'hold 60 trading days': rows.find((x) => x.rules.entry.minScore === 0 && describeExit(x.rules.exit) === 'max 60 trading days')!.m,
+    'configured rule (config picks.exit)': metrics(simulate(days, ser, { ...base, entry: { minScore: 0 } }, cal), days, spy),
+    'stop −12% · trail 15% · max 60d (first draft)': metrics(simulate(days, ser, { ...base, exit: { stopPct: 12, trailPct: 15, takePct: null, maxHoldDays: 60, trend: 'none', onSignalLoss: false }, entry: { minScore: 0 } }, cal), days, spy),
+  };
+  // Robustness: the median result of every rule sharing one setting (a setting that only wins in one combination is luck).
+  const med = (xs: number[]) => { const v = [...xs].sort((a, b) => a - b); return v.length ? v[Math.floor(v.length / 2)] : 0; };
+  const fam = (label: string, key: (r: Rules) => string) => {
+    const g = new Map<string, number[]>();
+    for (const x of rows) { const k = key(x.rules); g.set(k, [...(g.get(k) ?? []), x.m.totalPct]); }
+    return [label, Object.fromEntries([...g].map(([k, v]) => [k, med(v)]))] as const;
+  };
+  const families = Object.fromEntries([
+    fam('max hold (trading days)', (r) => String(r.exit.maxHoldDays ?? 'none')), fam('trailing stop %', (r) => String(r.exit.trailPct ?? 'none')),
+    fam('stop-loss %', (r) => String(r.exit.stopPct ?? 'none')), fam('profit target %', (r) => String(r.exit.takePct ?? 'none')),
+    fam('trend exit', (r) => r.exit.trend), fam('sell when off buy list', (r) => String(r.exit.onSignalLoss)), fam('entry min score', (r) => String(r.entry.minScore)),
+  ]);
+  // The same, among "clean" rules only (no trend or buy-list exit, which lose in nearly every combination).
+  const clean = rows.filter((x) => x.rules.exit.trend === 'none' && !x.rules.exit.onSignalLoss && x.rules.entry.minScore === 0);
+  const cleanByHold = Object.fromEntries([20, 40, 60, 120, null].map((h) => { const v = clean.filter((x) => x.rules.exit.maxHoldDays === h); return [String(h ?? 'none'), { median: med(v.map((x) => x.m.totalPct)), beatSpy: Math.round((v.filter((x) => x.m.totalPct > x.m.spyPct).length / Math.max(1, v.length)) * 100) }]; }));
+  // Out-of-sample check: choose on the first half only, then see what that rule did in the second half it never saw.
+  const wf = [...rows].filter((x) => x.m.trades >= 10).sort((a, b) => b.m.firstHalfPct - a.m.firstHalfPct)[0];
+  const walkForward = { chosenOnFirstHalf: `${wf.rules.entry.minScore ? `score≥${wf.rules.entry.minScore} · ` : ''}${describeExit(wf.rules.exit)}`, firstHalfPct: wf.m.firstHalfPct, secondHalfPct: wf.m.secondHalfPct,
+    spySecondHalfPct: wf.m.spySecondHalfPct, chosenRuleSecondHalfRank: [...rows].sort((a, b) => b.m.secondHalfPct - a.m.secondHalfPct).indexOf(best) + 1 };
+  const step = Math.max(1, Math.floor(days.length / 260));
+  const spy0 = spy.close[upto(spy, days[0].date)];
+  const result = {
+    generatedAt: new Date().toISOString(), start: days[0].date, end: days.at(-1)!.date, tradingDays: days.length, combos: rows.length, qualifying: ok.length,
+    avgBuyCandidates: Math.round(days.reduce((a, d) => a + d.buy.length, 0) / days.length),
+    chosen: { rules: best.rules, describe: describeExit(best.rules.exit), ...best.m },
+    top: byTotal.slice(0, 15).map((x) => ({ minScore: x.rules.entry.minScore, exit: describeExit(x.rules.exit), rule: x.rules.exit, qualifies: ok.includes(x), ...x.m })),
+    baselines, families, cleanByHold, walkForward,
+    curve: days.filter((_, i) => i % step === 0 || i === days.length - 1).map((d) => ({ d: d.date, v: Math.round(chosenSim.value[days.indexOf(d)] * 100) / 100, spy: Math.round(spy.close[upto(spy, d.date)] / spy0 * 10_000) / 100 })),
+    exitReasons: Object.entries(chosenSim.trades.reduce((m: Record<string, number>, t) => { const k = t.reason.replace(/ \(.*\)$/, ''); m[k] = (m[k] ?? 0) + 1; return m; }, {})).sort((a, b) => b[1] - a[1]),
+  };
+  const all = rows.map((x) => ({ minScore: x.rules.entry.minScore, ...x.rules.exit, totalPct: x.m.totalPct, firstHalfPct: x.m.firstHalfPct, secondHalfPct: x.m.secondHalfPct, maxDrawdownPct: x.m.maxDrawdownPct, trades: x.m.trades }));
+  writeFileSync(join(ctx.cfg.dataDir, `strategy-backtest-${result.generatedAt.slice(0, 10)}.json`), JSON.stringify({ ...result, all }, null, 2));
+  ctx.db.kvSet('strategy:backtest', result);
+  return result;
+}

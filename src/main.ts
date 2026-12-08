@@ -10,6 +10,9 @@
  *   whales refresh | list   rebuild the whale watchlist now / show it (it also refreshes every watchlistRefreshHours)
  *   backfill house <year…> [--limit N] [--concurrency N] [--budget TOKENS]   load historical House PTRs
  *   backtest [--sources house,senate,form4] [--min-score N]   copy-on-disclosure vs dip-and-turn returns
+ *   picks                   the paper portfolio of recommended buys (open and closed)
+ *   brief                   preview the morning Telegram brief (prints; sends nothing)
+ *   strategy [--start YYYY-MM-DD]   backtest the picks portfolio: replay rankings day by day, grid-search the sell rule
  *   mm quote <slug>         one Avellaneda–Stoikov quote on a live Polymarket market
  *   mm paper <slug> [min]   paper-trade the quoter on live books (default 30 min)
  *   fda check <K-number>    analyse one clearance from FDA's current file now (no storing, no alert)
@@ -23,6 +26,9 @@ import { loadMarket, paperLoop, snapshot } from './mm/paper.ts';
 import { loadWatchlist, refreshWatchlist } from './bots/whales.ts';
 import { backfillForm4, backfillHouse } from './backfill.ts';
 import { runBacktest } from './backtest.ts';
+import { runStrategyBacktest } from './strategy.ts';
+import { picksView } from './bots/picks.ts';
+import { buildMorningBrief } from './bots/daily.ts';
 import { startDashboard } from './dashboard/server.ts';
 import { createPolyUs } from './polyus/client.ts';
 import { analyzeRecord, listedCompanies, loadFdaFile } from './bots/fda.ts';
@@ -102,6 +108,33 @@ switch (cmd) {
   case 'backtest':
     await runBacktest(ctx, { sources: flag('sources', 'house,senate,form4').split(','), horizons: [20, 60], dips: [5, 10, 15, 20], minScore: Number(flag('min-score', '0')) });
     break;
+  case 'picks': {
+    const v = picksView(ctx), sm = v.summary, f = (x: number | null) => (x === null ? 'n/a' : `${x >= 0 ? '+' : ''}${(x * 100).toFixed(1)}%`);
+    console.log(`picks since ${v.started?.day ?? '(not started)'} · ${v.describe} · value ${f(sm.valuePct)} vs SPY ${f(sm.spyPct)} · ${sm.open}/${sm.maxPositions} open, ${sm.closed} closed`);
+    for (const p of v.open) console.log(`  OPEN   $${p.ticker.padEnd(6)} ${p.entry_date} @ ${p.entry_price.toFixed(2)} → ${(p.last_price ?? p.entry_price).toFixed(2)}  ${f(p.gain)}`);
+    for (const p of v.closed) console.log(`  CLOSED $${p.ticker.padEnd(6)} ${p.entry_date} @ ${p.entry_price.toFixed(2)} → ${p.exit_date} @ ${p.exit_price!.toFixed(2)}  ${f(p.ret)}  ${p.exit_reason}`);
+    break;
+  }
+  case 'brief':
+    console.log(await buildMorningBrief(ctx, false)); // preview only: nothing is sent
+    break;
+  case 'strategy': {
+    const r = await runStrategyBacktest(ctx, { start: flag('start', '2025-03-01') });
+    const row = (label: string, m: any) => console.log(`${label.padEnd(58)} total ${String(m.totalPct).padStart(7)}%  CAGR ${String(m.cagrPct).padStart(6)}%  maxDD ${String(m.maxDrawdownPct).padStart(5)}%  halves ${m.firstHalfPct}% / ${m.secondHalfPct}%  trades ${String(m.trades).padStart(4)}  win ${m.winRatePct}%  avg ${m.avgTradePct}% over ${m.avgDays}d  invested ${m.exposurePct}%`);
+    console.log(`\n${r.start} → ${r.end} · ${r.tradingDays} trading days · ${r.combos} rules tried, ${r.qualifying} made money in both halves with ≥20 trades · ~${r.avgBuyCandidates} buy candidates a day`);
+    console.log(`SPY same period: ${r.chosen.spyPct}% (halves ${r.chosen.spyFirstHalfPct}% / ${r.chosen.spySecondHalfPct}%)\n`);
+    console.log('── top 15 by total return ──');
+    for (const t of r.top) row(`${t.qualifies ? '✓' : ' '} ${t.minScore ? `score≥${t.minScore} · ` : ''}${t.exit}`, t);
+    console.log('\n── baselines ──');
+    for (const [k, m] of Object.entries(r.baselines)) row(k, m);
+    console.log('\n── median total return of all rules sharing a setting ──');
+    for (const [k, v] of Object.entries(r.families)) console.log(`${k.padEnd(26)} ${Object.entries(v as Record<string, number>).map(([x, n]) => `${x}: ${n}%`).join('   ')}`);
+    const w = r.walkForward; console.log(`\nwalk-forward: best rule on the first half alone = ${w.chosenOnFirstHalf}: ${w.firstHalfPct}% then ${w.secondHalfPct}% in the unseen second half (SPY ${w.spySecondHalfPct}%) · the chosen rule ranks #${w.chosenRuleSecondHalfRank} on the second half`);
+    console.log(`\nCHOSEN: ${r.chosen.rules.entry.minScore ? `score≥${r.chosen.rules.entry.minScore} · ` : ''}${r.chosen.describe}`);
+    row('', r.chosen);
+    console.log(`exit reasons: ${r.exitReasons.map(([k, n]: [string, number]) => `${k} ${n}`).join(', ')}`);
+    break;
+  }
   case 'fda': {
     const k = (args[1] ?? '').toUpperCase();
     if (args[0] !== 'check' || !k) throw new Error('Usage: fda check <K-number or DEN-number>');

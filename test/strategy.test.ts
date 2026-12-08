@@ -1,0 +1,84 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { DEFAULT_RULES, exitReason, simulate, stepDay, type PortState, type Quote, type Rules } from '../src/strategy.ts';
+import { forwardFrom } from '../src/trackRecord.ts';
+import { healthIssues } from '../src/bots/daily.ts';
+import { etClock } from '../src/bots/picks.ts';
+import { topBuyTickers } from '../src/bots/highlights.ts';
+import { openDb } from '../src/db.ts';
+
+const rule = (o: Partial<Rules['exit']>): Rules['exit'] => ({ stopPct: null, trailPct: null, takePct: null, maxHoldDays: null, trend: 'none', onSignalLoss: false, ...o });
+const q = (close: number, ma20: number | null = null, ma50: number | null = null): Quote => ({ close, ma20, ma50 });
+
+test('exit rules: stop, trailing stop off the peak, target, trend, buy-list, time', () => {
+  const p = { entryPrice: 100, peak: 130 };
+  assert.match(exitReason(p, q(87), 3, true, rule({ stopPct: 12 }))!, /stop-loss/);
+  assert.equal(exitReason(p, q(89), 3, true, rule({ stopPct: 12 })), null);
+  assert.match(exitReason(p, q(110), 3, true, rule({ trailPct: 15 }))!, /trailing stop/); // 130 × 0.85 = 110.5
+  assert.equal(exitReason(p, q(111), 3, true, rule({ trailPct: 15 })), null);
+  assert.match(exitReason(p, q(121), 3, true, rule({ takePct: 20 }))!, /profit target/);
+  assert.match(exitReason(p, q(105, 106), 3, true, rule({ trend: 'ma20' }))!, /20-day/);
+  assert.equal(exitReason(p, q(105, 106), 2, true, rule({ trend: 'ma20' })), null); // not in the first 3 sessions
+  assert.match(exitReason(p, q(105), 3, false, rule({ onSignalLoss: true }))!, /buy list/);
+  assert.match(exitReason(p, q(105), 20, true, rule({ maxHoldDays: 20 }))!, /time exit/);
+  assert.equal(exitReason(p, q(105), 19, true, rule({ maxHoldDays: 20 })), null);
+});
+
+test('portfolio: 10% of current value per pick, at most N open, cash never negative, cooldown after a sale', () => {
+  const r: Rules = { ...DEFAULT_RULES, maxPositions: 3, positionPct: 10, costBps: 0, cooldownDays: 2, exit: rule({ maxHoldDays: 1 }) };
+  const st: PortState = { cash: 100, start: 100, positions: [], closed: [], lastExit: {} };
+  const prices: Record<string, number> = { A: 10, B: 20, C: 50, D: 5 };
+  const quote = (t: string) => (prices[t] ? q(prices[t]) : null);
+  const cands = ['A', 'B', 'C', 'D'].map((t, i) => ({ ticker: t, score: 90 - i, setup: 'momentum' }));
+  const cal = ['d0', 'd1', 'd2', 'd3', 'd4'], td = (a: string, b: string) => cal.indexOf(b) - cal.indexOf(a);
+  const d0 = stepDay(st, 'd0', quote, cands, new Set(), r, td);
+  assert.deepEqual(d0.opened.map((p) => p.ticker), ['A', 'B', 'C']);
+  assert.ok(Math.abs(st.cash - 70) < 1e-9);
+  prices.A = 12; // A +20%
+  const d1 = stepDay(st, 'd1', quote, cands, new Set(), r, td); // all hit the 1-day time exit, then refill
+  assert.equal(d1.closed.length, 3);
+  assert.ok(Math.abs(d1.closed.find((c) => c.ticker === 'A')!.ret - 0.2) < 1e-9);
+  assert.deepEqual(d1.opened.map((p) => p.ticker), ['D']); // A/B/C are cooling down
+  assert.ok(st.cash >= 0);
+  assert.ok(Math.abs(d1.value - 102) < 1e-9); // 100 + A's $2 gain: compounding value, not a sum of percentages
+});
+
+test('simulate: compounding equity curve over trading days', () => {
+  const mk = (closes: number[]) => { const bars = closes.map((c, i) => ({ date: `2026-01-${String(i + 1).padStart(2, '0')}`, close: c, low: c })); return { dates: bars.map((b) => b.date), idx: new Map(bars.map((b, i) => [b.date, i])), close: closes, ma20: closes.map(() => null), ma50: closes.map(() => null), bars }; };
+  const ser = new Map([['A', mk([10, 11, 12.1, 13.31])]]);
+  const days = ser.get('A')!.dates.map((d) => ({ date: d, candidates: [{ ticker: 'A', score: 90, setup: 'momentum' }], buy: ['A'] }));
+  const r: Rules = { ...DEFAULT_RULES, maxPositions: 1, positionPct: 100, costBps: 0, exit: rule({}) };
+  const sim = simulate(days, ser as any, r, ser.get('A')!.dates);
+  assert.ok(Math.abs(sim.value.at(-1)! - 133.1) < 1e-6);
+});
+
+test('track record: forward returns and excess over SPY from the first close on/after the alert', () => {
+  const bars = (cl: number[]) => cl.map((c, i) => ({ date: `2026-02-${String(i + 1).padStart(2, '0')}`, close: c, low: c }));
+  const f = forwardFrom(bars([100, 102, 104, 106, 108, 110, 120]), bars([400, 400, 404, 404, 408, 412, 420]), '2026-02-01')!;
+  assert.equal(f.ref, 100);
+  assert.ok(Math.abs(f.h5.r! - 0.10) < 1e-9);
+  assert.ok(Math.abs(f.h5.x! - (0.10 - 0.03)) < 1e-9);
+  assert.equal(f.h20.r, null);
+  assert.ok(Math.abs(f.toDate - 0.2) < 1e-9);
+});
+
+test('health: a source with no successful poll in 3× its interval (min 60 min) is flagged once', () => {
+  const db = openDb(':memory:');
+  const ctx = { db, cfg: { whales: { enabled: false, realtime: false } } } as any;
+  const t0 = Date.parse('2026-12-08T12:00:00Z');
+  db.kvSet('botok:form4', { at: new Date(t0).toISOString() });
+  const bots = [{ name: 'form4', everyMs: 5 * 60_000 }];
+  assert.equal(healthIssues(ctx, bots, t0 - 3_600_000, t0 + 59 * 60_000).length, 0);
+  assert.equal(healthIssues(ctx, bots, t0 - 3_600_000, t0 + 61 * 60_000).length, 1);
+});
+
+test('market clock: regular hours in New York only, weekdays', () => {
+  assert.equal(etClock(new Date('2026-12-08T15:00:00Z')).open, true);  // 10:00 ET Tue
+  assert.equal(etClock(new Date('2026-12-08T14:00:00Z')).open, false); // 09:00 ET
+  assert.equal(etClock(new Date('2026-12-12T15:00:00Z')).open, false); // Saturday
+  assert.equal(etClock(new Date('2026-12-25T15:00:00Z')).open, false); // holiday
+});
+
+test('copy list: unique buy tickers in rank order, class shares dashed', () => {
+  assert.deepEqual(topBuyTickers([{ ticker: 'BRK.B', assessment: 'buy' }, { ticker: 'brk.b', assessment: 'buy' }, { ticker: 'X', assessment: 'watch' }, { ticker: 'KOD', assessment: 'buy' }]), ['BRK-B', 'KOD']);
+});

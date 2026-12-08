@@ -294,5 +294,35 @@
       "costBps": 60,
       "benchmark": "IHI"
     }
+  },
+  "picks": {
+    "enabled": true,
+    "maxPositions": 10,
+    "positionPct": 10,
+    "costBps": 10,
+    "cooldownDays": 10,
+    "entry": {
+      "minScore": 0
+    },
+    "exit": {
+      "stopPct": null,
+      "trailPct": 15,
+      "takePct": null,
+      "maxHoldDays": 20,
+      "trend": "none",
+      "onSignalLoss": false
+    }
+  },
+  "digest": {
+    "enabled": true,
+    "hour": 8,
+    "weekdaysOnly": true
+  },
+  "health": {
+    "enabled": true
+  },
+  "alerts": {
+    "digestOnlySources": [],
+    "groupWindowSeconds": 0
   }
 }

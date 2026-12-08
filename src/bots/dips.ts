@@ -17,6 +17,7 @@ import type { Scored, Signal } from '../types.ts';
 import { isoDaysAgo } from '../context.ts';
 import { dailyHistory, type Bar } from '../data/prices.ts';
 import { refreshHighlights } from './highlights.ts';
+import { runPicks } from './picks.ts';
 
 export interface DipCheck { entry: number; last: number; drawdownPct: number; low5: number; reboundPct: number; lowSinceEntry: number; date: string; drawdownAtDisclosurePct: number | null }
 
@@ -63,7 +64,9 @@ export async function runDips(ctx: Ctx): Promise<Signal[]> {
       });
     }
   }
-  try { await refreshHighlights(ctx); } catch (e) { log(`highlights: ${(e as Error).message}`); }
+  let hl: Awaited<ReturnType<typeof refreshHighlights>> | null = null;
+  try { hl = await refreshHighlights(ctx); } catch (e) { log(`highlights: ${(e as Error).message}`); }
+  if (hl) try { await runPicks(ctx, hl); } catch (e) { log(`picks: ${(e as Error).message}`); }
   log(`dips: ${buys.length} recent buys on ${byTicker.size} tickers checked, ${out.length} dip-and-turn setups`);
   return out;
 }

@@ -7,6 +7,7 @@ import type { Ctx } from '../context.ts';
 import type { Signal } from '../types.ts';
 import { blocks, text, truthy, value } from '../lib/xml.ts';
 import { getText } from '../lib/http.ts';
+import { notePickSale, openPickTickers } from './picks.ts';
 
 const FEED = (start: number) => `https://www.sec.gov/cgi-bin/browse-edgar?action=getcurrent&type=4&company=&dateb=&owner=include&start=${start}&count=100&output=atom`;
 
@@ -79,6 +80,18 @@ export function parseForm4(xml: string): Form4Purchase | null {
   };
 }
 
+/** Open-market sales (code S) in one ownership document, for the stocks held as picks (null when there are none). */
+export function parseForm4Sales(xml: string): { ticker: string; who: string; date: string; usd: number; plan: boolean } | null {
+  const doc = blocks(xml, 'ownershipDocument')[0] ?? xml;
+  const txs = blocks(blocks(doc, 'nonDerivativeTable')[0] ?? '', 'nonDerivativeTransaction')
+    .filter((t) => text(blocks(t, 'transactionCoding')[0] ?? '', 'transactionCode') === 'S' && value(t, 'transactionAcquiredDisposedCode') === 'D');
+  if (!txs.length) return null;
+  const usd = txs.reduce((a, t) => a + (Number(value(t, 'transactionShares')) || 0) * (Number(value(t, 'transactionPricePerShare')) || 0), 0);
+  const plan = truthy(text(doc, 'aff10b5One')) || /10b5-1/i.test(blocks(doc, 'footnotes').join(' '));
+  return { ticker: text(blocks(doc, 'issuer')[0] ?? '', 'issuerTradingSymbol').toUpperCase(), who: blocks(doc, 'reportingOwner').map((o) => text(o, 'rptOwnerName')).join(' & '),
+    date: txs.map((t) => value(t, 'transactionDate')).sort()[0], usd, plan };
+}
+
 /** Why a purchase is kept or dropped (empty = keep). */
 export function form4Rejects(p: Form4Purchase, opts: { minUsd: number; roles: string[]; includeTenPercentOwners: boolean }): string[] {
   const r: string[] = [];
@@ -120,6 +133,7 @@ export async function runForm4(ctx: Ctx): Promise<Signal[]> {
   }
   const out: Signal[] = [];
   let kept = 0, dropped = 0;
+  const held = openPickTickers(ctx);
   for (const e of fresh.reverse()) {
     try {
       const txt = await getText(e.indexUrl.replace(/-index\.html?$/, '.txt'), { userAgent: sec.userAgent });
@@ -131,7 +145,11 @@ export async function runForm4(ctx: Ctx): Promise<Signal[]> {
         out.push(form4Signal(p!, e.accession, e.indexUrl, e.updated, await sec.sectorForCik(p!.issuerCik)));
         db.bump('form4:kept');
         kept++;
-      } else { dropped++; db.bump(`form4:drop:${why[0]}`); }
+      } else {
+        dropped++; db.bump(`form4:drop:${why[0]}`);
+        const sale = held.size && xml ? parseForm4Sales(xml) : null;
+        if (sale && held.has(sale.ticker)) await notePickSale(ctx, sale.ticker, { date: sale.date, who: sale.who, usd: sale.usd, plan: sale.plan, link: e.indexUrl });
+      }
       db.markSeen('form4', e.accession);
     } catch (err) {
       log(`form4: ${e.accession} failed: ${(err as Error).message}`); // not marked seen → retried next poll

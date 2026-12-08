@@ -59,6 +59,8 @@ export async function runBacktest(ctx: Ctx, opts: { sources: string[]; horizons:
   for (const b of buys) byTicker.set(b.ticker!, [...(byTicker.get(b.ticker!) ?? []), b]);
   log(`backtest: ${buys.length} unique buys on ${byTicker.size} tickers since ${earliest}; loading prices…`);
 
+  const band = (sc: number) => (sc >= 80 ? '80+' : sc >= 60 ? '60-79' : '<60');
+  const bands: Record<string, Trade[]> = {};
   const copy: Record<number, Trade[]> = {}, below: Record<string, Trade[]> = {}, dip: Record<string, Trade[]> = {};
   const lag: number[] = [], ddAtDisclosure: number[] = [];
   let priced = 0;
@@ -74,7 +76,7 @@ export async function runBacktest(ctx: Ctx, opts: { sources: string[]; horizons:
       ddAtDisclosure.push(1 - bars[d0].close / entry);
       for (const h of opts.horizons) {
         const f = forward(bars, d0, h, spy);
-        if (f) (copy[h] ??= []).push(f);
+        if (f) { (copy[h] ??= []).push(f); (bands[`${b.source}|${band(b.score)}|${h}`] ??= []).push(f); (bands[`all|${band(b.score)}|${h}`] ??= []).push(f); }
         for (const dp of opts.dips) {
           if (f && 1 - bars[d0].close / entry >= dp / 100) (below[`${dp}|${h}`] ??= []).push(f);
           const i = findDipEntry(bars, d0, entry, { dip: dp / 100, maxDip: ctx.cfg.dips.maxDipPct / 100, rebound: ctx.cfg.dips.reboundPct / 100, maxDays: 90 });
@@ -90,6 +92,7 @@ export async function runBacktest(ctx: Ctx, opts: { sources: string[]; horizons:
     medianLagTradingDays: median(lag), shareBelowEntryAtDisclosure: Math.round((ddAtDisclosure.filter((x) => x > 0).length / Math.max(1, ddAtDisclosure.length)) * 1000) / 10,
     copyAtDisclosure: Object.fromEntries(opts.horizons.map((h) => [`${h}d`, stats(copy[h] ?? [])])),
     alreadyBelowEntryAtDisclosure: Object.fromEntries(opts.dips.flatMap((dp) => opts.horizons.map((h) => [`dip${dp}%_${h}d`, stats(below[`${dp}|${h}`] ?? [])]))),
+    copyByScoreBand: Object.fromEntries(Object.keys(bands).sort().map((k) => [k, stats(bands[k])])),
     dipAndTurnAfterDisclosure: Object.fromEntries(opts.dips.flatMap((dp) => opts.horizons.map((h) => [`dip${dp}%_${h}d`, stats(dip[`${dp}|${h}`] ?? [])]))),
   };
   const file = join(ctx.cfg.dataDir, `backtest-${result.generatedAt.slice(0, 10)}.json`);
@@ -109,4 +112,6 @@ function printTable(r: any, opts: { horizons: number[]; dips: number[] }) {
     for (const dp of opts.dips) row(`dip ≥${dp}% then turn (after discl.)`, r.dipAndTurnAfterDisclosure[`dip${dp}%_${h}d`]);
     console.log('');
   }
+  console.log('── copy on disclosure day, by source and score band (source|band|days) ──');
+  for (const [k, s] of Object.entries(r.copyByScoreBand)) row(k, s as Stats);
 }

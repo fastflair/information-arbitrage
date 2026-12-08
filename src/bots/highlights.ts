@@ -145,15 +145,63 @@ export function dossier(h: Pick<Highlight, 'ticker' | 'company' | 'setup' | 'why
 }
 
 
+export interface SignalRow { id: string; ticker: string; actor: string; role: string | null; source: string; side: string; event_date: string; filed_date: string | null; price: number | null; score: number | null; subject: string | null; sector: string | null; usd_min: number | null; usd_max: number | null; link: string | null }
+export type WhaleFlow = { buyUsd: number; sellUsd: number; wallets: Set<string>; markets: Set<string> };
+const NO_WHALES = (): WhaleFlow => ({ buyUsd: 0, sellUsd: 0, wallets: new Set(), markets: new Set() });
+
+/**
+ * Pure: one ticker's ranking as of `asOf` (YYYY-MM-DD) from its stored filings and daily bars. The live list and the
+ * strategy backtest both call this, so a backtested pick is exactly what the dashboard would have shown that day.
+ * Callers pass only bars up to `asOf` and only filings public by then.
+ */
+export function evaluateTicker(ticker: string, list: SignalRow[], bars: Bar[], o: HighlightOpts, asOf: string, w: WhaleFlow = NO_WHALES()): Highlight | null {
+  const buys = list.filter((r) => r.side === 'buy');
+  if (!buys.length) return null;
+  const shape = priceShape(bars, o.windowDays, asOf);
+  if (!shape || shape.rangePct > 400) return null; // no history, or a split / bad print (a 4x range in 90 days is almost always a data error)
+  const buyList: Buy[] = buys.map((b) => {
+    const entry = b.source === 'form4' && b.price ? b.price : (bars.find((x) => x.date >= String(b.event_date).slice(0, 10))?.close ?? null);
+    return { id: b.id, link: b.link ?? null, actor: b.actor, role: b.role, source: b.source, date: String(b.event_date).slice(0, 10), filed: b.filed_date ? String(b.filed_date).slice(0, 10) : null, entry: entry === null ? null : Math.round(entry * 100) / 100,
+      score: Math.round(b.score ?? 0), vsEntryPct: entry ? r1((shape.last / entry - 1) * 100) : null, usdMin: b.usd_min, usdMax: b.usd_max };
+  }).sort((a, b) => b.date.localeCompare(a.date));
+  const company = companyName(buys[0].subject ?? ticker) || ticker;
+  // Distinct buyers; joint Form 4 filers reporting the same dollars on the same day count once.
+  const buyers = new Set(buys.map((b) => (b.source === 'form4' ? `f4:${Math.round(b.usd_min ?? 0)}:${b.event_date}` : b.actor))).size;
+  const aboveEntry = buyList.some((b) => b.vsEntryPct !== null && b.vsEntryPct >= 0);
+  const catalyst = Math.round(buyers * 20 + Math.max(...buyList.map((b) => b.score)) / 2 + (aboveEntry ? 10 : 0) + Math.min(20, w.wallets.size * 10) - (list.length - buys.length) * 5);
+  // Momentum is judged against the most recent buy that has an entry price.
+  const rb = buyList.find((x) => x.entry);
+  const cls = classify(shape, o, rb ? { entry: rb.entry!, daysAgo: Math.round((Date.parse(asOf + 'T00:00:00Z') - Date.parse(rb.date + 'T00:00:00Z')) / 86_400_000) } : null);
+  const base = { ticker, company, sector: buys[0].sector ?? null, ...cls, catalyst, buys: buyList, sells: list.length - buys.length,
+    whale: { buyUsd: Math.round(w.buyUsd), sellUsd: Math.round(w.sellUsd), wallets: w.wallets.size, markets: [...w.markets].slice(0, 3) }, shape };
+  const assessment = assess(cls.setup, catalyst, o);
+  return { ...base, score: rankScore(cls.setup, shape, catalyst), assessment, dossier: dossier(base, assessment) };
+}
+
+/** The copy-ready watchlist: unique 'buy' tickers in rank order, class shares with a dash (BRK.B -> BRK-B). Same rule as the dashboard button. */
+export function topBuyTickers(list: Array<{ ticker: string; assessment: string }>, n = 10): string[] {
+  const out: string[] = [];
+  for (const h of list) {
+    if (h.assessment !== 'buy' || !h.ticker) continue;
+    const t = h.ticker.trim().toUpperCase().replace(/\.(?=[A-Z]$)/, '-');
+    if (!out.includes(t)) out.push(t);
+    if (out.length >= n) break;
+  }
+  return out;
+}
+
+export const highlightOpts = (ctx: Ctx): HighlightOpts => ({ ...DEFAULT_HIGHLIGHTS, ...(ctx.cfg.dips.highlights ?? {}) });
+export const byRank = (a: Highlight, b: Highlight) => b.score - a.score || b.catalyst - a.catalyst;
+
 /** Rebuild the list (one price request per ticker, cached 6 h by the price layer). Stored in kv `highlights`. */
 export async function refreshHighlights(ctx: Ctx): Promise<Highlight[]> {
   const { db, cfg } = ctx;
-  const o = { ...DEFAULT_HIGHLIGHTS, ...(cfg.dips.highlights ?? {}) };
+  const o = highlightOpts(ctx);
   const src = cfg.dips.sources;
   const rows = db.raw.prepare(`SELECT id, ticker, actor, role, source, side, event_date, filed_date, price, score, subject, sector, usd_min, usd_max, link FROM signals
     WHERE ticker IS NOT NULL AND event_date >= ? AND source IN (${src.map(() => '?').join(',')})`)
-    .all(isoDaysAgo(cfg.dips.lookbackDays).slice(0, 10), ...src) as Array<Record<string, any>>;
-  const byTicker = new Map<string, Array<Record<string, any>>>();
+    .all(isoDaysAgo(cfg.dips.lookbackDays).slice(0, 10), ...src) as unknown as SignalRow[];
+  const byTicker = new Map<string, SignalRow[]>();
   for (const r of rows) byTicker.set(r.ticker, [...(byTicker.get(r.ticker) ?? []), r]);
 
   const sinceTs = Math.floor(Date.now() / 1000) - 30 * 86_400;
@@ -161,38 +209,22 @@ export async function refreshHighlights(ctx: Ctx): Promise<Highlight[]> {
 
   const out: Highlight[] = [];
   const from = isoDaysAgo(Math.max(o.windowDays, cfg.dips.lookbackDays) + 80).slice(0, 10);
+  const today = new Date().toISOString().slice(0, 10);
   for (const [ticker, list] of byTicker) {
-    const buys = list.filter((r) => r.side === 'buy');
-    if (!buys.length) continue;
+    if (!list.some((r) => r.side === 'buy')) continue;
     const bars = await dailyHistory(ticker, from).catch(() => [] as Bar[]);
-    const shape = priceShape(bars, o.windowDays);
-    if (!shape || shape.rangePct > 400) continue; // no history, or a split / bad print (a 4x range in 90 days is almost always a data error)
-    const buyList: Buy[] = buys.map((b) => {
-      const entry = b.source === 'form4' && b.price ? b.price : (bars.find((x) => x.date >= String(b.event_date).slice(0, 10))?.close ?? null);
-      return { id: b.id, link: b.link ?? null, actor: b.actor, role: b.role, source: b.source, date: String(b.event_date).slice(0, 10), filed: b.filed_date ? String(b.filed_date).slice(0, 10) : null, entry: entry === null ? null : Math.round(entry * 100) / 100,
-        score: Math.round(b.score ?? 0), vsEntryPct: entry ? r1((shape.last / entry - 1) * 100) : null, usdMin: b.usd_min, usdMax: b.usd_max };
-    }).sort((a, b) => b.date.localeCompare(a.date));
-    const company = companyName(buys[0].subject ?? ticker) || ticker;
-    const w = { buyUsd: 0, sellUsd: 0, wallets: new Set<string>(), markets: new Set<string>() };
+    const company = companyName(list.find((r) => r.side === 'buy')!.subject ?? ticker) || ticker;
+    const w = NO_WHALES();
     for (const t of whaleRows) {
       if (!namesCompany(t.title, company, ticker)) continue;
       const usd = t.size * t.price;
       if (t.side === 'BUY') w.buyUsd += usd; else w.sellUsd += usd;
       w.wallets.add(t.wallet); w.markets.add(t.title);
     }
-    // Distinct buyers; joint Form 4 filers reporting the same dollars on the same day count once.
-    const buyers = new Set(buys.map((b) => (b.source === 'form4' ? `f4:${Math.round(b.usd_min ?? 0)}:${b.event_date}` : b.actor))).size;
-    const aboveEntry = buyList.some((b) => b.vsEntryPct !== null && b.vsEntryPct >= 0);
-    const catalyst = Math.round(buyers * 20 + Math.max(...buyList.map((b) => b.score)) / 2 + (aboveEntry ? 10 : 0) + Math.min(20, w.wallets.size * 10) - (list.length - buys.length) * 5);
-    // Momentum is judged against the most recent buy that has an entry price.
-    const rb = buyList.find((x) => x.entry);
-    const cls = classify(shape, o, rb ? { entry: rb.entry!, daysAgo: Math.round((Date.now() - Date.parse(rb.date + 'T00:00:00Z')) / 86_400_000) } : null);
-    const base = { ticker, company, sector: buys[0].sector ?? null, ...cls, catalyst, buys: buyList, sells: list.length - buys.length,
-      whale: { buyUsd: Math.round(w.buyUsd), sellUsd: Math.round(w.sellUsd), wallets: w.wallets.size, markets: [...w.markets].slice(0, 3) }, shape };
-    const assessment = assess(cls.setup, catalyst, o);
-    out.push({ ...base, score: rankScore(cls.setup, shape, catalyst), assessment, dossier: dossier(base, assessment) });
+    const h = evaluateTicker(ticker, list, bars, o, today, w);
+    if (h) out.push(h);
   }
-  out.sort((a, b) => b.score - a.score || b.catalyst - a.catalyst);
+  out.sort(byRank);
   db.kvSet('highlights', { at: new Date().toISOString(), opts: o, list: out });
   ctx.log(`highlights: ${out.length} bought stocks · ${ORDER.map((s) => `${s} ${out.filter((x) => x.setup === s).length}`).join(', ')}`);
   return out;

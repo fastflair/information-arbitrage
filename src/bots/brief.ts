@@ -5,7 +5,8 @@
 import type { Ctx } from '../context.ts';
 import type { Scored } from '../types.ts';
 import { closeOn, currentPrice } from '../data/prices.ts';
-import { getJson, httpFetch } from '../lib/http.ts';
+import { getJson } from '../lib/http.ts';
+import { sendTelegram, telegramOn } from '../lib/telegram.ts';
 
 const usd = (n: number) => (n >= 1e6 ? `$${(n / 1e6).toFixed(2)}M` : n >= 1e3 ? `$${Math.round(n / 1e3)}K` : `$${Math.round(n)}`);
 const pct = (a: number, b: number) => `${b >= a ? '+' : ''}${(((b - a) / a) * 100).toFixed(1)}%`;
@@ -98,22 +99,53 @@ export function groupByTicker(hits: Scored[]): Scored[][] {
   return [...groups.values()];
 }
 
+/**
+ * Deliver alerts. `alerts.digestOnlySources` sends those sources to the morning brief instead of Telegram;
+ * `alerts.groupWindowSeconds` > 0 holds stock alerts that long (persisted, so a restart does not drop them) so
+ * same-ticker alerts from separate passes travel together. Both are off by default.
+ */
 export async function sendBriefs(ctx: Ctx, hits: Scored[]): Promise<number> {
-  const { secrets, db, log } = ctx;
-  const telegram = !!(secrets.telegramToken && secrets.telegramChatId);
+  const a = ctx.cfg.alerts ?? {}, digestOnly = new Set(a.digestOnlySources ?? []), win = a.groupWindowSeconds ?? 0;
+  const toDigest = hits.filter((s) => digestOnly.has(s.source));
+  if (toDigest.length) {
+    const held = ctx.db.kvGet<Array<Record<string, unknown>>>('digest:held') ?? [];
+    for (const s of toDigest) {
+      held.push({ id: s.id, ticker: s.ticker, source: s.source, score: s.score, text: await formatBrief(s) });
+      ctx.db.markAlerted(s.id);
+      ctx.db.emit('alert', { id: s.id, source: s.source, score: s.score, text: held.at(-1)!.text, telegram: false, digest: true });
+    }
+    ctx.db.kvSet('digest:held', held.slice(-200));
+    ctx.log(`brief: ${toDigest.length} alert(s) held for the morning brief`);
+  }
+  let now = hits.filter((s) => !digestOnly.has(s.source));
+  if (win > 0) {
+    const held = ctx.db.kvGet<Array<{ id: string; ticker: string; until: number }>>('alerts:held') ?? [];
+    for (const s of now) if (s.ticker && !held.some((h) => h.id === s.id)) held.push({ id: s.id, ticker: s.ticker.toUpperCase(), until: Date.now() + win * 1000 });
+    ctx.db.kvSet('alerts:held', held);
+    now = now.filter((s) => !s.ticker);
+  }
+  return (await deliver(ctx, now)) + (win > 0 ? await flushHeldAlerts(ctx) : 0);
+}
+
+/** Send held stock alerts whose window has passed, grouped by ticker (called on a 30 s timer and after each pass). */
+export async function flushHeldAlerts(ctx: Ctx): Promise<number> {
+  const held = ctx.db.kvGet<Array<{ id: string; ticker: string; until: number }>>('alerts:held') ?? [];
+  if (!held.length) return 0;
+  const due = new Set(held.filter((h) => h.until <= Date.now()).map((h) => h.ticker));
+  if (!due.size) return 0;
+  const go = held.filter((h) => due.has(h.ticker));
+  ctx.db.kvSet('alerts:held', held.filter((h) => !due.has(h.ticker)));
+  return deliver(ctx, go.map((h) => ctx.db.getSignal(h.id)).filter((s): s is Scored => !!s && !ctx.db.isAlerted(s.id)));
+}
+
+async function deliver(ctx: Ctx, hits: Scored[]): Promise<number> {
+  const { db, log } = ctx;
+  const telegram = telegramOn(ctx);
   let sent = 0, messages = 0;
   groups: for (const group of groupByTicker(hits)) {
     const { messages: texts, singles } = await buildGroup(group, LIVE);
     for (const text of texts) {
-      if (telegram) {
-        const res = await httpFetch(`https://api.telegram.org/bot${secrets.telegramToken}/sendMessage`, {
-          method: 'POST', headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ chat_id: secrets.telegramChatId, text, disable_web_page_preview: true }),
-        });
-        if (!res.ok) { log(`brief: Telegram refused (${res.status}) ${(await res.text()).slice(0, 160)}`); continue groups; }
-      } else {
-        console.log(`\n${text}\n`);
-      }
+      if (!(await sendTelegram(ctx, text))) continue groups;
       messages++;
     }
     for (const s of group) {

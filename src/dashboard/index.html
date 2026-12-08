@@ -51,6 +51,19 @@
   button.copyt:disabled { opacity: .5; cursor: default; }
   button.copyt .n { color: var(--ink-3); font-weight: 400; font-family: var(--mono); font-size: 11px; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   button.copyt.ok { border-color: var(--good); }
+  .pk-top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+  .pk-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-bottom: 10px; }
+  .pk-kpi { background: var(--surface-2); border: 1px solid var(--hair); border-radius: 8px; padding: 7px 10px; }
+  .pk-kpi .l { font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); }
+  .pk-kpi .v { font-size: 20px; font-weight: 650; line-height: 1.25; font-variant-numeric: tabular-nums; }
+  .pk-kpi .s { font-size: 11px; color: var(--ink-3); }
+  .pk-charts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .pk-h { font-size: 11px; color: var(--ink-2); margin: 2px 0 4px; font-weight: 600; }
+  .pk-note { color: var(--ink-3); font-size: 11px; margin: 8px 0 0; line-height: 1.45; }
+  .pk-sec { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); font-weight: 600; margin: 12px 0 6px; }
+  .ixc { width: 100%; min-height: 170px; }
+  @media (max-width: 1300px) { .pk-top, .pk-charts { grid-template-columns: 1fr; } .pk-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .chip.bad { border-color: var(--critical); color: var(--ink); }
   .clock { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
 
   /* Live tape */
@@ -77,6 +90,7 @@
   button.tog:hover, button.tog:focus-visible { color: var(--ink); outline: 1px solid var(--axis); }
   button.tog[aria-pressed="true"] { color: var(--ink); border-color: var(--ink-3); background: var(--surface); }
   .stage-rail { position: absolute; right: 14px; bottom: 44px; display: grid; gap: 7px; pointer-events: none; }
+  .funnel-card .legend { padding-right: 250px; } /* clear of the stage rail */
   .stage { border-left: 2px solid var(--axis); padding: 1px 0 1px 8px; font-size: 11px; color: var(--ink-2); }
   .stage b { color: var(--ink); font-weight: 600; display: block; font-size: 12px; }
 
@@ -286,6 +300,21 @@
     <div class="scroll" style="max-height:760px" id="highlights"></div>
   </section>
 
+  <!-- Recommended buys: paper portfolio -->
+  <section class="card span-12">
+    <h2>Recommended buys · paper portfolio <span class="sub" id="pkSub">top buy candidates, bought into 10 slots and sold by a backtested rule</span><span id="pkTools"></span></h2>
+    <div class="pk-top">
+      <div><div class="pk-kpis" id="pkKpis"></div><div class="pk-charts" id="pkCharts"></div></div>
+      <div><div class="pk-sec" style="margin-top:0">Sell rule: backtest</div><div id="pkBt"></div></div>
+    </div>
+    <div class="pk-sec">Open picks</div><div class="scroll" style="max-height:420px" id="pkOpen"></div>
+    <div class="pk-sec">Sold picks</div><div class="scroll" style="max-height:360px" id="pkClosed"></div>
+  </section>
+  <section class="card span-12">
+    <h2>Alert track record <span class="sub" id="trSub">how the alerts you were sent have done since</span></h2>
+    <div id="track"></div>
+  </section>
+
   <!-- Row 5 -->
   <section class="card span-3">
     <h2>Dip setups <span class="sub">below the buyer's entry, turning up</span></h2>
@@ -383,6 +412,7 @@ function renderHeader(s) {
     chip(st ? !!st.connected : false, st ? (st.connected ? `stream · ${fmt(st.tradesPerMin)}/min` : 'stream down') : 'stream off'),
     chip(h.sec, h.sec ? 'SEC' : 'SEC UA missing'),
     chip(h.telegram ? true : null, h.telegram ? 'Telegram' : 'Telegram off'),
+    ...(s.health || []).map((i) => el('span', { class: 'chip bad', title: i.text }, el('span', { class: 'dot', style: 'background:var(--critical)' }), `⚠ ${i.key} down`)),
     chip(null, 'read-only · no trading keys'),
   );
   const kpi = (l, v, sub) => el('div', { class: 'kpi' }, el('div', { class: 'l' }, l), el('div', { class: 'v' }, v), el('div', { class: 's' }, sub));
@@ -522,7 +552,9 @@ function drawFunnel(t) {
     const p = proj(R * 1.07, a + wedge / 2), n = pts.filter((q) => q.sector === name).length, lit = hoverPt && hoverPt.sector === name;
     g.globalAlpha = lit ? 1 : depthOf(a + wedge / 2);
     g.fillStyle = lit ? ink : ink2; g.font = '600 10px system-ui'; g.textAlign = p.x < cx - 10 ? 'right' : p.x > cx + 10 ? 'left' : 'center';
-    g.fillText(name.toUpperCase(), p.x, p.y); g.font = '10px system-ui'; g.fillStyle = lit ? ink2 : ink3; g.fillText(`${n} signal${n === 1 ? '' : 's'}`, p.x, p.y + 12);
+    const lw = Math.max(g.measureText(name.toUpperCase()).width, 60); // keep the label on the canvas
+    const lx = g.textAlign === 'right' ? Math.max(lw + 4, p.x) : g.textAlign === 'left' ? Math.min(w - lw - 4, p.x) : Math.min(w - lw / 2 - 4, Math.max(lw / 2 + 4, p.x));
+    g.fillText(name.toUpperCase(), lx, p.y); g.font = '10px system-ui'; g.fillStyle = lit ? ink2 : ink3; g.fillText(`${n} signal${n === 1 ? '' : 's'}`, lx, p.y + 12);
     g.globalAlpha = 1;
   });
   g.textAlign = 'left';
@@ -604,15 +636,24 @@ function drawFunnel(t) {
     }
   }
   // pins + labels: alerts only (selective labelling), top 12 by score
-  const pinned = pts.filter((q) => q.alerted).sort((a, b) => b.score - a.score).slice(0, 12);
+  // One pin per ticker (its best alert); a label that would overlap one already placed moves up, or is skipped.
+  const seenPin = new Set(), placed = [];
+  const pinned = pts.filter((q) => q.alerted).sort((a, b) => b.score - a.score).filter((q) => { const k = q.ticker || q.subject; if (seenPin.has(k)) return false; seenPin.add(k); return true; }).slice(0, 12);
+  g.font = '600 11px system-ui';
   for (const q of pinned) {
-    const top = q.y - 26 - hash(q.id + 'pin') * 22;
-    g.beginPath(); g.moveTo(q.x, q.y - 6); g.lineTo(q.x, top); g.strokeStyle = ink2; g.lineWidth = 1; g.stroke();
-    const label = `${q.ticker ? '$' + q.ticker : (q.subject || '').slice(0, 18)} ${q.score}`;
-    g.font = '600 11px system-ui'; const tw = g.measureText(label).width;
-    g.fillStyle = css('--surface-2'); g.fillRect(q.x - tw / 2 - 5, top - 15, tw + 10, 16);
-    g.fillStyle = css(FAM[q.fam] || '--ink-2'); g.fillRect(q.x - tw / 2 - 5, top - 15, 2, 16); // family colour tab
-    g.fillStyle = ink; g.textAlign = 'center'; g.fillText(label, q.x, top - 3); g.textAlign = 'left';
+    const label = `${q.ticker ? '$' + q.ticker : (q.subject || '').slice(0, 18)} ${q.score}`, tw = g.measureText(label).width;
+    const bx = Math.min(w - tw - 14, Math.max(4, q.x - tw / 2 - 5)), bw = tw + 10;
+    let top = q.y - 26, ok = false;
+    for (let k = 0; k < 8 && !ok; k++) {
+      ok = top - 15 > 2 && !placed.some((r) => bx < r.x + r.w + 3 && bx + bw + 3 > r.x && top - 15 < r.y + 16 + 2 && top + 1 + 2 > r.y);
+      if (!ok) top -= 18;
+    }
+    if (!ok) continue;
+    placed.push({ x: bx, y: top - 15, w: bw });
+    g.beginPath(); g.moveTo(q.x, q.y - 6); g.lineTo(q.x, top + 1); g.strokeStyle = ink2; g.lineWidth = 1; g.stroke();
+    g.fillStyle = css('--surface-2'); g.fillRect(bx, top - 15, bw, 16);
+    g.fillStyle = css(FAM[q.fam] || '--ink-2'); g.fillRect(bx, top - 15, 2, 16); // family colour tab
+    g.fillStyle = ink; g.textAlign = 'left'; g.fillText(label, bx + 5, top - 3);
   }
   // centre readout: best score in view, softly lit
   const best = pts.reduce((m, q) => (q.score > (m?.score ?? -1) ? q : m), null);
@@ -961,6 +1002,114 @@ function renderDips(s) {
     el('td', { class: 'mute' }, (x.reasons.find((r) => /below the buyer/.test(r)) || '').replace(/^\+\d+\s/, '')),
     el('td', { class: 'num' }, x.score))))));
 }
+// ── recommended buys: paper portfolio (src/bots/picks.ts) + alert track record (src/trackRecord.ts) ──────────
+const sgn = (x, d = 1) => x == null ? '—' : `${x > 0 ? '+' : x < 0 ? '−' : ''}${Math.abs(x * 100).toFixed(d)}%`;
+const money2 = (n) => n == null ? '—' : `$${Number(n).toFixed(2)}`;
+const dayTxt = (d) => { if (!d) return '—'; const t = new Date(d.length > 10 ? d : d + 'T12:00:00Z'); return t.toLocaleDateString([], { month: 'short', day: 'numeric', ...(t.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }) }); };
+const bizDays = (from, to = new Date().toISOString().slice(0, 10)) => { let n = 0; for (let t = Date.parse(from + 'T12:00:00Z') + 864e5; t <= Date.parse(to + 'T12:00:00Z'); t += 864e5) { const w = new Date(t).getUTCDay(); if (w && w < 6) n++; } return n; };
+const tone = (x) => x == null ? '--ink-2' : x > 0 ? '--good' : x < 0 ? '--critical' : '--ink-2';
+
+/** Two-series index line chart (portfolio vs SPY, both from 100), end-labelled, with a crosshair tooltip. */
+function indexChart(points, { title, H = 170 } = {}) {
+  const box = el('div', { class: 'ixc' });
+  const pts = points.filter((p) => p.v != null);
+  if (pts.length < 2) { box.append(el('div', { class: 'empty' }, 'The curve starts after the second day of the portfolio.')); return box; }
+  requestAnimationFrame(() => {
+    const W = Math.max(260, box.clientWidth), padL = 34, padR = 74, padT = 8, padB = 18;
+    const vals = pts.flatMap((p) => [p.v, p.spy].filter((x) => x != null)), lo = Math.min(100, ...vals), hi = Math.max(100, ...vals), span = hi - lo || 1;
+    const x = (i) => padL + (i / (pts.length - 1)) * (W - padL - padR), y = (v) => padT + (1 - (v - lo) / span) * (H - padT - padB);
+    const svg = sv('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': `${title}: portfolio ${(pts.at(-1).v - 100).toFixed(1)}% vs SPY ${pts.at(-1).spy != null ? (pts.at(-1).spy - 100).toFixed(1) + '%' : 'n/a'}` });
+    for (const g of [lo, 100, hi]) { svg.append(sv('line', { x1: padL, x2: W - padR, y1: y(g), y2: y(g), stroke: css(g === 100 ? '--axis' : '--grid'), 'stroke-width': 1 })); svg.append(sv('text', { x: padL - 4, y: y(g) + 3, 'text-anchor': 'end', fill: css('--ink-3'), 'font-size': 10 }, `${g >= 100 ? '+' : ''}${(g - 100).toFixed(0)}%`)); }
+    svg.append(sv('text', { x: padL, y: H - 4, fill: css('--ink-3'), 'font-size': 10 }, dayTxt(pts[0].d)), sv('text', { x: W - padR, y: H - 4, 'text-anchor': 'end', fill: css('--ink-3'), 'font-size': 10 }, dayTxt(pts.at(-1).d)));
+    const line = (k, color, w) => { const seg = pts.map((p, i) => p[k] == null ? null : `${x(i).toFixed(1)},${y(p[k]).toFixed(1)}`).filter(Boolean); if (seg.length > 1) svg.append(sv('path', { d: 'M' + seg.join('L'), fill: 'none', stroke: color, 'stroke-width': w, 'stroke-linejoin': 'round' })); };
+    line('spy', css('--ink-3'), 1.5); line('v', css('--form4'), 2);
+    const end = (k, label, color) => { const p = pts.at(-1); if (p[k] == null) return; svg.append(sv('circle', { cx: x(pts.length - 1), cy: y(p[k]), r: 3, fill: color }), sv('text', { x: x(pts.length - 1) + 6, y: y(p[k]) + 3, fill: css('--ink'), 'font-size': 11 }, `${label} ${p[k] >= 100 ? '+' : ''}${(p[k] - 100).toFixed(1)}%`)); };
+    const pv = pts.at(-1).v, ps = pts.at(-1).spy, close = ps != null && Math.abs(y(pv) - y(ps)) < 12;
+    end('v', 'Picks', css('--form4')); if (ps != null) { if (close) svg.append(sv('text', { x: x(pts.length - 1) + 6, y: y(pv) + (y(ps) >= y(pv) ? 15 : -9), fill: css('--ink-2'), 'font-size': 11 }, `SPY ${(ps - 100).toFixed(1)}%`)); else end('spy', 'SPY', css('--ink-3')); }
+    const cross = sv('line', { y1: padT, y2: H - padB, stroke: css('--axis'), 'stroke-width': 1, style: 'display:none' }); svg.append(cross);
+    const hit = sv('rect', { x: padL, y: 0, width: W - padL - padR, height: H, fill: 'transparent' }); svg.append(hit);
+    hit.addEventListener('pointermove', (ev) => {
+      const r = svg.getBoundingClientRect(), i = Math.max(0, Math.min(pts.length - 1, Math.round(((ev.clientX - r.left) - padL) / (W - padL - padR) * (pts.length - 1)))), p = pts[i];
+      cross.setAttribute('x1', x(i)); cross.setAttribute('x2', x(i)); cross.style.display = '';
+      showTip(ev.clientX, ev.clientY, [el('div', { class: 'k' }, dayTxt(p.d)), el('div', { class: 'row' }, el('span', { class: 'key', style: 'background:var(--form4)' }), `Picks ${(p.v - 100 >= 0 ? '+' : '')}${(p.v - 100).toFixed(1)}%`),
+        ...(p.spy != null ? [el('div', { class: 'row' }, el('span', { class: 'key', style: 'background:var(--ink-3)' }), `SPY ${(p.spy - 100 >= 0 ? '+' : '')}${(p.spy - 100).toFixed(1)}%`)] : [])]);
+    });
+    hit.addEventListener('pointerleave', () => { cross.style.display = 'none'; hideTip(); });
+    box.replaceChildren(svg);
+  });
+  return box;
+}
+
+function renderPicks(s) {
+  const P = s.picks;
+  if (!P) return;
+  const ex = P.rules.exit, sm = P.summary;
+  $('pkSub').textContent = `${P.rules.maxPositions} slots · ${P.rules.positionPct}% of the portfolio each · sell rule: ${P.describe} · ${P.started ? `started ${dayTxt(P.started.day)}` : 'starts at the next market-hours check'} · paper only`;
+  const openTickers = P.open.map((p) => p.ticker.replace(/\.(?=[A-Z]$)/, '-')).join(',');
+  const cb = el('button', { class: 'tog', disabled: !openTickers || null, title: openTickers || 'No open picks', onclick: async (e) => { const ok = await copyText(openTickers); e.target.textContent = ok ? '✓ Copied' : 'Copy failed'; setTimeout(() => (e.target.textContent = 'Copy open picks'), 1600); } }, 'Copy open picks');
+  $('pkTools').replaceChildren(cb);
+  const kpi = (l, v, sub, col) => el('div', { class: 'pk-kpi' }, el('div', { class: 'l' }, l), el('div', { class: 'v', style: col ? `color:var(${col})` : '' }, v), sub ? el('div', { class: 's' }, sub) : '');
+  const vs = sm.spyPct == null ? null : sm.valuePct - sm.spyPct;
+  $('pkKpis').replaceChildren(
+    kpi('Portfolio', P.started ? sgn(sm.valuePct) : '—', P.started ? `since ${dayTxt(P.started.day)}` : 'not started', P.started ? tone(sm.valuePct) : null),
+    kpi('SPY same days', sgn(sm.spyPct), vs == null ? '' : `picks ${vs >= 0 ? 'ahead' : 'behind'} by ${Math.abs(vs * 100).toFixed(1)} pts`),
+    kpi('Open', `${sm.open}/${sm.maxPositions}`, sm.avgOpen == null ? '' : `avg ${sgn(sm.avgOpen)} · cash ${Math.round(sm.cash * 100)}%`),
+    kpi('Sold', String(sm.closed), sm.winRate == null ? 'none yet' : `${Math.round(sm.winRate * 100)}% winners · avg ${sgn(sm.avgClosed)}`));
+
+  const bt = P.backtest;
+  const live = indexChart(P.nav, { title: 'Live portfolio' });
+  const sim = bt ? indexChart(bt.curve.map((c) => ({ d: c.d, v: c.v, spy: c.spy })), { title: 'Backtest' }) : el('div', { class: 'empty' }, 'Run: node --experimental-strip-types src/main.ts strategy');
+  $('pkCharts').replaceChildren(
+    el('div', {}, el('div', { class: 'pk-h' }, 'Live (real prices since start)'), live),
+    el('div', {}, el('div', { class: 'pk-h' }, bt ? `Backtest of this rule · ${dayTxt(bt.start)} → ${dayTxt(bt.end)} · simulated` : 'Backtest'), sim));
+
+  const levels = (p) => {
+    const out = [];
+    if (ex.stopPct != null) out.push(`stop ${money2(p.entry_price * (1 - ex.stopPct / 100))}`);
+    if (ex.trailPct != null) out.push(`trail ${money2(p.peak * (1 - ex.trailPct / 100))}`);
+    if (ex.takePct != null) out.push(`target ${money2(p.entry_price * (1 + ex.takePct / 100))}`);
+    if (ex.maxHoldDays != null) out.push(`time exit in ~${Math.max(0, ex.maxHoldDays - bizDays(p.entry_date))}d`);
+    return out.join(' · ');
+  };
+  const th = (cols) => el('thead', {}, el('tr', {}, cols.map(([t, n]) => el('th', { class: n ? 'num' : '' }, t))));
+  const tick = (p) => el('td', {}, el('b', {}, `$${p.ticker}`), p.notes?.length ? el('span', { class: 'badge err', style: 'margin-left:6px', title: p.notes.map((n) => `${n.who} sold ${usd(n.usd)} on ${n.date}`).join('\n') }, `⚠ ${p.notes.length} insider sale${p.notes.length > 1 ? 's' : ''}`) : '');
+  $('pkOpen').replaceChildren(P.open.length ? el('table', {}, th([['Pick'], ['Found'], ['Entry', 1], ['Now', 1], ['Gain', 1], ['Days', 1], ['Why it was picked'], ['Sell levels']]),
+    el('tbody', {}, [...P.open].sort((a, b) => b.gain - a.gain).map((p) => el('tr', {}, tick(p), el('td', { class: 'mute', title: new Date(p.found_at).toLocaleString() }, dayTxt(p.found_at)), el('td', { class: 'num' }, money2(p.entry_price)), el('td', { class: 'num' }, money2(p.last_price)),
+      el('td', { class: 'num', style: `color:var(${tone(p.gain)});font-weight:600` }, sgn(p.gain)), el('td', { class: 'num' }, String(bizDays(p.entry_date))), el('td', { class: 'mute', style: 'max-width:360px' }, `${p.setup} · rank ${p.score}${p.why ? ' · ' + p.why : ''}`), el('td', { class: 'mute' }, levels(p))))))
+    : el('div', { class: 'empty' }, P.started ? 'No open picks.' : 'The first picks are bought at the next check during US market hours (every 30 min).'));
+  $('pkClosed').replaceChildren(P.closed.length ? el('table', {}, th([['Pick'], ['Found'], ['Entry', 1], ['Sold'], ['Exit', 1], ['Gain', 1], ['Days', 1], ['Why sold']]),
+    el('tbody', {}, P.closed.map((p) => el('tr', {}, tick(p), el('td', { class: 'mute' }, dayTxt(p.found_at)), el('td', { class: 'num' }, money2(p.entry_price)), el('td', { class: 'mute' }, dayTxt(p.exit_date)), el('td', { class: 'num' }, money2(p.exit_price)),
+      el('td', { class: 'num', style: `color:var(${tone(p.ret)});font-weight:600` }, sgn(p.ret)), el('td', { class: 'num' }, String(p.days)), el('td', { class: 'mute' }, p.exit_reason)))))
+    : el('div', { class: 'empty' }, 'No picks sold yet. Each sale is listed here with its gain.'));
+
+  if (bt) {
+    const c = bt.chosen, row = (label, m, strong) => el('tr', {}, el('td', { style: strong ? 'font-weight:600' : '' }, label), el('td', { class: 'num' }, `${m.totalPct}%`), el('td', { class: 'num' }, `${m.firstHalfPct}% / ${m.secondHalfPct}%`), el('td', { class: 'num' }, `${m.maxDrawdownPct}%`), el('td', { class: 'num' }, fmt(m.trades)), el('td', { class: 'num' }, `${m.winRatePct}%`));
+    const fam = bt.cleanByHold, wf = bt.walkForward;
+    $('pkBt').replaceChildren(el('table', {}, th([['Sell rule (backtest)'], ['Total', 1], ['1st / 2nd half', 1], ['Max drop', 1], ['Trades', 1], ['Win', 1]]),
+      el('tbody', {}, row(`Chosen: ${c.describe}`, c, true), ...Object.entries(bt.baselines).filter(([k]) => !k.startsWith('configured')).map(([k, m]) => row(k, m)),
+        el('tr', {}, el('td', {}, 'SPY, same days'), el('td', { class: 'num' }, `${c.spyPct}%`), el('td', { class: 'num' }, `${c.spyFirstHalfPct}% / ${c.spySecondHalfPct}%`), el('td', {}), el('td', {}), el('td', {})))),
+      el('p', { class: 'pk-note' }, `${fmt(bt.combos)} sell rules replayed on ${dayTxt(bt.start)} → ${dayTxt(bt.end)} rankings (filings public by each day only). Selling on a close under the 20/50-day average, or when a stock left the buy list, lost money in nearly every combination. `,
+        fam ? `Without those, a short hold was the consistently better family: median ${fam['20'].median}% at 20 trading days (${fam['20'].beatSpy}% of variants beat SPY) vs ${fam['60'].median}% at 60 and ${fam.none.median}% held indefinitely. ` : '',
+        'Caveats: the rule was picked on the same history it is scored on', wf ? ` (the best rule on the first half alone made ${wf.firstHalfPct}%, then ${wf.secondHalfPct}% in the second half vs SPY ${wf.spySecondHalfPct}%)` : '',
+        '; held without a sell rule the picks trailed SPY; and most history is House trades (Form 4 only since Sep 2026). Treat the live record as the real test.'));
+  }
+}
+
+function renderTrack(s) {
+  const T = s.trackRecord;
+  if (!T || !T.alerts?.length) return $('track').replaceChildren(el('div', { class: 'empty' }, 'Builds with the morning brief: how each stock alert you were sent has done since, against SPY.'));
+  $('trSub').textContent = `${T.alerts.length} stock alerts sent · reference = first close after the alert · updated ${ago(T.at)}`;
+  const pc = (v) => v == null ? '—' : `${v > 0 ? '+' : ''}${v}%`;
+  const grp = (g) => el('tr', {}, el('td', {}, g.key), el('td', { class: 'num' }, String(g.n)), el('td', { class: 'num' }, pc(g.toDate)), el('td', { class: 'num', style: `color:var(${tone(g.toDateExcess)})` }, pc(g.toDateExcess)), el('td', { class: 'num' }, `${g.beat}%`), el('td', { class: 'num' }, g.n20 ? `${pc(g.x20)} (n=${g.n20})` : '—'), el('td', { class: 'num' }, g.n60 ? `${pc(g.x60)} (n=${g.n60})` : '—'));
+  const head = el('thead', {}, el('tr', {}, ['Group', 'n', 'To date', 'vs SPY', 'Beat SPY', 'vs SPY @20d', 'vs SPY @60d'].map((t, i) => el('th', { class: i ? 'num' : '' }, t))));
+  $('track').replaceChildren(el('div', { class: 'split' },
+    el('table', {}, head, el('tbody', {}, ...(T.all ? [grp({ ...T.all, key: 'All' })] : []), ...T.bySource.map((g) => grp({ ...g, key: `source: ${g.key}` })), ...T.byBand.map((g) => grp({ ...g, key: `score ${g.key}` })))),
+    el('div', { class: 'scroll', style: 'max-height:220px' }, el('table', {}, el('thead', {}, el('tr', {}, ['Alert', 'Sent', 'Score', 'To date', 'vs SPY'].map((t, i) => el('th', { class: i > 1 ? 'num' : '' }, t)))),
+      el('tbody', {}, T.alerts.slice(0, 60).map((a) => el('tr', {}, el('td', {}, el('b', {}, `$${a.ticker}`), el('span', { class: 'mute' }, ` ${a.source}`)), el('td', { class: 'mute' }, dayTxt(a.alertedAt)), el('td', { class: 'num' }, String(a.score)),
+        el('td', { class: 'num' }, pc(a.toDate)), el('td', { class: 'num', style: `color:var(${tone(a.toDateExcess)})` }, pc(a.toDateExcess)))))))),
+    el('div', { class: 'pk-note' }, 'Too few alerts and too little time for conclusions yet: the 20- and 60-session columns fill in as alerts age.'));
+}
+
 function renderBacktest(s) {
   const b = s.backtest, hist = s.history;
   if (!b) return $('backtest').replaceChildren(el('div', { class: 'empty' }, `No backtest yet (${fmt(hist?.buys ?? 0)} historical buys stored). Run: node --experimental-strip-types src/main.ts backtest`));
@@ -1306,7 +1455,7 @@ async function refresh() {
     if (first) { if (tapeItems.length < 8) for (const x of s.funnel.slice(0, 16 - tapeItems.length).reverse()) tapeItems.push(tapeForSignal({ ...x })); renderTape(); }
     first = false;
     renderHeader(s); layoutFunnel(); renderStages(s); renderFunnelTable(s); renderSelected(); renderSignalsTape(s); renderNoise(s); renderHeat(s); renderTimeline(s);
-    renderCongress(s); renderAgents(s); renderWatchlist(s); renderFinance(s); renderFda(s); renderTrades(s); renderBriefs(s); renderLog(s); renderDips(s); renderHighlights(s); renderBacktest(s); renderCosts(s);
+    renderCongress(s); renderAgents(s); renderWatchlist(s); renderFinance(s); renderFda(s); renderTrades(s); renderBriefs(s); renderLog(s); renderDips(s); renderHighlights(s); renderPicks(s); renderTrack(s); renderBacktest(s); renderCosts(s);
   } catch (e) { console.warn('state refresh failed', e); }
 }
 refresh(); setInterval(refresh, window.PUBLIC_VIEW ? 30000 : 5000); // public visitors: a gentler refresh

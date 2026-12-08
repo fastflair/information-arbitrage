@@ -30,6 +30,11 @@ CREATE TABLE IF NOT EXISTS counters (day TEXT NOT NULL, key TEXT NOT NULL, n INT
 CREATE TABLE IF NOT EXISTS fda_seen (k TEXT PRIMARY KEY, first_seen TEXT NOT NULL, decision_date TEXT, applicant TEXT, device TEXT, type TEXT, product_code TEXT, baseline INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS fda_paper (id TEXT PRIMARY KEY, k TEXT, ticker TEXT, strategy TEXT, category TEXT, detected_at TEXT, ref_date TEXT, ref_price REAL, status TEXT, adv_usd REAL,
   entry_date TEXT, entry_price REAL, exit_date TEXT, exit_price REAL, exit_reason TEXT, ret REAL, r1 REAL, r5 REAL, r10 REAL, bench_r10 REAL);
+CREATE TABLE IF NOT EXISTS picks (id INTEGER PRIMARY KEY AUTOINCREMENT, ticker TEXT NOT NULL, found_at TEXT NOT NULL, entry_date TEXT NOT NULL, entry_price REAL NOT NULL,
+  shares REAL NOT NULL, cost REAL NOT NULL, peak REAL NOT NULL, score INTEGER, setup TEXT, why TEXT, status TEXT NOT NULL DEFAULT 'open',
+  exit_at TEXT, exit_date TEXT, exit_price REAL, exit_reason TEXT, ret REAL, days INTEGER, last_price REAL, last_at TEXT, notes TEXT NOT NULL DEFAULT '[]');
+CREATE INDEX IF NOT EXISTS picks_status ON picks (status, ticker);
+CREATE TABLE IF NOT EXISTS pick_nav (day TEXT PRIMARY KEY, value REAL NOT NULL, cash REAL NOT NULL, spy REAL, positions INTEGER NOT NULL, at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS mm_fills (id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT, market TEXT, token_id TEXT, outcome TEXT, side TEXT, price REAL, size REAL);
 `;
 

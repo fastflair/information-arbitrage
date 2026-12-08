@@ -28,6 +28,14 @@ export interface AppConfig {
   };
   dips: { enabled: boolean; intervalMinutes: number; lookbackDays: number; minDipPct: number; maxDipPct: number; reboundPct: number; sources: string[]; minOriginalScore: number; highlights?: Partial<{ windowDays: number; minRangePct: number; nearTopPos: number; maxAboveMa20Pct: number; minBouncePct: number; ma50TolPct: number; momentumDays: number; minAboveEntryPct: number; maxMomentumAboveMa20Pct: number; minBuyCatalyst: number; maxEntryAboveLowPct: number }> };
   llm: { dailyTokenBudget: number };
+  /** Morning Telegram brief (machine-local hour). */
+  digest?: { enabled?: boolean; hour?: number; weekdaysOnly?: boolean };
+  health?: { enabled?: boolean };
+  /** digestOnlySources: alerts from these sources skip Telegram and go into the morning brief. groupWindowSeconds: hold stock alerts this long so same-ticker alerts from separate passes share one message (0 = send at once). */
+  alerts?: { digestOnlySources?: string[]; groupWindowSeconds?: number };
+  /** Paper portfolio of recommended buys (src/strategy.ts, src/bots/picks.ts). */
+  picks?: { enabled?: boolean; maxPositions?: number; positionPct?: number; costBps?: number; cooldownDays?: number; entry?: { minScore: number };
+    exit?: { stopPct: number | null; trailPct: number | null; takePct: number | null; maxHoldDays: number | null; trend: 'none' | 'ma20' | 'ma50'; onSignalLoss: boolean } };
   dashboard: { enabled: boolean; port: number; host: string };
   fda: {
     enabled: boolean; intervalMinutes: number; maxMovePct: number; maxVolumeSpike: number; minAdvUsd: number; smallCapUsd: number; minRunwayMonths: number;

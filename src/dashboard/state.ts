@@ -9,6 +9,7 @@ import { paperSummary } from '../bots/fdaPaper.ts';
 import { candidatesForState, fdaView } from '../bots/fdaResearch.ts';
 import { cachedResearch } from '../bots/stockResearch.ts';
 import { BOTS, botEnabled, botIntervalMs } from '../pipeline.ts';
+import { picksView } from '../bots/picks.ts';
 
 const iso = (msAgo: number) => new Date(Date.now() - msAgo).toISOString();
 export const family = (source: string) => (source === 'house' || source === 'senate' ? 'congress' : source);
@@ -109,6 +110,9 @@ export function buildState(ctx: Ctx) {
     alerts: db.lastEvents('alert', 8),
     log: db.lastEvents('log', 40),
     history, backtest,
+    picks: picksView(ctx),
+    trackRecord: db.kvGet('trackrecord'),
+    health: db.kvGet<{ issues: unknown[] }>('health:issues')?.issues ?? [],
     costs: [
       { feed: 'SEC EDGAR (Form 4)', cost: 0 }, { feed: 'House Clerk PTRs', cost: 0 }, { feed: 'Senate eFD', cost: 0 },
       { feed: 'Polymarket stream + API', cost: 0 }, { feed: priceSource() === 'alpaca' ? 'Alpaca stock prices' : 'Yahoo daily prices', cost: 0 }, { feed: 'congress-legislators', cost: 0 }, { feed: 'FDA 510(k) / De Novo file', cost: 0 },

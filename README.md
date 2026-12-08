@@ -217,9 +217,65 @@ The dashboard panel (and `node --experimental-strip-types src/main.ts highlights
 
 Each row opens to *why it's here* (who bought, how much, when), *why this call* (close vs the buyer's average entry, the 20/50-day averages, the 90-day range), *what would change the call* (the price levels that would end or confirm the setup), links, and a **Research** button that pulls recent headlines, the company's SEC filings and a short AI read of the business catalyst and main risk (cached 24 h).
 
-These are chart-reading rules, not a backtested strategy: nothing here alerts or trades.
+These are chart-reading rules. Nothing here alerts or trades; the paper portfolio below is how they are tested.
 
 **Form 4 history.** The live Form 4 bot only sees filings from when it started. To rank insider buys from before that, run `node --experimental-strip-types src/main.ts backfill form4 90` once: it reads every Form 4 in EDGAR's daily indexes (about 1,000 a day, ~5 minutes per day of history at ~4 requests/second), newest first, through the same filters as the live bot. It is resumable, and stored buys are scored but never alerted.
+
+## Recommended buys: the paper portfolio (`src/bots/picks.ts`, `src/strategy.ts`)
+
+A running record of the **Buy candidates**, started on 2026-12-08, so their value can be judged with real prices rather than claimed.
+Paper only: nothing is ever traded.
+
+* **When it buys and sells:** after every ranking refresh (every 30 min), during regular US market hours only. Picks are recorded at the latest
+  trade price with the date and time they were found.
+* **Sizing (the cumulative return):** 10 slots. Each new pick gets 10% of the portfolio's *current* value (or the cash left, if less), the
+  highest-ranked Buy candidates first. Cash earns nothing; 0.1% costs on each side. The cumulative return is portfolio value ÷ 100 − 1, so gains
+  compound and idle cash counts against it, and it is shown against SPY over the same days. Per-pick gains (entry → now, or entry → sale) are
+  listed separately.
+* **Sell rule** (`picks.exit`): the first of a 15% trailing stop from the highest close since entry, or 20 trading days held. A sold stock
+  can be bought again after 10 trading days (`picks.cooldownDays`). An insider *sale* (Form 4 code S) in a held stock is flagged on the pick and on
+  Telegram, but does not sell it (untested).
+* **Telegram:** one message per check that buys or sells (what, at what price, why, the gain), and the morning brief below.
+
+`node --experimental-strip-types src/main.ts picks` lists the portfolio; the dashboard panel shows it with both equity curves.
+
+### How the sell rule was chosen (`strategy`)
+
+`node --experimental-strip-types src/main.ts strategy [--start 2025-03-01]` replays the Candidate rankings for every trading day using only
+filings public by that day (filed date ≤ day) and prices up to that close, through the same code as the live ranking. It then runs the portfolio above
+for 2,880 sell rules: every mix of stop-loss, trailing stop, profit target, maximum hold, a close under the 20/50-day average, and selling when a stock
+leaves the buy list, with or without a minimum rank to buy. Results: `data/strategy-backtest-<date>.json`, and the dashboard.
+
+2025-03-03 → 2026-12-08 (446 trading days), SPY +24.2%:
+
+| Rule | Total | 1st / 2nd half | Max drop | Trades |
+|---|---|---|---|---|
+| **15% trailing stop · max 20 trading days** (chosen) | +46.2% | +29% / +13% | 16.8% | 234 |
+| hold 60 trading days | +10.3% | +10% / 0% | 20.9% | 70 |
+| hold, never sell | +12.7% | +13% / −0.7% | 12.8% | — |
+| stop −12% · trail 15% · max 60 days (first draft) | −7.6% | +2% / −10% | 21.5% | 112 |
+
+What held up across the grid, and what did not:
+* Selling on a close under the 20- or 50-day average, or when a stock left the buy list, lost money in nearly every combination (whipsaw).
+* Without those, short holds were the consistently better family: median +18.8% at 20 trading days vs −2.7% at 60. Within it, a 15% trailing stop
+  was the best-supported setting (8 of its 12 variants beat SPY).
+* **Caveats.** The rule was chosen on the same history it is scored on. Choosing on the first half alone picked a rule that then lost 16% in the
+  second half, so the grid's best result is optimistic. Held without a sell rule, the picks trailed SPY. Most of the history is House trades,
+  because Form 4 history starts in September 2026. Polymarket whale flow is not in the history, delisted stocks have no prices, and fills are at the
+  close. The live record is the real test; re-run `strategy` as history grows.
+
+## Morning brief, track record and health
+
+* **Morning brief** (`digest`, 08:00 machine time, weekdays): picks performance vs SPY with each open pick's gain, the last day's buys and sales,
+  the top 10 Buy candidates as a copy-ready line plus what entered or left it, the last day's alerts, the track record, and any health problem.
+  Preview without sending: `node --experimental-strip-types src/main.ts brief`.
+* **Alert track record** (dashboard + brief): every stock alert actually sent, from the first close after it, to date and after 5/20/60 sessions, raw and
+  vs SPY, by source and score band. Backfilled history is excluded. The `backtest` command also reports copy-on-disclosure returns by score band.
+* **Health** (`health`): a source with no successful poll in 3× its interval (at least 60 min), or a whale stream down 15+ min, gets one Telegram
+  notice and a red chip on the dashboard, and another when it recovers.
+* **Alert routing** (`alerts`, both off by default): `digestOnlySources` sends those sources' alerts to the morning brief instead of Telegram;
+  `groupWindowSeconds` holds stock alerts so same-ticker alerts from separate passes share one message (alerts from one pass are always combined).
+  As of December 2026 about 1–2 alerts a day are sent, and none of them would have merged under a 5-minute window, so both stay off.
 
 ## FDA early signals: device clearances before the market notices (unvalidated)
 
@@ -298,9 +354,10 @@ None of this is investment advice.
 ```
 config/app.json          non-secret settings          .env            secrets (gitignored)
 src/main.ts              CLI                          src/pipeline.ts bots → convergence → brief, scheduler
-src/bots/                form4 · congress · whales · convergence · brief
+src/bots/                form4 · congress · whales · convergence · brief · dips · highlights · picks · daily (brief + health)
+src/strategy.ts          picks rules + sell-rule backtest  src/trackRecord.ts  alerts sent vs SPY
 src/data/                sec (ticker/SIC) · sectors · committees · prices
-src/lib/                 http (rate-limited) · llm (gpt-6-luna) · xml · zip
+src/lib/                 http (rate-limited) · llm (gpt-6-luna) · xml · zip · telegram
 src/cappz/server.ts      CAPPZ paid agent             src/digest.ts   the sold product
 src/dashboard/           live desk (state API, SSE, single-file page)
 src/backfill.ts          historical House PTRs        src/backtest.ts copy vs dip-and-turn returns
