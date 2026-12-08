@@ -44,7 +44,7 @@ interface Score { total: number; thirds: number[]; dd: number; trades: number; w
 export async function runStrategyLab(ctx: Ctx, opts: { start: string; fresh?: boolean }) {
   const { days, ser, spy } = await loadReplay(ctx, opts.start, !!opts.fresh);
   const cal = spy.dates;
-  const base: Rules = { ...DEFAULT_RULES, ...(ctx.cfg.picks ?? {}), entry: { minScore: 0 } } as Rules;
+  const base: Rules = { ...DEFAULT_RULES, ...(ctx.cfg.picks ?? {}), entry: { ...DEFAULT_RULES.entry, ...(ctx.cfg.picks?.entry ?? {}) } } as Rules; // exits are tested with the configured entry
   const configured = base;
   const never: Rules = { ...base, cooldownDays: DEFAULT_RULES.cooldownDays, exit: NEVER };
 
@@ -132,8 +132,8 @@ export async function runStrategyLab(ctx: Ctx, opts: { start: string; fresh?: bo
 }
 
 /** The point-in-time replay is the slow part (minutes): cache it for 12 h. */
-async function loadReplay(ctx: Ctx, start: string, fresh: boolean): Promise<{ days: DayRank[]; ser: Map<string, Series>; spy: Series }> {
-  const file = join(ctx.cfg.dataDir, `strategy-replay-${start}.json`);
+export async function loadReplay(ctx: Ctx, start: string, fresh: boolean): Promise<{ days: DayRank[]; ser: Map<string, Series>; spy: Series }> {
+  const file = join(ctx.cfg.dataDir, `strategy-replay-v2-${start}.json`); // v2: opens + filing dates
   if (!fresh && existsSync(file) && Date.now() - statSync(file).mtimeMs < 12 * 3_600_000) {
     const j = JSON.parse(readFileSync(file, 'utf8')) as { days: DayRank[]; bars: Record<string, Bar[]>; spy: Bar[] };
     ctx.log(`lab: using cached replay (${j.days.length} days, ${Object.keys(j.bars).length} tickers)`);

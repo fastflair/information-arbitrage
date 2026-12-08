@@ -165,7 +165,8 @@
     "sources": [
       "form4",
       "house",
-      "senate"
+      "senate",
+      "fda"
     ],
     "minOriginalScore": 0
   },
@@ -302,7 +303,10 @@
     "costBps": 10,
     "cooldownDays": 10,
     "entry": {
-      "minScore": 0
+      "minScore": 0,
+      "timing": "nextOpen",
+      "delay": 1,
+      "maxChasePct": 0
     },
     "exit": {
       "stopPct": null,
@@ -323,6 +327,7 @@
   },
   "alerts": {
     "digestOnlySources": [],
-    "groupWindowSeconds": 0
+    "groupWindowSeconds": 0,
+    "buyAlertAt": "entry"
   }
 }

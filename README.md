@@ -228,6 +228,9 @@ Paper only: nothing is ever traded.
 
 * **When it buys and sells:** after every ranking refresh (every 30 min), during regular US market hours only. Picks are recorded at the latest
   trade price with the date and time they were found.
+* **Entry rule** (`picks.entry`): a stock's *day 0* is the first session it ranks as a Buy candidate. It is bought at the open two sessions later,
+  only if it is still a candidate and its day-1 close is not above its day-0 close (it did not run). Waiting means the entry never depends on
+  what time of day the filing appeared. `picks.entry: { "minScore": 0 }` alone restores buying as soon as a stock appears.
 * **Sizing (the cumulative return):** 10 slots. Each new pick gets 10% of the portfolio's *current* value (or the cash left, if less), the
   highest-ranked Buy candidates first. Cash earns nothing; 0.1% costs on each side. The cumulative return is portfolio value ÷ 100 − 1, so gains
   compound and idle cash counts against it, and it is shown against SPY over the same days. Per-pick gains (entry → now, or entry → sale) are
@@ -235,9 +238,40 @@ Paper only: nothing is ever traded.
 * **Sell rule** (`picks.exit`): the first of a 15% trailing stop from the highest close since entry, or 20 trading days held. A sold stock
   can be bought again after 10 trading days (`picks.cooldownDays`). An insider *sale* (Form 4 code S) in a held stock is flagged on the pick and on
   Telegram, but does not sell it (untested).
-* **Telegram:** one message per check that buys or sells (what, at what price, why, the gain), and the morning brief below.
+* **Telegram buy alerts come at entry, not at filing** (`alerts.buyAlertAt: "entry"`). A stock buy filing (Form 4, House, Senate, dip setup,
+  FDA clearance) is not pushed when it arrives: it is recorded, shown on the dashboard and summarised in the morning brief. When stocks meet the
+  entry rule, one consolidated **🟢 BUY SIGNAL** message lists them all: price, rank and setup, the day they became candidates, why (the buyers or
+  the FDA clearance), and whether the paper portfolio bought them. Sales by the portfolio go in the same message.
+* **No repeats after a restart.** Everything is in the database: day 0 of each candidate (kv `picks:watch`), the sessions the bot ran
+  (`picks:checked`), every buy signal sent (table `buy_signals`), and every pick bought and sold (`picks`). A stock leaves the watch list only after
+  a whole session in which the bot ran and never saw it, so downtime does not reset it. A stock is not announced again within 10 sessions
+  (`picks.cooldownDays`) of its last signal. Only the first run after this feature ships sends one large message: every stock that already
+  qualifies. The dashboard lists the signals sent, with the price then and now. Sells, Polymarket and other non-stock alerts are still sent as they arrive. `"filing"` restores alerts on arrival.
+* **FDA clearances are ranked like insider buys** (`dips.sources` includes `fda`), so a cleared company whose stock is falling is passed over,
+  like any other candidate in a downtrend. Polymarket whale flow names no stock: it only adds up to 20 rank points to a company named in the market.
 
 `node --experimental-strip-types src/main.ts picks` lists the portfolio; the dashboard panel shows it with both equity curves.
+
+### How the entry rule was chosen (`strategy entry`)
+
+`node --experimental-strip-types src/main.ts strategy entry [--fresh]` tests when to buy, with the same keep-only-if-it-helps method as the
+`strategy lab` below, and the 15% trailing stop / 20-session exit. Results: `data/entry-lab-<date>.json`.
+
+**Same-day buying was overstated.** The backtest used to buy at the close of the day a filing appeared. Filed dates carry no time, and many
+Form 4s are filed after the bell, so that close often could not have been bought. Buying the same picks at the **next open** instead made **0%**,
+against +46.1% at the same-day close: most of the old result came from the overnight move after the filing.
+
+Tried, alone and in combination (2025-03-03 → 2026-12-08, next-open baseline 0%, SPY +24.1%):
+* **Wait on the list 1–3 sessions: helps.** Waiting 1 session made +17.5%; 2 made +4.5%; 3 made +13.2%; 10 made −1.7%.
+* **Wait 1 session and skip it if it rose (kept): +41.6%** (+36.4% on the first 60%, +8.6% on the last 40%). With a 2% or 5% allowance:
+  +2.5% / +10%.
+* Only fresh filings (≤ 0–10 sessions old): −18% to −6%. Buying a 2–6% pullback: −11% to −1%. Up-day, down-day, above 20-day, RSI > 50
+  confirmations: −14% to −4%. Rank ≥ 80–90: −10% to −8%.
+* Rank top 3/5, RSI < 50, MACD > 0, close above the 5-day: small or uneven gains, not kept.
+
+**Honest check:** built on the first 60% only, the search chose the same wait-1, skip-if-up rule (filled at the next close). On the last 40%,
+which it never saw, that rule made +3.9%, against −15% for buying at the next open and +10.3% for SPY. The waiting rule is a real improvement
+over buying straight away, but the picks have not beaten SPY in that period.
 
 ### How the sell rule was chosen (`strategy`)
 
@@ -259,6 +293,8 @@ What held up across the grid, and what did not:
 * Selling on a close under the 20- or 50-day average, or when a stock left the buy list, lost money in nearly every combination (whipsaw).
 * Without those, short holds were the consistently better family: median +18.8% at 20 trading days vs −2.7% at 60. Within it, a 15% trailing stop
   was the best-supported setting (8 of its 12 variants beat SPY).
+* **With the new entry rule** the 15% trailing stop / 20 sessions still holds. Adding a 2×ATR trailing stop made +66.5%, but 1.5× and 2.5× made
+  +36.6% and +16.7%, and it added nothing on the first 60%: a lucky spike, not kept.
 * **Caveats.** The rule was chosen on the same history it is scored on. Choosing on the first half alone picked a rule that then lost 16% in the
   second half, so the grid's best result is optimistic. Held without a sell rule, the picks trailed SPY. Most of the history is House trades,
   because Form 4 history starts in September 2026. Polymarket whale flow is not in the history, delisted stocks have no prices, and fills are at the

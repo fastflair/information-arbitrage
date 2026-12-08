@@ -309,6 +309,7 @@
     </div>
     <div class="pk-sec">Open picks</div><div class="scroll" style="max-height:420px" id="pkOpen"></div>
     <div class="pk-sec">Sold picks</div><div class="scroll" style="max-height:360px" id="pkClosed"></div>
+    <div class="pk-sec">Buy signals sent</div><div class="scroll" style="max-height:360px" id="pkSignals"></div>
   </section>
   <section class="card span-12">
     <h2>Alert track record <span class="sub" id="trSub">how the alerts you were sent have done since</span></h2>
@@ -1044,7 +1045,7 @@ function renderPicks(s) {
   const P = s.picks;
   if (!P) return;
   const ex = P.rules.exit, sm = P.summary;
-  $('pkSub').textContent = `${P.rules.maxPositions} slots · ${P.rules.positionPct}% of the portfolio each · sell rule: ${P.describe} · ${P.started ? `started ${dayTxt(P.started.day)}` : 'starts at the next market-hours check'} · paper only`;
+  $('pkSub').textContent = `${P.rules.maxPositions} slots · ${P.rules.positionPct}% of the portfolio each · buy: ${P.describeEntry || 'when it appears'} · sell: ${P.describe} · ${P.started ? `started ${dayTxt(P.started.day)}` : 'starts at the next market-hours check'} · paper only`;
   const openTickers = P.open.map((p) => p.ticker.replace(/\.(?=[A-Z]$)/, '-')).join(',');
   const cb = el('button', { class: 'tog', disabled: !openTickers || null, title: openTickers || 'No open picks', onclick: async (e) => { const ok = await copyText(openTickers); e.target.textContent = ok ? '✓ Copied' : 'Copy failed'; setTimeout(() => (e.target.textContent = 'Copy open picks'), 1600); } }, 'Copy open picks');
   $('pkTools').replaceChildren(cb);
@@ -1081,6 +1082,13 @@ function renderPicks(s) {
     el('tbody', {}, P.closed.map((p) => el('tr', {}, tick(p), el('td', { class: 'mute' }, dayTxt(p.found_at)), el('td', { class: 'num' }, money2(p.entry_price)), el('td', { class: 'mute' }, dayTxt(p.exit_date)), el('td', { class: 'num' }, money2(p.exit_price)),
       el('td', { class: 'num', style: `color:var(${tone(p.ret)});font-weight:600` }, sgn(p.ret)), el('td', { class: 'num' }, String(p.days)), el('td', { class: 'mute' }, p.exit_reason)))))
     : el('div', { class: 'empty' }, 'No picks sold yet. Each sale is listed here with its gain.'));
+  const nowPx = new Map((s.highlights?.list ?? []).map((h) => [h.ticker, h.shape?.last]));
+  $('pkSignals').replaceChildren((P.signals ?? []).length ? el('table', {}, th([['Stock'], ['Signal'], ['Candidate since'], ['Price', 1], ['Now', 1], ['Since signal', 1], ['Rank', 1], ['Setup'], ['Portfolio']]),
+    el('tbody', {}, P.signals.map((g) => { const px = nowPx.get(g.ticker), ch = px && g.price ? px / g.price - 1 : null;
+      return el('tr', {}, el('td', {}, el('b', {}, `$${g.ticker}`)), el('td', { class: 'mute' }, dayTxt(g.at)), el('td', { class: 'mute' }, dayTxt(g.day0)), el('td', { class: 'num' }, g.price ? money2(g.price) : '—'),
+        el('td', { class: 'num' }, px ? money2(px) : '—'), el('td', { class: 'num', style: ch === null ? '' : `color:var(${tone(ch)});font-weight:600` }, ch === null ? '—' : sgn(ch)),
+        el('td', { class: 'num' }, String(g.score ?? '')), el('td', { class: 'mute' }, g.setup ?? ''), el('td', { class: 'mute' }, g.bought ? 'bought' : 'not bought')); })))
+    : el('div', { class: 'empty' }, 'Each Telegram BUY SIGNAL is kept here: the stock, when, the price then and since.'));
 
   if (bt) {
     const c = bt.chosen, row = (label, m, strong) => el('tr', {}, el('td', { style: strong ? 'font-weight:600' : '' }, label), el('td', { class: 'num' }, `${m.totalPct}%`), el('td', { class: 'num' }, `${m.firstHalfPct}% / ${m.secondHalfPct}%`), el('td', { class: 'num' }, `${m.maxDrawdownPct}%`), el('td', { class: 'num' }, fmt(m.trades)), el('td', { class: 'num' }, `${m.winRatePct}%`));
@@ -1088,7 +1096,7 @@ function renderPicks(s) {
     $('pkBt').replaceChildren(el('table', {}, th([['Sell rule (backtest)'], ['Total', 1], ['1st / 2nd half', 1], ['Max drop', 1], ['Trades', 1], ['Win', 1]]),
       el('tbody', {}, row(`Chosen: ${c.describe}`, c, true), ...Object.entries(bt.baselines).filter(([k]) => !k.startsWith('configured')).map(([k, m]) => row(k, m)),
         el('tr', {}, el('td', {}, 'SPY, same days'), el('td', { class: 'num' }, `${c.spyPct}%`), el('td', { class: 'num' }, `${c.spyFirstHalfPct}% / ${c.spySecondHalfPct}%`), el('td', {}), el('td', {}), el('td', {})))),
-      el('p', { class: 'pk-note' }, `${fmt(bt.combos)} sell rules replayed on ${dayTxt(bt.start)} → ${dayTxt(bt.end)} rankings (filings public by each day only). Selling on a close under the 20/50-day average, or when a stock left the buy list, lost money in nearly every combination. `,
+      el('p', { class: 'pk-note' }, `${fmt(bt.combos)} sell rules replayed on ${dayTxt(bt.start)} → ${dayTxt(bt.end)} rankings (filings public by each day only), bought by the entry rule (${c.entryDescribe ?? 'as found'}). Buying at the close of the filing day looks better but is often not tradable (many filings come after the bell). `,
         fam ? `Without those, a short hold was the consistently better family: median ${fam['20'].median}% at 20 trading days (${fam['20'].beatSpy}% of variants beat SPY) vs ${fam['60'].median}% at 60 and ${fam.none.median}% held indefinitely. ` : '',
         'Caveats: the rule was picked on the same history it is scored on', wf ? ` (the best rule on the first half alone made ${wf.firstHalfPct}%, then ${wf.secondHalfPct}% in the second half vs SPY ${wf.spySecondHalfPct}%)` : '',
         '; held without a sell rule the picks trailed SPY; and most history is House trades (Form 4 only since Sep 2026). Treat the live record as the real test.'));

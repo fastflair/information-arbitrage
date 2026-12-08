@@ -12,6 +12,7 @@
  *   backtest [--sources house,senate,form4] [--min-score N]   copy-on-disclosure vs dip-and-turn returns
  *   picks                   the paper portfolio of recommended buys (open and closed)
  *   brief                   preview the morning Telegram brief (prints; sends nothing)
+ *   strategy entry [--fresh] test when to buy (delays, pullbacks, freshness, confirmations); keep only what adds profit
  *   strategy lab [--fresh]  try every exit idea; keep only what adds profit (cached replay; honest 60/40 check)
  *   strategy [--start YYYY-MM-DD]   backtest the picks portfolio: replay rankings day by day, grid-search the sell rule
  *   mm quote <slug>         one Avellaneda–Stoikov quote on a live Polymarket market
@@ -29,6 +30,7 @@ import { backfillForm4, backfillHouse } from './backfill.ts';
 import { runBacktest } from './backtest.ts';
 import { runStrategyBacktest } from './strategy.ts';
 import { runStrategyLab } from './strategyLab.ts';
+import { runEntryLab } from './entryLab.ts';
 import { picksView } from './bots/picks.ts';
 import { buildMorningBrief } from './bots/daily.ts';
 import { startDashboard } from './dashboard/server.ts';
@@ -121,6 +123,26 @@ switch (cmd) {
     console.log(await buildMorningBrief(ctx, false)); // preview only: nothing is sent
     break;
   case 'strategy': {
+    if (args[0] === 'entry') {
+      const L = await runEntryLab(ctx, { start: flag('start', '2025-03-01'), fresh: args.includes('--fresh') });
+      const sc = (s: any) => `${String(s.total).padStart(6)}%  thirds ${s.thirds.map((x: number) => `${x}%`).join(' / ')}  maxDD ${s.dd}%  trades ${s.trades}  win ${s.win}%`;
+      console.log(`\n${L.start} → ${L.end} · ${L.tradingDays} sessions · exit: ${L.exit} · SPY ${L.spy}%`);
+      console.log(`same-day close (optimistic): ${sc(L.sameDayClose)}\nbaseline, next open:         ${sc(L.baseline)}\n`);
+      console.log('── each idea alone, on top of the baseline (✓ = passes the keep rule) ──');
+      for (const a of L.alone) console.log(`${a.dim.padEnd(16)} ${a.change.padEnd(36)} ${String(a.total).padStart(6)}% ${a.helps ? '✓' : ' '}  thirds ${a.thirds.join('% / ')}%  trades ${a.trades}`);
+      console.log('\n── greedy build ──');
+      for (const l of L.greedy.log as any[]) console.log(l.kept ? `round ${l.round}: KEEP ${l.kept}  ${l.from}% → ${l.to}% (thirds ${l.thirds.join('% / ')}%)` : `round ${l.round}: nothing else passes (best tried: ${l.bestTried.slice(0, 3).map((t: any) => `${t.change} ${t.total}%`).join(', ')})`);
+      console.log(`RESULT: ${L.greedy.rule}\n        ${sc(L.greedy)}`);
+      console.log(`under other exits (baseline → greedy): ${L.otherExits.map((o) => `${o.exit} ${o.baseline}% → ${o.greedy}%`).join(' · ')}`);
+      const h = L.holdout;
+      console.log(`\n── honest check: built on the first 60%, scored on ${h.from} → ${h.to} (unseen) ──\nchosen on train: ${h.chosenOnTrain}`);
+      console.log(`  unseen 40%: chosen ${h.chosen.total}% | full-history greedy ${h.fullGreedy.total}% | baseline ${h.baseline.total}% | same-day close ${h.sameDay.total}% | SPY ${h.spy}%`);
+      const R = L.random;
+      console.log(`\n── ${R.n} random combinations (≥ 30 trades) ── median ${R.median}%, ${R.beatBaseline} beat the baseline · median on the unseen 40%: ${R.medianTest}%`);
+      for (const x of R.top) console.log(`${String(x.total).padStart(6)}%  unseen ${String(x.test).padStart(6)}% (rank ${x.testRank})  ${x.rule}`);
+      console.log(`best on the first 60% alone: ${R.bestOnTrain.rule}: ${R.bestOnTrain.train}% then ${R.bestOnTrain.test}% unseen`);
+      break;
+    }
     if (args[0] === 'lab') {
       const L = await runStrategyLab(ctx, { start: flag('start', '2025-03-01'), fresh: args.includes('--fresh') });
       const sc = (s: any) => `${String(s.total).padStart(6)}%  thirds ${s.thirds.map((x: number) => `${x}%`).join(' / ')}  maxDD ${s.dd}%  trades ${s.trades}  win ${s.win}%`;

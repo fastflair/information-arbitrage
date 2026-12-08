@@ -100,13 +100,17 @@ export function groupByTicker(hits: Scored[]): Scored[][] {
 }
 
 /**
- * Deliver alerts. `alerts.digestOnlySources` sends those sources to the morning brief instead of Telegram;
+ * Deliver alerts. Stock buy filings wait for the entry rule (see `atEntry`). `alerts.digestOnlySources` sends those sources to the morning brief instead of Telegram;
  * `alerts.groupWindowSeconds` > 0 holds stock alerts that long (persisted, so a restart does not drop them) so
  * same-ticker alerts from separate passes travel together. Both are off by default.
  */
 export async function sendBriefs(ctx: Ctx, hits: Scored[]): Promise<number> {
   const a = ctx.cfg.alerts ?? {}, digestOnly = new Set(a.digestOnlySources ?? []), win = a.groupWindowSeconds ?? 0;
-  const toDigest = hits.filter((s) => digestOnly.has(s.source));
+  // alerts.buyAlertAt 'entry' (default): a stock BUY filing is not pushed when it arrives; the consolidated BUY SIGNAL from the
+  // picks bot is sent when the entry rule is met, and the filing goes to the morning brief. 'filing' = the old behaviour.
+  const atEntry = (a.buyAlertAt ?? 'entry') === 'entry' && ctx.cfg.picks?.enabled !== false;
+  const quiet = (s: Scored) => digestOnly.has(s.source) || (atEntry && !!s.ticker && s.side === 'buy' && ['form4', 'house', 'senate', 'dip', 'fda'].includes(s.source));
+  const toDigest = hits.filter(quiet);
   if (toDigest.length) {
     const held = ctx.db.kvGet<Array<Record<string, unknown>>>('digest:held') ?? [];
     for (const s of toDigest) {
@@ -117,7 +121,7 @@ export async function sendBriefs(ctx: Ctx, hits: Scored[]): Promise<number> {
     ctx.db.kvSet('digest:held', held.slice(-200));
     ctx.log(`brief: ${toDigest.length} alert(s) held for the morning brief`);
   }
-  let now = hits.filter((s) => !digestOnly.has(s.source));
+  let now = hits.filter((s) => !quiet(s));
   if (win > 0) {
     const held = ctx.db.kvGet<Array<{ id: string; ticker: string; until: number }>>('alerts:held') ?? [];
     for (const s of now) if (s.ticker && !held.some((h) => h.id === s.id)) held.push({ id: s.id, ticker: s.ticker.toUpperCase(), until: Date.now() + win * 1000 });

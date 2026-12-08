@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DEFAULT_RULES, computeIndicators, exitReason, series, simulate, stepDay, type PortState, type Quote, type Rules } from '../src/strategy.ts';
+import { DEFAULT_RULES, computeIndicators, entryFilter, exitReason, series, simulate, stepDay, type PortState, type Quote, type Rules } from '../src/strategy.ts';
 import { forwardFrom } from '../src/trackRecord.ts';
 import { healthIssues } from '../src/bots/daily.ts';
 import { etClock } from '../src/bots/picks.ts';
@@ -107,4 +107,20 @@ test('new exits: ATR chandelier, breakeven, not working, 2-close SMA confirm, MA
   assert.match(exitReason({ entryPrice: 100, peak: 110 }, qi(104, { sma10: 105, pclose: 104.5, psma10: 105 }), 5, true, rule({ trend: 'sma10', trendConfirm: 2 }))!, /2 closes/);
   assert.match(exitReason({ entryPrice: 100, peak: 110 }, qi(104, { int10: -0.1 }), 5, true, rule({ macd: 'int10' }))!, /integral/);
   assert.match(exitReason({ entryPrice: 100, peak: 110 }, qi(104, { prsi: 72, rsi: 69 }), 1, true, rule({ rsi: 'drop70' }))!, /RSI/);
+});
+
+test('entry timing: next open fills at the following open; delay and pullback gate entries', () => {
+  const bars = [100, 102, 99, 104, 106, 103, 108].map((c, i) => ({ date: `2026-02-0${i + 1}`, close: c, low: c, open: c - 1 }));
+  const ser = new Map([['AAA', series(bars)]]), cal = bars.map((b) => b.date);
+  const days = cal.map((date) => ({ date, candidates: [{ ticker: 'AAA', score: 90, setup: 'uptrend', filed: '2026-02-01' }], buy: ['AAA'] }));
+  const rules = (entry: Partial<Rules['entry']>): Rules => ({ ...DEFAULT_RULES, maxPositions: 1, positionPct: 100, costBps: 0, entry: { minScore: 0, ...entry }, exit: rule({}) });
+  const entryOf = (e: Partial<Rules['entry']>) => { const s = simulate(days, ser, rules(e), cal); return s.open[0] ? [s.open[0].entryDate, s.open[0].entryPrice] : null; };
+  assert.deepEqual(entryOf({}), ['2026-02-01', 100]);                       // same-day close
+  assert.deepEqual(entryOf({ timing: 'nextOpen' }), ['2026-02-02', 101]);    // next session's open
+  assert.deepEqual(entryOf({ timing: 'nextClose' }), ['2026-02-02', 102]);
+  assert.deepEqual(entryOf({ delay: 3 }), ['2026-02-04', 104]);
+  assert.deepEqual(entryOf({ pullbackPct: 1 }), ['2026-02-03', 99]);         // first close ≥ 1% under day 0's 100
+  assert.equal(entryOf({ maxAge: 0, delay: 1 }), null);                      // filing too old by then
+  const q = (t: string) => ({ close: 100, ma20: null, ma50: null });
+  assert.equal(entryFilter(days[0], 0, new Map([['AAA', 0]]), new Map([['AAA', 100]]), { minScore: 0, topN: 1 }, q, cal, 0).length, 1);
 });

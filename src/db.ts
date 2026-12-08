@@ -34,6 +34,9 @@ CREATE TABLE IF NOT EXISTS picks (id INTEGER PRIMARY KEY AUTOINCREMENT, ticker T
   shares REAL NOT NULL, cost REAL NOT NULL, peak REAL NOT NULL, score INTEGER, setup TEXT, why TEXT, status TEXT NOT NULL DEFAULT 'open',
   exit_at TEXT, exit_date TEXT, exit_price REAL, exit_reason TEXT, ret REAL, days INTEGER, last_price REAL, last_at TEXT, notes TEXT NOT NULL DEFAULT '[]');
 CREATE INDEX IF NOT EXISTS picks_status ON picks (status, ticker);
+CREATE TABLE IF NOT EXISTS buy_signals (id INTEGER PRIMARY KEY AUTOINCREMENT, ticker TEXT NOT NULL, day0 TEXT NOT NULL, session TEXT NOT NULL, at TEXT NOT NULL,
+  price REAL, score INTEGER, setup TEXT, why TEXT, bought INTEGER NOT NULL DEFAULT 0);
+CREATE INDEX IF NOT EXISTS buy_signals_ticker ON buy_signals (ticker, at);
 CREATE TABLE IF NOT EXISTS pick_nav (day TEXT PRIMARY KEY, value REAL NOT NULL, cash REAL NOT NULL, spy REAL, positions INTEGER NOT NULL, at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS mm_fills (id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT, market TEXT, token_id TEXT, outcome TEXT, side TEXT, price REAL, size REAL);
 `;

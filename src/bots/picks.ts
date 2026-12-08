@@ -3,14 +3,19 @@
  *
  * After every ranking refresh (the dip bot, every 30 min), during regular US market hours only:
  *   sell  any open pick whose exit rule fires on the latest price (rule: config `picks.exit`, chosen by `strategy` backtest)
- *   buy   the highest-ranked "Buy candidate" stocks into free slots (10 slots, 10% of the portfolio each)
+ *   buy   the highest-ranked "Buy candidate" stocks into free slots (10 slots, 10% of the portfolio each), when the entry rule
+ *         (config `picks.entry`, chosen by `strategy entry`) allows: e.g. wait one session on the list, skip if it rose, buy next open.
+ *         Day 0 = the session a stock first ranks as a buy (kv picks:watch). A stock starts over only after a whole session in which
+ *         this bot ran and never saw it (kv picks:checked), so downtime or a restart never resets the list.
+ * Buy alert: one Telegram message per check listing the stocks that newly meet the entry rule. Every alert is kept in the
+ *   buy_signals table; a stock is not announced again within `cooldownDays` sessions of its last alert.
  * Prices are recorded as found (the latest trade), so "% gain" is entry → now for open picks and entry → exit for sold ones.
  * The rules are the same code as the backtest (src/strategy.ts stepDay). Paper only: nothing is ever traded.
  */
 import type { Ctx } from '../context.ts';
-import { currentPrice, dailyHistory } from '../data/prices.ts';
+import { currentPrice, dailyHistory, type Bar } from '../data/prices.ts';
 import type { Highlight } from './highlights.ts';
-import { DEFAULT_RULES, computeIndicators, describeExit, stepDay, type Candidate, type PortState, type Position, type Quote, type Rules } from '../strategy.ts';
+import { DEFAULT_RULES, computeIndicators, describeEntry, describeExit, entryFilter, stepDay, type Candidate, type PortState, type Position, type Quote, type Rules } from '../strategy.ts';
 import { sendTelegram } from '../lib/telegram.ts';
 
 export const picksRules = (ctx: Ctx): Rules => {
@@ -53,6 +58,38 @@ async function liveQuote(ticker: string, today: string, withInd: boolean): Promi
   return { close, ma20: ind.sma20, ma50: ind.sma50, ind };
 }
 
+type Watch = Record<string, { day0: string; lastSeen: string; firstPrice: number | null }>;
+
+/**
+ * Pure-ish: the candidates the entry rule allows today. The decision is made on the decision session's close (today's
+ * live price for timing 'close'; the previous session's close for 'nextOpen' / 'nextClose', bought at today's price).
+ */
+async function allowedEntries(candidates: Candidate[], buyNow: Set<string>, watch: Watch, r: Rules, sessions: string[], today: string, livePrice: (t: string) => number | null): Promise<Candidate[]> {
+  const e = r.entry, timing = e.timing ?? 'close';
+  const plain = timing === 'close' && !e.delay && e.window == null && e.maxAge == null && !e.pullbackPct && e.maxChasePct == null && (e.confirm ?? 'none') === 'none' && !e.topN;
+  if (plain) return candidates;
+  const decision = timing === 'close' ? today : sessions.filter((d) => d < today).at(-1);
+  if (!decision) return [];
+  const cal = sessions.includes(today) ? sessions : [...sessions, today], idx = new Map(cal.map((d, i) => [d, i]));
+  const n = idx.get(decision)!;
+  const start = new Map<string, number>(), anchor = new Map<string, number>(), quotes = new Map<string, Quote | null>();
+  for (const c of candidates) {
+    const w = watch[c.ticker];
+    if (!w) continue;
+    start.set(c.ticker, idx.get(w.day0) ?? cal.findIndex((d) => d >= w.day0));
+    const bars = (await dailyHistory(c.ticker, new Date(Date.now() - 200 * 86_400_000).toISOString().slice(0, 10)).catch(() => [])).filter((b) => b.date < today);
+    const live = livePrice(c.ticker);
+    const upTo: Bar[] = timing === 'close' ? (live ? [...bars, { date: today, close: live, high: live, low: live }] : bars) : bars.filter((b) => b.date <= decision);
+    const a = upTo.find((b) => b.date === w.day0)?.close ?? w.firstPrice;
+    if (a) anchor.set(c.ticker, a);
+    const last = upTo.at(-1);
+    if (!last || last.date !== decision) { quotes.set(c.ticker, null); continue; }
+    const ind = computeIndicators(upTo).at(-1)!;
+    quotes.set(c.ticker, { close: last.close, ma20: ind.sma20, ma50: ind.sma50, ind });
+  }
+  return entryFilter({ date: decision, candidates: candidates.filter((c) => buyNow.has(c.ticker)), buy: [...buyNow] }, n, start, anchor, e, (t) => quotes.get(t) ?? null, cal, n);
+}
+
 export async function runPicks(ctx: Ctx, highlights: Highlight[], at = new Date()): Promise<void> {
   if (ctx.cfg.picks?.enabled === false) return;
   const { db, log } = ctx, r = picksRules(ctx), clock = etClock(at), today = clock.day, now = at.toISOString();
@@ -66,13 +103,32 @@ export async function runPicks(ctx: Ctx, highlights: Highlight[], at = new Date(
   const st: PortState = { cash: kv.cash, start: kv.start, closed: [], lastExit: kv.lastExit,
     positions: rows.map((p) => ({ ticker: p.ticker, entryDate: p.entry_date, entryPrice: p.entry_price, shares: p.shares, cost: p.cost, peak: p.peak, score: p.score, setup: p.setup, why: p.why ?? undefined })) };
   const buys = highlights.filter((h) => h.assessment === 'buy');
-  const candidates: Candidate[] = buys.slice(0, 40).map((h) => ({ ticker: h.ticker, score: h.score, setup: h.setup, why: h.why }));
+  let candidates: Candidate[] = buys.slice(0, 40).map((h) => ({ ticker: h.ticker, score: h.score, setup: h.setup, why: h.why, filed: h.buys.map((b) => b.filed ?? b.date).sort().at(-1) }));
+  // Day 0 bookkeeping: the session each stock first ranked as a buy (before the open it still belongs to the previous session).
+  const sessions = (await dailyHistory('SPY', new Date(Date.now() - 60 * 86_400_000).toISOString().slice(0, 10))).map((b) => b.date).filter((d) => d < today);
+  if (clock.tradingDay && clock.minutes >= 9 * 60 + 30) sessions.push(today);
+  const session = sessions.at(-1) ?? today;
+  const watch = db.kvGet<Watch>('picks:watch') ?? {};
+  const checked = [...new Set([...(db.kvGet<string[]>('picks:checked') ?? []), session])].sort().slice(-30);
+  db.kvSet('picks:checked', checked);
+  if (buys.length) { // an empty list is almost always a failed refresh: leave the watch list alone
+    const seen = new Set(buys.map((h) => h.ticker));
+    for (const t of Object.keys(watch)) if (!seen.has(t) && checked.some((d) => d > watch[t].lastSeen && d < session)) delete watch[t];
+    for (const h of buys) watch[h.ticker] = watch[h.ticker] ? { ...watch[h.ticker], lastSeen: session } : { day0: session, lastSeen: session, firstPrice: h.shape?.last ?? null };
+    db.kvSet('picks:watch', watch);
+  }
   const e = r.exit, needMa = e.trend !== 'none' || (e.macd ?? 'none') !== 'none' || (e.rsi ?? 'none') !== 'none' || !!e.atrTrail;
   const quotes = new Map<string, Quote | null>();
   for (const p of st.positions) quotes.set(p.ticker, await liveQuote(p.ticker, today, needMa));
   if (clock.open) for (const c of candidates.slice(0, r.maxPositions * 3)) if (!quotes.has(c.ticker)) quotes.set(c.ticker, await liveQuote(c.ticker, today, false));
   const quote = (t: string) => quotes.get(t) ?? null;
+  if (clock.open) {
+    candidates = await allowedEntries(candidates, new Set(buys.map((h) => h.ticker)), watch, r, sessions, today, (t) => quote(t)?.close ?? null);
+    if ((r.entry.timing ?? 'close') === 'nextClose' && clock.minutes < 15 * 60 + 30) candidates = []; // 'next close': buy late in the session
+    for (const c of candidates.slice(0, r.maxPositions)) if (!quotes.has(c.ticker)) quotes.set(c.ticker, await liveQuote(c.ticker, today, false));
+  }
 
+  const heldBefore = new Set(st.positions.map((p) => p.ticker));
   let opened: Position[] = [], closed: ReturnType<typeof stepDay>['closed'] = [];
   if (clock.open) {
     const earliest = [today, ...st.positions.map((p) => p.entryDate), ...Object.values(st.lastExit)].sort()[0];
@@ -96,16 +152,42 @@ export async function runPicks(ctx: Ctx, highlights: Highlight[], at = new Date(
     .run(today, value, st.cash, spy, st.positions.length, now); // one point per session (weekend marks would add flat days)
   db.kvSet('picks:state', { ...kv, cash: st.cash, lastExit: st.lastExit });
 
-  if (opened.length || closed.length) {
+  // The buy alert: one message for every stock that meets the entry rule at this check (each announced once per run on the list).
+  const lastSignal = db.raw.prepare('SELECT day0, session FROM buy_signals WHERE ticker = ? ORDER BY at DESC LIMIT 1');
+  const since = (d: string) => sessions.filter((x) => x > d).length + (sessions.length && d < sessions[0] ? 99 : 0);
+  const fresh = clock.open ? candidates.filter((c) => {
+    if (heldBefore.has(c.ticker)) return false;
+    const last = lastSignal.get(c.ticker) as { day0: string; session: string } | undefined;
+    return !last || (last.day0 !== watch[c.ticker]?.day0 && since(last.session) >= r.cooldownDays);
+  }) : [];
+  const boughtSet = new Set(opened.map((p) => p.ticker));
+  for (const c of fresh)
+    db.raw.prepare('INSERT INTO buy_signals (ticker, day0, session, at, price, score, setup, why, bought) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(c.ticker, watch[c.ticker]?.day0 ?? session, session, now, quote(c.ticker)?.close ?? null, c.score, c.setup, c.why ?? null, boughtSet.has(c.ticker) ? 1 : 0);
+  if (fresh.length || closed.length) {
     const spyRet = kv.startSpy && spy ? ` (SPY ${pct(spy / kv.startSpy - 1)})` : '';
-    const lines = [
-      `📈 PICKS · ${opened.length ? `${opened.length} bought` : ''}${opened.length && closed.length ? ', ' : ''}${closed.length ? `${closed.length} sold` : ''} · portfolio ${pct(value / kv.start - 1)} since ${kv.startDay}${spyRet}`,
-      ...closed.map((c) => `SELL $${c.ticker} at $${c.exitPrice.toFixed(2)} · ${pct(c.ret)} in ${c.days} trading days · ${c.reason}`),
-      ...opened.map((p) => `BUY $${p.ticker} at $${p.entryPrice.toFixed(2)} · rank ${p.score} ${p.setup} · ${Math.round((p.cost / value) * 100)}% of portfolio`),
-      `Open (${st.positions.length}/${r.maxPositions}): ${st.positions.map((p) => p.ticker).join(',') || '—'}`,
-    ];
+    const byT = new Map(buys.map((h) => [h.ticker, h])), boughtNow = new Map(opened.map((p) => [p.ticker, p]));
+    const usdTxt = (b: Highlight['buys'][number]) => (b.usdMin ? ` $${b.usdMin >= 1e6 ? `${(b.usdMin / 1e6).toFixed(1)}M` : `${Math.round(b.usdMin / 1e3)}K`}${b.usdMax && b.usdMax !== b.usdMin ? `–${b.usdMax >= 1e6 ? `${(b.usdMax / 1e6).toFixed(1)}M` : `${Math.round(b.usdMax / 1e3)}K`}` : ''}` : '');
+    const shown = fresh.slice(0, 12), lines: string[] = [];
+    if (fresh.length) {
+      lines.push(`🟢 BUY SIGNAL · ${fresh.length} stock${fresh.length > 1 ? 's' : ''} met the entry rule (${describeEntry(r.entry)})`);
+      for (const c of shown) {
+        const h = byT.get(c.ticker), p = boughtNow.get(c.ticker), px = quote(c.ticker)?.close ?? h?.shape.last;
+        lines.push('', `$${c.ticker}${h ? ` ${h.company}` : ''} · ${px ? `$${px.toFixed(2)}` : ''} · rank ${c.score} ${c.setup}${watch[c.ticker] ? ` · a buy candidate since ${watch[c.ticker].day0}` : ''}`);
+        if (h) {
+          const who = (x: Highlight['buys'][number]) => { const names = x.actor.split(' & '), role = (x.role ?? '').split(' / ')[0];
+            return `${names[0].slice(0, 40)}${names.length > 1 ? ` +${names.length - 1} co-filer${names.length > 2 ? 's' : ''}` : ''}${role ? ` (${role})` : ''}`; };
+          const b = h.buys.slice(0, 2).map((x) => x.source === 'fda' ? `FDA clearance${x.role ? ` (${x.role})` : ''} ${x.date}` : `${who(x)} bought${usdTxt(x)} ${x.date}${x.filed ? `, filed ${x.filed}` : ''}`);
+          lines.push(`  Why: ${b.join(' · ')}${h.buys.length > 2 ? ` · +${h.buys.length - 2} more` : ''}`);
+        }
+        lines.push(`  Paper portfolio: ${p ? `BOUGHT at $${p.entryPrice.toFixed(2)} (${Math.round((p.cost / value) * 100)}%)` : st.positions.length >= r.maxPositions ? `not bought (${r.maxPositions}/${r.maxPositions} slots full)` : 'not bought (re-buy cooldown or no cash)'}`);
+      }
+      if (fresh.length > shown.length) lines.push('', `…and ${fresh.length - shown.length} more: ${fresh.slice(shown.length).map((c) => c.ticker).join(',')}`);
+    }
+    if (closed.length) lines.push(...(lines.length ? [''] : []), ...closed.map((c) => `🔴 SELL $${c.ticker} at $${c.exitPrice.toFixed(2)} · ${pct(c.ret)} in ${c.days} trading days · ${c.reason}`));
+    lines.push('', `📈 Paper portfolio ${pct(value / kv.start - 1)} since ${kv.startDay}${spyRet} · open (${st.positions.length}/${r.maxPositions}): ${st.positions.map((p) => p.ticker).join(',') || '—'}`);
     await sendTelegram(ctx, lines.join('\n'));
-    db.emit('picks', { opened: opened.map((p) => p.ticker), closed: closed.map((c) => c.ticker) });
+    db.emit('picks', { opened: opened.map((p) => p.ticker), closed: closed.map((c) => c.ticker), signals: fresh.map((c) => c.ticker) });
   }
   log(`picks: ${st.positions.length}/${r.maxPositions} open, ${opened.length} bought, ${closed.length} sold, value ${pct(value / kv.start - 1)}${clock.open ? '' : ' (market closed: marks only)'}`);
 }
@@ -137,12 +219,13 @@ export function picksView(ctx: Ctx) {
   const wins = closed.filter((p) => (p.ret ?? 0) > 0).length;
   const bt = db.kvGet<Record<string, any>>('strategy:backtest');
   return {
-    started: kv ? { at: kv.startedAt, day: kv.startDay } : null, rules: r, describe: describeExit(r.exit),
+    started: kv ? { at: kv.startedAt, day: kv.startDay } : null, rules: r, describe: describeExit(r.exit), describeEntry: describeEntry(r.entry),
     summary: {
       valuePct: value / (kv?.start ?? 100) - 1, spyPct: kv?.startSpy && last?.spy ? last.spy / kv.startSpy - 1 : null, cash: kv ? (last?.cash ?? kv.cash) / value : 1,
       open: open.length, maxPositions: r.maxPositions, closed: closed.length, winRate: closed.length ? wins / closed.length : null,
       avgClosed: closed.length ? avg(closed.map((p) => p.ret ?? 0)) : null, avgOpen: open.length ? avg(open.map((p) => p.gain)) : null,
     },
+    signals: db.raw.prepare('SELECT ticker, day0, session, at, price, score, setup, bought FROM buy_signals ORDER BY at DESC LIMIT 100').all(),
     open, closed, nav: nav.map((n) => ({ d: n.day, v: n.value, spy: kv?.startSpy && n.spy ? (n.spy / kv.startSpy) * 100 : null })),
     backtest: bt ? { at: bt.generatedAt, start: bt.start, end: bt.end, chosen: bt.chosen, baselines: bt.baselines, curve: bt.curve, families: bt.families, cleanByHold: bt.cleanByHold, walkForward: bt.walkForward, top: (bt.top ?? []).slice(0, 5), combos: bt.combos, qualifying: bt.qualifying, exitReasons: bt.exitReasons } : null,
   };

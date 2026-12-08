@@ -34,14 +34,36 @@ export interface ExitRule {
   /** After this many sessions, sell if not above the entry price. */
   notWorkingDays?: number | null;
 }
-export interface Rules { maxPositions: number; positionPct: number; costBps: number; cooldownDays: number; entry: { minScore: number }; exit: ExitRule }
+/**
+ * When to buy a Buy candidate. Days count sessions on the buy list (day 0 = the first session it ranks as a buy, which is
+ * never before its filing is public). Every option defaults to "buy on day 0".
+ */
+export interface EntryRule {
+  minScore: number;
+  /** 'close' = that session's close (optimistic for filings made after the bell); 'nextOpen' / 'nextClose' = the following session. */
+  timing?: 'close' | 'nextOpen' | 'nextClose';
+  /** Sessions on the buy list before buying. */
+  delay?: number;
+  /** Buy only within this many sessions of becoming eligible (after `delay`); null = any time while it stays a buy. */
+  window?: number | null;
+  /** Newest buy filing public at most this many sessions ago. */
+  maxAge?: number | null;
+  /** Buy only once the close is at least this % below its close on day 0 (a pullback). */
+  pullbackPct?: number | null;
+  /** Skip if the close is more than this % above its close on day 0 (no chasing). */
+  maxChasePct?: number | null;
+  confirm?: 'none' | 'upDay' | 'downDay' | 'aboveSma5' | 'belowSma5' | 'aboveSma20' | 'rsiUnder50' | 'rsiOver50' | 'macdUp';
+  /** Only the top N ranked candidates of the day. */
+  topN?: number | null;
+}
+export interface Rules { maxPositions: number; positionPct: number; costBps: number; cooldownDays: number; entry: EntryRule; exit: ExitRule }
 /** Indicators for one session (null until enough history). `p*` = the previous session's value. */
 export interface Ind { sma5: number | null; sma10: number | null; sma20: number | null; sma50: number | null; pclose: number | null; psma5: number | null; psma10: number | null; psma20: number | null; psma50: number | null;
   hist: number | null; int5: number | null; int10: number | null; rsi: number | null; prsi: number | null; atr: number | null }
 export interface Quote { close: number; ma20: number | null; ma50: number | null; ind?: Ind }
 export interface Position { ticker: string; entryDate: string; entryPrice: number; shares: number; cost: number; peak: number; score: number; setup: string; why?: string }
 export interface Closed extends Position { exitDate: string; exitPrice: number; reason: string; ret: number; days: number }
-export interface Candidate { ticker: string; score: number; setup: string; why?: string }
+export interface Candidate { ticker: string; score: number; setup: string; why?: string; /** newest buy filing's public date */ filed?: string }
 export interface PortState { cash: number; start: number; positions: Position[]; closed: Closed[]; lastExit: Record<string, string> }
 
 export const DEFAULT_RULES: Rules = {
@@ -50,6 +72,14 @@ export const DEFAULT_RULES: Rules = {
 };
 
 const TREND_N: Record<Trend, string> = { none: '', sma5: '5', sma10: '10', ma20: '20', ma50: '50' };
+export const describeEntry = (e: EntryRule) => [
+  e.minScore ? `score ≥ ${e.minScore}` : '', e.topN ? `top ${e.topN} only` : '', e.maxAge != null ? `filing ≤ ${e.maxAge} sessions old` : '',
+  e.delay ? `wait ${e.delay} session${e.delay > 1 ? 's' : ''}` : '', e.window != null ? `within ${e.window} session${e.window === 1 ? '' : 's'}` : '',
+  e.pullbackPct ? `after a ${e.pullbackPct}% pullback` : '', e.maxChasePct != null ? `skip if ${e.maxChasePct}%+ above day-0 price` : '',
+  e.confirm && e.confirm !== 'none' ? ({ upDay: 'on an up day', downDay: 'on a down day', aboveSma5: 'close above 5-day avg', belowSma5: 'close below 5-day avg', aboveSma20: 'close above 20-day avg', rsiUnder50: 'RSI < 50', rsiOver50: 'RSI > 50', macdUp: 'MACD histogram > 0' } as const)[e.confirm] : '',
+  ({ close: 'buy at that close', nextOpen: 'buy at next open', nextClose: 'buy at next close' } as const)[e.timing ?? 'close'],
+].filter(Boolean).join(' · ');
+
 export const describeExit = (r: ExitRule) => [
   r.stopPct !== null ? `stop −${r.stopPct}%` : '', r.trailPct !== null ? `trailing stop ${r.trailPct}%` : '', r.atrTrail ? `trail ${r.atrTrail}×ATR` : '',
   r.breakevenPct ? `breakeven after +${r.breakevenPct}%` : '', r.takePct !== null ? `target +${r.takePct}%` : '',
@@ -125,7 +155,7 @@ export const portfolioValue = (st: PortState, quote: (t: string) => Quote | null
  * Mutates `st`; returns what changed.
  */
 export function stepDay(st: PortState, date: string, quote: (t: string) => Quote | null, candidates: Candidate[], buySet: Set<string>, r: Rules,
-  tradingDays: (a: string, b: string) => number, opts: { allowEntries?: boolean } = {}): { opened: Position[]; closed: Closed[]; value: number } {
+  tradingDays: (a: string, b: string) => number, opts: { allowEntries?: boolean; entryPrice?: (t: string) => number | null } = {}): { opened: Position[]; closed: Closed[]; value: number } {
   const cost = r.costBps / 10_000, opened: Position[] = [], closed: Closed[] = [];
   for (const p of [...st.positions]) {
     const q = quote(p.ticker);
@@ -146,9 +176,10 @@ export function stepDay(st: PortState, date: string, quote: (t: string) => Quote
       if (last && tradingDays(last, date) < r.cooldownDays) continue;
       const q = quote(c.ticker);
       if (!q) continue;
+      const px = opts.entryPrice?.(c.ticker) ?? q.close;
       const target = portfolioValue(st, quote) * r.positionPct / 100, alloc = Math.min(st.cash, target);
       if (alloc < target * 0.5) break; // out of cash
-      const p: Position = { ticker: c.ticker, entryDate: date, entryPrice: q.close, shares: (alloc * (1 - cost)) / q.close, cost: alloc, peak: q.close, score: c.score, setup: c.setup, why: c.why };
+      const p: Position = { ticker: c.ticker, entryDate: date, entryPrice: px, shares: (alloc * (1 - cost)) / px, cost: alloc, peak: Math.max(px, q.close), score: c.score, setup: c.setup, why: c.why };
       st.cash -= alloc; st.positions.push(p); opened.push(p);
     }
   }
@@ -207,7 +238,7 @@ export async function replayRankings(ctx: Ctx, start: string, log = ctx.log): Pr
     }
     ranked.sort(byRank);
     const buys = ranked.filter((h) => h.assessment === 'buy');
-    days.push({ date: d, candidates: buys.slice(0, 40).map((h) => ({ ticker: h.ticker, score: h.score, setup: h.setup })), buy: buys.map((h) => h.ticker) });
+    days.push({ date: d, candidates: buys.slice(0, 40).map((h) => ({ ticker: h.ticker, score: h.score, setup: h.setup, filed: h.buys.map((b) => b.filed ?? b.date).sort().at(-1) })), buy: buys.map((h) => h.ticker) });
     if (n % 50 === 0) log(`strategy: ranked ${n + 1}/${cal.length} days (${d}: ${buys.length} buy candidates)`);
   }
   return { days, series: ser, spy };
@@ -215,19 +246,63 @@ export async function replayRankings(ctx: Ctx, start: string, log = ctx.log): Pr
 
 export interface SimResult { rules: Rules; value: number[]; trades: Closed[]; open: Position[]; exposure: number }
 
+/** Index of the first calendar session on or after `date` (a filing on a weekend counts from Monday). */
+function sessionAtOrAfter(cal: string[], date: string): number {
+  let lo = 0, hi = cal.length; while (lo < hi) { const m = (lo + hi) >> 1; if (cal[m] < date) lo = m + 1; else hi = m; } return lo;
+}
+
+/** Pure: which of the day's candidates the entry rule allows, in rank order. `start` = each ticker's day 0 (index into `days`). */
+export function entryFilter(day: DayRank, n: number, start: Map<string, number>, anchor: Map<string, number>, e: EntryRule, quote: (t: string) => Quote | null, cal: string[], calPos: number): Candidate[] {
+  const out: Candidate[] = [];
+  for (const [i, c] of day.candidates.entries()) {
+    if (e.topN && i >= e.topN) break;
+    const listDays = n - (start.get(c.ticker) ?? n), delay = e.delay ?? 0;
+    if (listDays < delay || (e.window != null && listDays > delay + e.window)) continue;
+    if (e.maxAge != null && c.filed && calPos - sessionAtOrAfter(cal, c.filed) > e.maxAge) continue;
+    const q = quote(c.ticker), a = anchor.get(c.ticker);
+    if (!q) continue;
+    if (e.pullbackPct && !(a && q.close <= a * (1 - e.pullbackPct / 100))) continue;
+    if (e.maxChasePct != null && a && q.close > a * (1 + e.maxChasePct / 100)) continue;
+    const x = q.ind, cf = e.confirm ?? 'none';
+    if (cf !== 'none') {
+      if (!x) continue;
+      const ok = cf === 'upDay' ? x.pclose != null && q.close > x.pclose : cf === 'downDay' ? x.pclose != null && q.close < x.pclose
+        : cf === 'aboveSma5' ? x.sma5 != null && q.close > x.sma5 : cf === 'belowSma5' ? x.sma5 != null && q.close < x.sma5 : cf === 'aboveSma20' ? x.sma20 != null && q.close > x.sma20
+        : cf === 'rsiUnder50' ? x.rsi != null && x.rsi < 50 : cf === 'rsiOver50' ? x.rsi != null && x.rsi > 50 : x.hist != null && x.hist > 0;
+      if (!ok) continue;
+    }
+    out.push(c);
+  }
+  return out;
+}
+
 export function simulate(days: DayRank[], ser: Map<string, Series>, r: Rules, calendar: string[]): SimResult {
   const st: PortState = { cash: 100, start: 100, positions: [], closed: [], lastExit: {} };
   const pos = new Map(calendar.map((d, i) => [d, i]));
   const tradingDays = (a: string, b: string) => (pos.get(b) ?? 0) - (pos.get(a) ?? 0);
   const value: number[] = [];
+  const e = r.entry, timing = e.timing ?? 'close';
+  const start = new Map<string, number>(), anchor = new Map<string, number>();
+  let prevBuy = new Set<string>(), pending: Candidate[] = [];
   let invested = 0;
-  for (const day of days) {
+  for (const [n, day] of days.entries()) {
     const quote = (t: string): Quote | null => {
       const s = ser.get(t); if (!s) return null;
       const i = s.idx.get(day.date); if (i === undefined) return null;
       return { close: s.close[i], ma20: s.ma20[i], ma50: s.ma50[i], ind: s.ind[i] };
     };
-    const res = stepDay(st, day.date, quote, day.candidates, new Set(day.buy), r, tradingDays);
+    const buy = new Set(day.buy);
+    for (const t of buy) if (!prevBuy.has(t)) { start.set(t, n); const q = quote(t); if (q) anchor.set(t, q.close); else anchor.delete(t); }
+    for (const t of prevBuy) if (!buy.has(t)) { start.delete(t); anchor.delete(t); }
+    prevBuy = buy;
+    const today = entryFilter(day, n, start, anchor, e, quote, calendar, pos.get(day.date) ?? 0);
+    let res;
+    if (timing === 'close') res = stepDay(st, day.date, quote, today, buy, r, tradingDays);
+    else {
+      const openPx = (t: string) => { const s = ser.get(t), i = s?.idx.get(day.date); return s && i !== undefined ? (s.bars[i].open ?? null) : null; };
+      res = stepDay(st, day.date, quote, pending, buy, r, tradingDays, timing === 'nextOpen' ? { entryPrice: openPx } : {});
+      pending = today;
+    }
     value.push(res.value);
     invested += 1 - st.cash / Math.max(1e-9, res.value);
   }
@@ -268,20 +343,21 @@ export async function runStrategyBacktest(ctx: Ctx, opts: { start: string }) {
   const base = { ...DEFAULT_RULES, ...(ctx.cfg.picks ?? {}) } as Rules;
   const rows: Array<{ rules: Rules; m: ReturnType<typeof metrics> }> = [];
   for (const minScore of [0, 85]) for (const exit of exitGrid()) {
-    const r: Rules = { ...base, entry: { minScore }, exit };
+    const r: Rules = { ...base, entry: { ...base.entry, minScore }, exit };
     rows.push({ rules: r, m: metrics(simulate(days, ser, r, cal), days, spy) });
   }
   const ok = rows.filter((x) => x.m.trades >= 20 && x.m.firstHalfPct > 0 && x.m.secondHalfPct > 0);
   const best = [...(ok.length ? ok : rows)].sort((a, b) => b.m.totalPct - a.m.totalPct)[0];
   const byTotal = [...rows].sort((a, b) => b.m.totalPct - a.m.totalPct);
   // The dashboard shows the rule actually configured (`picks.exit`, chosen by `strategy lab`); the grid's own best is listed in `top`.
-  const configured: Rules = { ...base, entry: { minScore: 0 } };
+  const configured: Rules = base;
   const chosenSim = simulate(days, ser, configured, cal), chosenM = metrics(chosenSim, days, spy);
   const baselines = {
     'hold forever (no exit)': rows.find((x) => x.rules.entry.minScore === 0 && describeExit(x.rules.exit) === 'hold (no exit)')!.m,
     'hold 60 trading days': rows.find((x) => x.rules.entry.minScore === 0 && describeExit(x.rules.exit) === 'max 60 trading days')!.m,
-    'configured rule (config picks.exit)': metrics(simulate(days, ser, { ...base, entry: { minScore: 0 } }, cal), days, spy),
-    'stop −12% · trail 15% · max 60d (first draft)': metrics(simulate(days, ser, { ...base, exit: { stopPct: 12, trailPct: 15, takePct: null, maxHoldDays: 60, trend: 'none', onSignalLoss: false }, entry: { minScore: 0 } }, cal), days, spy),
+    'configured rule (config picks.exit)': metrics(simulate(days, ser, base, cal), days, spy),
+    'same rule, bought at the same-day close (often not tradable)': metrics(simulate(days, ser, { ...base, entry: { minScore: 0 } }, cal), days, spy),
+    'stop −12% · trail 15% · max 60d (first draft)': metrics(simulate(days, ser, { ...base, exit: { stopPct: 12, trailPct: 15, takePct: null, maxHoldDays: 60, trend: 'none', onSignalLoss: false } }, cal), days, spy),
   };
   // Robustness: the median result of every rule sharing one setting (a setting that only wins in one combination is luck).
   const med = (xs: number[]) => { const v = [...xs].sort((a, b) => a - b); return v.length ? v[Math.floor(v.length / 2)] : 0; };
@@ -307,7 +383,7 @@ export async function runStrategyBacktest(ctx: Ctx, opts: { start: string }) {
   const result = {
     generatedAt: new Date().toISOString(), start: days[0].date, end: days.at(-1)!.date, tradingDays: days.length, combos: rows.length, qualifying: ok.length,
     avgBuyCandidates: Math.round(days.reduce((a, d) => a + d.buy.length, 0) / days.length),
-    chosen: { rules: configured, describe: describeExit(configured.exit), ...chosenM }, bestInGrid: { rules: best.rules, describe: describeExit(best.rules.exit), ...best.m },
+    chosen: { rules: configured, describe: describeExit(configured.exit), entryDescribe: describeEntry(configured.entry), ...chosenM }, bestInGrid: { rules: best.rules, describe: describeExit(best.rules.exit), ...best.m },
     top: byTotal.slice(0, 15).map((x) => ({ minScore: x.rules.entry.minScore, exit: describeExit(x.rules.exit), rule: x.rules.exit, qualifies: ok.includes(x), ...x.m })),
     baselines, families, cleanByHold, walkForward,
     curve: days.filter((_, i) => i % step === 0 || i === days.length - 1).map((d) => ({ d: d.date, v: Math.round(chosenSim.value[days.indexOf(d)] * 100) / 100, spy: Math.round(spy.close[upto(spy, d.date)] / spy0 * 10_000) / 100 })),
