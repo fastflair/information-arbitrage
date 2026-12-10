@@ -12,6 +12,7 @@
 import type { Ctx } from '../context.ts';
 import type { Scored } from '../types.ts';
 import { getJson } from '../lib/http.ts';
+import { usLink } from './polyUs.ts';
 import { noiseMarket } from '../bots/whales.ts';
 import { dailyHistory } from './prices.ts';
 
@@ -58,7 +59,7 @@ interface GammaMarket { question: string; conditionId: string; clobTokenIds: str
 interface GammaEvent { title: string; slug: string; closed: boolean; volume?: number; volume1mo?: number; endDate?: string; startDate?: string; createdAt?: string; tags?: Array<{ slug?: string }>; markets?: GammaMarket[] }
 
 export interface RelatedMarket {
-  link: 'company' | 'policy'; why: string; event: string; question: string; slug: string; conditionId: string; outcome: string;
+  link: 'company' | 'policy'; why: string; event: string; question: string; slug: string; url: string; conditionId: string; outcome: string;
   oddsAtTrade: number | null; oddsAtDisclosure: number | null; oddsNow: number | null; listedAfterTrade: boolean; endDate: string | null;
   whales: { yesNet: number; noNet: number; wallets: number; since: string } | null;
 }
@@ -131,7 +132,7 @@ export async function reviewSignal(ctx: Ctx, s: Scored) {
       .all(m.conditionId, whaleSince) as Array<{ token_id: string; net: number; n: number }>;
     const net = (tok: string) => Math.round(flows.find((f) => f.token_id === tok)?.net ?? 0);
     markets.push({
-      link, why, event: e.title, question: m.question, slug: e.slug, conditionId: m.conditionId, outcome: outcomes[0] ?? 'Yes',
+      link, why, event: e.title, question: m.question, slug: e.slug, url: usLink(db, e.slug, m.question || e.title).url, conditionId: m.conditionId, outcome: outcomes[0] ?? 'Yes',
       oddsAtTrade, oddsAtDisclosure: priceAt(hist, discTs), oddsNow: hist.at(-1)?.p ?? yes, listedAfterTrade: oddsAtTrade === null, endDate: (m.endDate ?? e.endDate ?? '').slice(0, 10) || null,
       whales: flows.length ? { yesNet: net(tokens[0]), noNet: net(tokens[1] ?? ''), wallets: flows.reduce((a, f) => a + f.n, 0), since: new Date(whaleSince * 1000).toISOString().slice(0, 10) } : null,
     });

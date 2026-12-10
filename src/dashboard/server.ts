@@ -14,6 +14,7 @@ import { isWallet, walletDetail } from './wallet.ts';
 import { tagRecentMarkets } from '../data/marketTags.ts';
 import { refreshDashboardMarkets } from '../data/marketStatus.ts';
 import { refreshBestBets } from '../bots/bestBets.ts';
+import { refreshUsIndex } from '../data/polyUs.ts';
 import { reviewSignal } from '../data/relatedMarkets.ts';
 import { researchOne, researchSome } from '../bots/fdaResearch.ts';
 import { cachedResearch, researchStock } from '../bots/stockResearch.ts';
@@ -105,6 +106,9 @@ export function startDashboard(ctx: Ctx, port = ctx.cfg.dashboard?.port ?? 8788,
   // Then market status (open / ended / resolved), so finished Polymarket events leave the live panels.
   const tag = async () => { if (tagging) return; tagging = true; try { await tagRecentMarkets(ctx); await refreshDashboardMarkets(ctx); } catch { /* next pass */ } finally { tagging = false; } };
   void tag(); setInterval(tag, 60_000).unref();
+  // Polymarket US event index (links go to polymarket.us), every 30 minutes.
+  const usIndex = () => refreshUsIndex(ctx.db).catch(() => 0);
+  void usIndex(); setInterval(usIndex, 30 * 60_000).unref();
   // Best Polymarket trades: skilled wallets' open positions, every 5 minutes.
   let ranking = false;
   const best = async () => { if (ranking) return; ranking = true; try { await refreshBestBets(ctx); } catch { /* next pass */ } finally { ranking = false; } };

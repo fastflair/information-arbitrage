@@ -7,6 +7,7 @@ import type { Scored } from '../types.ts';
 import { closeOn, currentPrice } from '../data/prices.ts';
 import { getJson } from '../lib/http.ts';
 import { sendTelegram, telegramOn } from '../lib/telegram.ts';
+import { comEventSlug, usLink } from '../data/polyUs.ts';
 
 const usd = (n: number) => (n >= 1e6 ? `$${(n / 1e6).toFixed(2)}M` : n >= 1e3 ? `$${Math.round(n / 1e3)}K` : `$${Math.round(n)}`);
 const pct = (a: number, b: number) => `${b >= a ? '+' : ''}${(((b - a) / a) * 100).toFixed(1)}%`;
@@ -17,12 +18,12 @@ async function polyMid(tokenId: string): Promise<number | null> {
 
 type Prices = { now: (t: string) => Promise<number | null>; on: (t: string, d: string) => Promise<number | null>; mid: (tok: string) => Promise<number | null> };
 const LIVE: Prices = { now: currentPrice, on: closeOn, mid: polyMid };
-type Parts = { tag: string; score: number; line1: string; line2: string; line3: string; signal: string; link: string };
+type Parts = { tag: string; score: number; line1: string; line2: string; line3: string; signal: string; link: string; linkLabel: string };
 
 export async function formatBrief(s: Scored, prices: Prices = LIVE): Promise<string> {
   return single(await briefParts(s, prices));
 }
-const single = (p: Parts) => [`🔔 ${p.tag} ${p.score}/100 · ${p.line1}`, p.line2, p.line3, `Signal: ${p.signal}`, `Filing: ${p.link}`].join('\n');
+const single = (p: Parts) => [`🔔 ${p.tag} ${p.score}/100 · ${p.line1}`, p.line2, p.line3, `Signal: ${p.signal}`, `${p.linkLabel}: ${p.link}`].join('\n');
 
 async function briefParts(s: Scored, prices: Prices): Promise<Parts> {
   const kind = s.data.kind as string | undefined;
@@ -53,7 +54,7 @@ async function briefParts(s: Scored, prices: Prices): Promise<Parts> {
     line2 = `Size: ${s.usdMin === s.usdMax ? usd(s.usdMin) : `${usd(s.usdMin)}–${usd(s.usdMax)}`} on ${s.eventDate}, filed ${s.filedDate}`;
     line3 = `Entry ${entry ? `$${entry.toFixed(2)}${s.price ? '' : ' (close that day)'}` : 'n/a'} → now ${now ? `$${now.toFixed(2)}` : 'n/a'}${entry && now ? ` (${pct(entry, now)})` : ''}`;
   }
-  return { tag, score: s.score, line1, line2, line3, signal, link: s.link };
+  return { tag, score: s.score, line1, line2, line3, signal, link: s.link, linkLabel: s.source === 'whale' ? 'Polymarket US' : 'Filing' };
 }
 
 const TELEGRAM_MAX = 4096;
@@ -81,7 +82,7 @@ async function buildGroup(group: Scored[], prices: Prices): Promise<{ messages: 
   const blocks = parts.map((p, i) => [
     `${i + 1}) ${mixed ? p.tag + ' ' : ''}${p.score}/100 · ${strip(p.line1)}`,
     ...(s2 ? [] : [`   ${p.line2}`]), ...(s3 ? [] : [`   ${p.line3}`]), ...(sSig ? [] : [`   Signal: ${p.signal}`]),
-    `   Filing: ${p.link}`,
+    `   ${p.linkLabel}: ${p.link}`,
   ].join('\n'));
   const out: string[] = []; let cur = head;
   for (const b of blocks) {
@@ -105,6 +106,7 @@ export function groupByTicker(hits: Scored[]): Scored[][] {
  * same-ticker alerts from separate passes travel together. Both are off by default.
  */
 export async function sendBriefs(ctx: Ctx, hits: Scored[]): Promise<number> {
+  hits = hits.map((s) => s.source === 'whale' ? { ...s, link: usLink(ctx.db, comEventSlug(s.link), s.subject.replace(/ — [^—]*$/, '')).url } : s);
   const a = ctx.cfg.alerts ?? {}, digestOnly = new Set(a.digestOnlySources ?? []), win = a.groupWindowSeconds ?? 0;
   // alerts.buyAlertAt 'entry' (default): a stock BUY filing is not pushed when it arrives; the consolidated BUY SIGNAL from the
   // picks bot is sent when the entry rule is met, and the filing goes to the morning brief. 'filing' = the old behaviour.

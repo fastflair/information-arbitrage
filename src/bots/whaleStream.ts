@@ -11,6 +11,7 @@ import type { Ctx } from '../context.ts';
 import type { Signal } from '../types.ts';
 import { getJson } from '../lib/http.ts';
 import { DATA_API, detectWhaleSignals, loadWatchlist, noiseMarket, storeTrade, whaleSignal, type WhaleTrade } from './whales.ts';
+import { usLink } from '../data/polyUs.ts';
 
 const RTDS = 'wss://ws-live-data.polymarket.com';
 
@@ -99,7 +100,7 @@ export function startWhaleStream(ctx: Ctx, onSignals: (s: Signal[]) => Promise<v
       const t = toWhaleTrade(m.payload);
       if (watched.has(t.wallet)) {
         minuteWatched++; unflushedWatched++;
-        if (t.size * t.price >= 100) db.emit('trade', { wallet: t.wallet, name: label.get(t.wallet) ?? t.wallet.slice(0, 10), side: t.side, usd: Math.round(t.size * t.price), price: t.price, outcome: t.outcome, title: t.title, slug: t.eventSlug || t.slug });
+        if (t.size * t.price >= 100) db.emit('trade', { wallet: t.wallet, name: label.get(t.wallet) ?? t.wallet.slice(0, 10), side: t.side, usd: Math.round(t.size * t.price), price: t.price, outcome: t.outcome, title: t.title, url: usLink(db, t.eventSlug, t.title).url });
         if (storeTrade(db, t) && t.side === 'BUY') { pending.add(t.tokenId); flushTimer ??= setTimeout(flush, 2000); }
       } else if (freshCandidate(t, cfg.whales.fresh, cfg.whales.excludeSlugPrefixes)) void checkFresh(t);
     };

@@ -14,6 +14,9 @@ import type { Signal } from '../types.ts';
 import { getJson } from '../lib/http.ts';
 
 export const DATA_API = 'https://data-api.polymarket.com/v2';
+/** Path after polymarket.com/event/ that opens the exact market: event/market, or just the event when they match. */
+export const polyPath = (eventSlug?: string | null, slug?: string | null) => !eventSlug ? (slug ?? '') : slug && slug !== eventSlug ? `${eventSlug}/${slug}` : eventSlug;
+export const polyUrl = (eventSlug?: string | null, slug?: string | null) => `https://polymarket.com/event/${polyPath(eventSlug, slug)}`;
 
 export interface WhaleTrade {
   tx: string; tokenId: string; wallet: string; conditionId: string; outcome: string; side: 'BUY' | 'SELL';
@@ -306,7 +309,7 @@ export function whaleSignal(kind: 'consensus' | 'conviction' | 'fresh', id: stri
     role: kind === 'consensus' ? names.slice(0, 4).join(', ') : kind === 'conviction' ? describe(label(g.wallets[0].wallet)) : 'few prior trades',
     ticker: null, marketId: g.conditionId, subject: `${g.title} — ${g.outcome}`, side: 'buy',
     usdMin: Math.round(g.usd), usdMax: Math.round(g.usd), price: Math.round(g.avgPrice * 1000) / 1000, sector: null,
-    link: `https://polymarket.com/event/${g.eventSlug || g.slug}`,
+    link: polyUrl(g.eventSlug, g.slug),
     data: {
       kind, tokenId: g.tokenId, outcome: g.outcome, slug: g.slug,
       wallets: g.wallets.map((x) => ({ ...x, ...label(x.wallet) })),

@@ -3,6 +3,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Ctx } from '../context.ts';
 import { loadWatchlist } from '../bots/whales.ts';
+import { usLink } from '../data/polyUs.ts';
 import type { MarketCategory } from '../data/marketTags.ts';
 import { priceSource } from '../data/prices.ts';
 import { paperSummary } from '../bots/fdaPaper.ts';
@@ -11,6 +12,7 @@ import { cachedResearch } from '../bots/stockResearch.ts';
 import { BOTS, botEnabled, botIntervalMs } from '../pipeline.ts';
 import { picksView } from '../bots/picks.ts';
 import { cachedStatus, outcomeWon, phaseOf } from '../data/marketStatus.ts';
+import { signalUsUrl } from './wallet.ts';
 
 const iso = (msAgo: number) => new Date(Date.now() - msAgo).toISOString();
 export const family = (source: string) => (source === 'house' || source === 'senate' ? 'congress' : source);
@@ -26,7 +28,7 @@ export function buildState(ctx: Ctx) {
   const live = "COALESCE(json_extract(data, '$.backfill'), 0) = 0";
   const funnel = q<Record<string, any>>(`SELECT id, source, sector, score, alerted_at, ticker, subject, actor, role, usd_min, usd_max, price, detected_at, link, reasons, market_id, json_extract(data, '$.kind') kind, json_extract(data, '$.outcome') outcome
     FROM signals WHERE detected_at >= ? AND ${live} ORDER BY detected_at DESC LIMIT 700`, iso(7 * 86_400_000))
-    .map((r) => ({ id: r.id, source: r.source, family: family(r.source), kind: r.kind, sector: r.sector ?? (r.source === 'whale' ? 'prediction markets' : 'unknown'), score: r.score ?? 0, alerted: !!r.alerted_at, ticker: r.ticker, subject: r.subject, actor: r.actor, role: r.role, usdMin: r.usd_min, usdMax: r.usd_max, price: r.price, at: r.detected_at, link: r.link, marketId: r.market_id as string | null, outcome: r.outcome as string | null, reasons: JSON.parse(r.reasons ?? '[]') }));
+    .map((r) => ({ id: r.id, source: r.source, family: family(r.source), kind: r.kind, sector: r.sector ?? (r.source === 'whale' ? 'prediction markets' : 'unknown'), score: r.score ?? 0, alerted: !!r.alerted_at, ticker: r.ticker, subject: r.subject, actor: r.actor, role: r.role, usdMin: r.usd_min, usdMax: r.usd_max, price: r.price, at: r.detected_at, link: r.source === 'whale' ? signalUsUrl(ctx, r.link, r.subject) : r.link, marketId: r.market_id as string | null, outcome: r.outcome as string | null, reasons: JSON.parse(r.reasons ?? '[]') }));
 
   // Polymarket signals on markets that are over (past end date, or resolved) leave the live views for the history panel.
   const nowMs = Date.now();
@@ -64,7 +66,8 @@ export function buildState(ctx: Ctx) {
     week: { form4Scanned: counters7['form4:scanned'] ?? 0, form4Kept: counters7['form4:kept'] ?? 0, polyTrades: counters7['poly:trades'] ?? 0 },
   };
 
-  const whaleTrades = q<Record<string, any>>(`SELECT w.wallet, COALESCE(l.name, substr(w.wallet, 1, 10)) name, w.side, ROUND(w.size * w.price) usd, w.price, w.outcome, w.title, w.ts FROM whale_trades w LEFT JOIN watchlist l ON l.wallet = w.wallet WHERE w.ts >= ? ORDER BY w.ts DESC LIMIT 25`, Math.floor(Date.now() / 1000) - 3600);
+  const whaleTrades = q<Record<string, any>>(`SELECT w.wallet, COALESCE(l.name, substr(w.wallet, 1, 10)) name, w.side, ROUND(w.size * w.price) usd, w.price, w.outcome, w.title, w.ts, w.event_slug, w.slug FROM whale_trades w LEFT JOIN watchlist l ON l.wallet = w.wallet WHERE w.ts >= ? ORDER BY w.ts DESC LIMIT 25`, Math.floor(Date.now() / 1000) - 3600)
+    .map(({ event_slug, slug, ...t }) => ({ ...t, url: usLink(db, event_slug || slug, t.title).url }));
   const watchlist = loadWatchlist(db);
   const names = new Map(watchlist.map((w) => [w.wallet, w.name || w.wallet.slice(0, 10)]));
 
@@ -77,7 +80,7 @@ export function buildState(ctx: Ctx) {
     const tag = tagOf.get(t.event_slug);
     if (!tag || tag.category === 'other' || tag.shortTerm) continue;
     if (phaseOf(cachedStatus(ctx, t.condition_id), nowMs) !== 'live') continue; // market is over
-    const g = groups.get(t.token_id) ?? { tokenId: t.token_id, category: tag.category, title: t.title, outcome: t.outcome, slug: t.event_slug, buyUsd: 0, sellUsd: 0, buyShares: 0, wallets: new Set<string>(), lastTs: 0, trades: [] as any[] };
+    const g = groups.get(t.token_id) ?? { tokenId: t.token_id, category: tag.category, title: t.title, outcome: t.outcome, url: usLink(db, t.event_slug, t.title).url, buyUsd: 0, sellUsd: 0, buyShares: 0, wallets: new Set<string>(), lastTs: 0, trades: [] as any[] };
     const usdv = t.size * t.price;
     if (t.side === 'BUY') { g.buyUsd += usdv; g.buyShares += t.size; } else g.sellUsd += usdv;
     g.wallets.add(t.wallet); g.lastTs = Math.max(g.lastTs, t.ts);
@@ -120,7 +123,7 @@ export function buildState(ctx: Ctx) {
     finance: { markets: finMarkets, taggedEvents: finTagged },
     fda,
     polyCompleted: completed,
-    polyBest: db.kvGet('polybest'),
+    polyBest: (() => { const b = db.kvGet<{ list: Array<{ slug: string; title: string }> }>('polybest'); return b ? { ...b, list: b.list.map((x) => ({ ...x, url: usLink(db, x.slug, x.title).url })) } : null; })(),
     whales: { signals: liveSignals.filter((s) => s.source === 'whale').slice(0, 10), trades: whaleTrades, watchlist: watchlist.slice(0, 40).map((w) => ({ wallet: w.wallet, name: w.name, rank: w.rank, tags: w.tags, pnl: w.pnl, winRate: w.stats?.winRate ?? null, edge: w.stats?.edge ?? null, resolved: w.stats?.closed ?? null, expected: w.stats?.expectedWinRate ?? w.stats?.avgEntry ?? null, z: w.stats?.z ?? null, edgeLow: w.stats?.edgeLow ?? null, recentTrades: w.recentTrades ?? null })) },
     alerts: db.lastEvents('alert', 8),
     log: db.lastEvents('log', 40),

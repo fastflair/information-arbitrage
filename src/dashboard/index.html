@@ -374,6 +374,8 @@ const ago = (iso) => { if (!iso) return 'never'; const s = (Date.now() - Date.pa
 const fmt = (n) => (n ?? 0).toLocaleString();
 const hash = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0) / 4294967296; };
 const srcCell = (source, kind) => el('span', { class: 'src' }, el('span', { class: 'dot', style: `background:var(${FAM[famOf(source)]})` }), source === 'whale' && kind ? `whale · ${kind}` : source);
+// ↗ to the market on Polymarket for whale rows (the row's own click still selects the signal).
+const polyOpen = (x) => x.source === 'whale' && x.link ? el('a', { href: x.link, target: '_blank', rel: 'noopener noreferrer', title: 'Open on Polymarket US', 'aria-label': 'Open on Polymarket US', onclick: (e) => e.stopPropagation(), style: 'margin-left:6px;text-decoration:none' }, '↗') : null;
 const mutedWhy = (s) => { const r = (s.reasons || []).find((x) => x.startsWith('+0 not alerted: ')); return r ? r.slice(16) : null; };
 const barOf = (s) => (s.source === 'whale' ? STATE?.whaleMinScore : STATE?.minScore) ?? 80;
 const verdict = (s) => { const m = mutedWhy(s), thr = barOf(s); return s.alerted ? el('span', { class: 'badge alert' }, '▲ ALERT') : m ? el('span', { class: 'badge', title: m }, '– muted') : s.score >= thr ? el('span', { class: 'badge pass' }, '✓ ' + thr + '+') : el('span', { class: 'badge' }, 'stored'); };
@@ -744,7 +746,7 @@ $('funnelTable').addEventListener('click', (e) => {
 function renderFunnelTable(s) {
   const rows = [...s.funnel].sort((a, b) => b.score - a.score).slice(0, 300);
   $('funnelTableView').replaceChildren(el('table', {}, el('thead', {}, el('tr', {}, ['Score', 'Source', 'Sector', 'Signal', 'Size', 'Status'].map((h, i) => el('th', { class: i === 0 || i === 4 ? 'num' : '' }, h)))),
-    el('tbody', {}, rows.map((x) => el('tr', { class: 'clickable', onclick: () => select(x) }, el('td', { class: 'num' }, x.score), el('td', {}, srcCell(x.source, x.kind)), el('td', { class: 'mute' }, x.sector), el('td', {}, x.ticker ? `$${x.ticker} · ${x.actor}` : x.subject), el('td', { class: 'num' }, range(x.usdMin, x.usdMax)), el('td', {}, verdict(x)))))));
+    el('tbody', {}, rows.map((x) => el('tr', { class: 'clickable', onclick: () => select(x) }, el('td', { class: 'num' }, x.score), el('td', {}, srcCell(x.source, x.kind)), el('td', { class: 'mute' }, x.sector), el('td', {}, x.ticker ? `$${x.ticker} · ${x.actor}` : x.subject, polyOpen(x)), el('td', { class: 'num' }, range(x.usdMin, x.usdMax)), el('td', {}, verdict(x)))))));
 }
 function renderStages(s) {
   const nz = s.noise, f = s.funnel, thr = s.minScore;
@@ -769,7 +771,7 @@ function renderSelected() {
   $('selected').replaceChildren(
     el('div', { style: 'display:flex;align-items:baseline;gap:10px' }, el('div', { class: 'hero' }, String(q.score)), el('div', { class: 'hero-sub' }, `/ 100 · ${q.alerted ? '▲ alert sent' : muted ? `– muted: ${muted}` : q.score >= thr ? '✓ alert-grade' : `${thr - q.score} short of the ${thr} alert bar`}`)),
     el('div', { class: 'meter', 'aria-hidden': 'true' }, el('div', { class: 'fill', style: `width:${q.score}%;background:var(${FAM[q.fam || famOf(q.source)]})` }), el('div', { class: 'thr', style: `left:${thr}%` })),
-    el('div', { style: 'margin:10px 0 2px;font-weight:600' }, q.ticker ? `$${q.ticker} — ${q.subject}` : q.subject),
+    el('div', { style: 'margin:10px 0 2px;font-weight:600' }, q.ticker ? `$${q.ticker} — ${q.subject}` : q.source === 'whale' && q.link ? marketLink(q.subject, q.link, 200) : q.subject),
     el('div', { class: 'mute', style: 'color:var(--ink-2);font-size:12px' }, `${q.actor}${q.role ? ' · ' + q.role : ''}`),
     el('div', { style: 'color:var(--ink-2);font-size:12px;margin-bottom:10px' }, `${range(q.usdMin, q.usdMax)}${q.price != null ? ' @ ' + (q.price < 1 ? q.price.toFixed(3) : '$' + q.price.toFixed(2)) : ''} · ${q.sector} · ${ago(q.at)}`),
     el('div', {}, parts.map((p) => el('div', { class: 'bd-row' },
@@ -778,7 +780,7 @@ function renderSelected() {
       el('span', { class: 'num', style: 'text-align:right;font-variant-numeric:tabular-nums' }, (p.v > 0 ? '+' : '') + p.v)))),
     el('div', { style: 'margin-top:10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap' },
       q.ticker ? el('button', { class: 'tog', onclick: () => openReview(q.id) }, 'Review trade · related markets') : null,
-      q.link ? el('a', { href: q.link, target: '_blank', rel: 'noopener noreferrer' }, 'Official filing / market ↗') : null),
+      q.link ? el('a', { href: q.link, target: '_blank', rel: 'noopener noreferrer' }, q.source === 'whale' ? 'Open on Polymarket US ↗' : 'Official filing ↗') : null),
   );
 }
 
@@ -789,7 +791,7 @@ function renderSignalsTape(s) {
   $('signalsTape').replaceChildren(el('table', {}, el('thead', {}, el('tr', {}, el('th', {}, 'Time'), el('th', {}, 'Source'), el('th', {}, 'Signal'), el('th', { class: 'num' }, 'Size'), el('th', { class: 'num' }, 'Score'), el('th', {}, 'Verdict'))),
     el('tbody', {}, rows.map((x) => el('tr', { class: 'clickable', onclick: () => select(x) },
       el('td', { class: 'mute' }, hhmm(x.at)), el('td', {}, srcCell(x.source, x.kind)),
-      el('td', {}, x.ticker ? el('span', {}, el('b', {}, `$${x.ticker}`), ` ${x.actor}`) : (x.subject || '').slice(0, 60)),
+      el('td', {}, x.ticker ? el('span', {}, el('b', {}, `$${x.ticker}`), ` ${x.actor}`) : (x.subject || '').slice(0, 60), polyOpen(x)),
       el('td', { class: 'num' }, range(x.usdMin, x.usdMax)), el('td', { class: 'num' }, x.score), el('td', {}, verdict(x)))))));
 }
 function renderNoise(s) {
@@ -901,10 +903,10 @@ function renderWatchlist(s) {
 }
 const liveTrades = [];
 function renderTrades(s) {
-  const rows = liveTrades.length ? liveTrades : s.whales.trades.map((t) => ({ at: new Date(t.ts * 1000).toISOString(), wallet: t.wallet, name: t.name, side: t.side, usd: t.usd, price: t.price, outcome: t.outcome, title: t.title }));
+  const rows = liveTrades.length ? liveTrades : s.whales.trades.map((t) => ({ at: new Date(t.ts * 1000).toISOString(), wallet: t.wallet, name: t.name, side: t.side, usd: t.usd, price: t.price, outcome: t.outcome, title: t.title, url: t.url }));
   if (!rows.length) return $('trades').replaceChildren(el('div', { class: 'empty' }, 'No watched-wallet trades in the last hour.'));
   $('trades').replaceChildren(el('table', {}, el('tbody', {}, rows.slice(0, 30).map((t) => el('tr', t.wallet ? { class: 'clickable', title: 'Open trade history', onclick: () => openWallet(t.wallet) } : {},
-    el('td', { class: 'mute' }, hhmm(t.at)), el('td', {}, el('div', {}, el('b', {}, (t.name || '').slice(0, 16)), ` ${t.side === 'BUY' ? 'bought' : 'sold'} ${t.outcome}`), el('div', { style: 'color:var(--ink-3);font-size:11px' }, (t.title || '').slice(0, 64))),
+    el('td', { class: 'mute' }, hhmm(t.at)), el('td', {}, el('div', {}, el('b', {}, (t.name || '').slice(0, 16)), ` ${t.side === 'BUY' ? 'bought' : 'sold'} ${t.outcome}`), el('div', { style: 'color:var(--ink-3);font-size:11px' }, marketLink(t.title, t.url, 64))),
     el('td', { class: 'num' }, usd(t.usd), el('div', { style: 'color:var(--ink-3);font-size:11px' }, `@ ${Number(t.price).toFixed(2)}`)))))));
 }
 function renderBriefs(s) {
@@ -1158,12 +1160,13 @@ drawerBack.addEventListener('click', closeWallet);
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && drawer.classList.contains('open')) closeWallet(); });
 const fmtDate = (ts) => new Date(ts * 1000).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 const pct = (v) => v == null ? '—' : `${Math.round(v * 100)}%`;
-const marketLink = (title, slug, n = 70) => slug ? el('a', { href: `https://polymarket.com/event/${slug}`, target: '_blank', rel: 'noopener noreferrer' }, (title || '').slice(0, n)) : (title || '').slice(0, n);
+// Links go to Polymarket US (the server matches each market to its polymarket.us page, else a polymarket.us search).
+const marketLink = (title, url, n = 70) => url ? el('a', { href: url, target: '_blank', rel: 'noopener noreferrer', title: 'Open on Polymarket US', onclick: (e) => e.stopPropagation() }, (title || '').slice(0, n)) : (title || '').slice(0, n);
 function tradeRows(trades) {
   return trades.map((t) => el('tr', {},
     el('td', { class: 'mute', style: 'white-space:nowrap' }, fmtDate(t.ts)),
     el('td', {}, el('span', { class: t.side === 'BUY' ? 'side-buy' : 'side-sell' }, t.side === 'BUY' ? '▲ Buy' : '▼ Sell')),
-    el('td', {}, el('div', {}, marketLink(t.title, t.slug)), el('div', { style: 'color:var(--ink-3);font-size:11px' }, t.outcome)),
+    el('td', {}, el('div', {}, marketLink(t.title, t.url)), el('div', { style: 'color:var(--ink-3);font-size:11px' }, t.outcome)),
     el('td', { class: 'num' }, Number(t.price).toFixed(3)),
     el('td', { class: 'num' }, usd(t.usd))));
 }
@@ -1212,14 +1215,14 @@ async function openWallet(address) {
     d.positions.length ? el('div', { class: 'scroll', style: 'max-height:300px' }, el('table', {},
       el('thead', {}, el('tr', {}, ['Market', 'Shares', 'Avg', 'Now', 'Value', 'P&L'].map((h, i) => el('th', { class: i ? 'num' : '' }, h)))),
       el('tbody', {}, d.positions.map((p) => el('tr', {},
-        el('td', {}, el('div', {}, marketLink(p.title, p.slug, 60)), el('div', { style: 'color:var(--ink-3);font-size:11px' }, `${p.outcome}${p.endDate ? ' · ends ' + p.endDate : ''}`)),
+        el('td', {}, el('div', {}, marketLink(p.title, p.url, 60)), el('div', { style: 'color:var(--ink-3);font-size:11px' }, `${p.outcome}${p.endDate ? ' · ends ' + p.endDate : ''}`)),
         el('td', { class: 'num' }, fmt(Math.round(p.size))), el('td', { class: 'num' }, p.avgPrice.toFixed(3)), el('td', { class: 'num' }, p.price.toFixed(3)),
         el('td', { class: 'num' }, usd(p.value)),
         el('td', { class: `num ${p.pnl >= 0 ? 'pnl-pos' : 'pnl-neg'}` }, `${p.pnl >= 0 ? '+' : '−'}${usd(Math.abs(p.pnl))}`))))))
       : el('div', { class: 'empty' }, 'No open positions.'),
     el('h3', {}, 'Signals this monitor raised with this wallet'),
     d.signals.length ? el('table', {}, el('tbody', {}, d.signals.map((x) => el('tr', {},
-      el('td', { class: 'mute', style: 'white-space:nowrap' }, ago(x.at)), el('td', {}, x.kind || 'whale'), el('td', {}, (x.subject || '').slice(0, 60)),
+      el('td', { class: 'mute', style: 'white-space:nowrap' }, ago(x.at)), el('td', {}, x.kind || 'whale'), el('td', {}, x.link ? el('a', { href: x.link, target: '_blank', rel: 'noopener noreferrer', title: 'Open on Polymarket US' }, (x.subject || '').slice(0, 60)) : (x.subject || '').slice(0, 60)),
       el('td', { class: 'num' }, x.score), el('td', {}, verdict({ ...x, source: 'whale' }))))))
       : el('div', { class: 'empty' }, 'None yet.'),
     el('h3', {}, 'Trade history · newest first'),
@@ -1243,7 +1246,7 @@ function renderFinance(s) {
   for (const m of rows) {
     const open = finOpen.has(m.tokenId);
     body.append(el('tr', { class: 'clickable', tabindex: 0, 'aria-expanded': String(open), title: 'Show the trades', onclick: () => { open ? finOpen.delete(m.tokenId) : finOpen.add(m.tokenId); renderFinance(STATE); } },
-      el('td', {}, el('div', {}, marketLink(m.title, m.slug, 56)), el('div', { style: 'color:var(--ink-3);font-size:11px' }, `${m.outcome} · ${m.category} · ${m.wallets} wallet${m.wallets === 1 ? '' : 's'} · ${ago(new Date(m.lastTs * 1000).toISOString())}`)),
+      el('td', {}, el('div', {}, marketLink(m.title, m.url, 56)), el('div', { style: 'color:var(--ink-3);font-size:11px' }, `${m.outcome} · ${m.category} · ${m.wallets} wallet${m.wallets === 1 ? '' : 's'} · ${ago(new Date(m.lastTs * 1000).toISOString())}`)),
       el('td', { class: 'num' }, el('div', {}, `${m.net >= 0 ? '+' : '−'}${usd(Math.abs(m.net))}`), el('div', { style: 'color:var(--ink-3);font-size:11px' }, m.avgBuy != null ? `buy @ ${m.avgBuy.toFixed(2)}` : 'sells only'))));
     if (open) body.append(el('tr', { class: 'detail' }, el('td', { colspan: 2 }, el('table', {}, el('tbody', {}, m.trades.map((t) => el('tr', {},
       el('td', { class: 'mute', style: 'white-space:nowrap' }, fmtDate(t.ts)),
@@ -1270,12 +1273,13 @@ function renderPolyBest(s) {
   $('polyBest').replaceChildren(
     el('div', { style: 'display:flex;gap:18px;align-items:baseline;flex-wrap:wrap;margin-bottom:8px' },
       el('div', { class: 'hero', style: 'color:var(--whale)' }, `${pts(top.edgeLeft)} pts`),
-      el('div', {}, el('div', { style: 'font-weight:650;font-size:15px' }, marketLink(top.title, top.slug, 90), ' — ', el('b', {}, top.outcome)),
+      el('div', {}, el('div', { style: 'font-weight:650;font-size:15px' }, marketLink(top.title, top.url, 90), ' — ', el('b', {}, top.outcome)),
+        el('div', { style: 'margin:4px 0' }, el('a', { class: 'tog', style: 'text-decoration:none;display:inline-block', href: top.url, target: '_blank', rel: 'noopener noreferrer' }, 'Open on Polymarket US ↗')),
         el('div', { style: 'color:var(--ink-2);font-size:12px' }, `Buy ${top.outcome} at ${top.price.toFixed(3)} (they paid ${top.avgEntry.toFixed(3)}) · ${usd(top.usd)} held · ends ${ends(top.endDate)} · `, ...wallets(top)))),
     rest.length ? el('div', { class: 'scroll', style: 'max-height:220px' }, el('table', {},
       el('thead', {}, el('tr', {}, ['Market · outcome', 'Now', 'Their entry', 'Held', 'Edge left', 'Ends', 'Wallets'].map((h, i) => el('th', { class: i >= 1 && i <= 4 ? 'num' : '' }, h)))),
       el('tbody', {}, rest.map((x) => el('tr', {},
-        el('td', {}, marketLink(x.title, x.slug, 60), ' — ', x.outcome),
+        el('td', {}, marketLink(x.title, x.url, 60), ' — ', x.outcome),
         el('td', { class: 'num' }, x.price.toFixed(3)), el('td', { class: 'num' }, x.avgEntry.toFixed(3)), el('td', { class: 'num' }, usd(x.usd)),
         el('td', { class: `num ${x.edgeLeft >= 0 ? 'pnl-pos' : 'pnl-neg'}` }, pts(x.edgeLeft)),
         el('td', { class: 'mute' }, ends(x.endDate)), el('td', {}, ...wallets(x))))))) : null,
@@ -1368,7 +1372,7 @@ async function openReview(id) {
         const w = m.whales, side = w && Math.abs(w.noNet) > Math.abs(w.yesNet) ? { v: w.noNet, o: 'other side' } : { v: w?.yesNet ?? 0, o: m.outcome };
         const wTxt = !w ? '—' : `${side.v >= 0 ? '+' : '−'}${usd(Math.abs(side.v))} ${side.o}`;
         return el('tr', {},
-          el('td', {}, el('div', {}, el('span', { class: 'badge' + (m.link === 'company' ? ' co' : '') }, m.link), ' ', marketLink(m.question, m.slug, 70)),
+          el('td', {}, el('div', {}, el('span', { class: 'badge' + (m.link === 'company' ? ' co' : '') }, m.link), ' ', marketLink(m.question, m.url, 70)),
             el('div', { style: 'color:var(--ink-3);font-size:11px' }, `${m.why}${m.endDate ? ' · ends ' + m.endDate : ''}`)),
           el('td', { class: 'num' }, m.listedAfterTrade ? el('span', { title: 'Market opened after the trade date', style: 'color:var(--ink-3)' }, 'new') : oddsTxt(m.oddsAtTrade)),
           el('td', { class: 'num' }, oddsTxt(m.oddsAtDisclosure)), el('td', { class: 'num' }, oddsTxt(m.oddsNow)),
