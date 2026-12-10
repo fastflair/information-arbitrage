@@ -12,6 +12,7 @@ import type { Ctx } from '../context.ts';
 import { buildState } from './state.ts';
 import { isWallet, walletDetail } from './wallet.ts';
 import { tagRecentMarkets } from '../data/marketTags.ts';
+import { refreshDashboardMarkets } from '../data/marketStatus.ts';
 import { reviewSignal } from '../data/relatedMarkets.ts';
 import { researchOne, researchSome } from '../bots/fdaResearch.ts';
 import { cachedResearch, researchStock } from '../bots/stockResearch.ts';
@@ -100,7 +101,8 @@ export function startDashboard(ctx: Ctx, port = ctx.cfg.dashboard?.port ?? 8788,
   if (publicOnly) return; // the main instance does the background work
   // Topic tags for the stocks/crypto panel: a few free Gamma lookups per minute, only for events not seen before.
   let tagging = false;
-  const tag = async () => { if (tagging) return; tagging = true; try { await tagRecentMarkets(ctx); } catch { /* next pass */ } finally { tagging = false; } };
+  // Then market status (open / ended / resolved), so finished Polymarket events leave the live panels.
+  const tag = async () => { if (tagging) return; tagging = true; try { await tagRecentMarkets(ctx); await refreshDashboardMarkets(ctx); } catch { /* next pass */ } finally { tagging = false; } };
   void tag(); setInterval(tag, 60_000).unref();
   // FDA candidates: match stored clearances to listed companies and research two a minute in the background.
   let researching = false;

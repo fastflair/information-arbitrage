@@ -10,6 +10,7 @@ import { candidatesForState, fdaView } from '../bots/fdaResearch.ts';
 import { cachedResearch } from '../bots/stockResearch.ts';
 import { BOTS, botEnabled, botIntervalMs } from '../pipeline.ts';
 import { picksView } from '../bots/picks.ts';
+import { cachedStatus, outcomeWon, phaseOf } from '../data/marketStatus.ts';
 
 const iso = (msAgo: number) => new Date(Date.now() - msAgo).toISOString();
 export const family = (source: string) => (source === 'house' || source === 'senate' ? 'congress' : source);
@@ -23,12 +24,23 @@ export function buildState(ctx: Ctx) {
 
   // Live signals only (backfilled history would swamp the live view; it lives in the backtest).
   const live = "COALESCE(json_extract(data, '$.backfill'), 0) = 0";
-  const funnel = q<Record<string, any>>(`SELECT id, source, sector, score, alerted_at, ticker, subject, actor, role, usd_min, usd_max, price, detected_at, link, reasons, json_extract(data, '$.kind') kind
+  const funnel = q<Record<string, any>>(`SELECT id, source, sector, score, alerted_at, ticker, subject, actor, role, usd_min, usd_max, price, detected_at, link, reasons, market_id, json_extract(data, '$.kind') kind, json_extract(data, '$.outcome') outcome
     FROM signals WHERE detected_at >= ? AND ${live} ORDER BY detected_at DESC LIMIT 700`, iso(7 * 86_400_000))
-    .map((r) => ({ id: r.id, source: r.source, family: family(r.source), kind: r.kind, sector: r.sector ?? (r.source === 'whale' ? 'prediction markets' : 'unknown'), score: r.score ?? 0, alerted: !!r.alerted_at, ticker: r.ticker, subject: r.subject, actor: r.actor, role: r.role, usdMin: r.usd_min, usdMax: r.usd_max, price: r.price, at: r.detected_at, link: r.link, reasons: JSON.parse(r.reasons ?? '[]') }));
+    .map((r) => ({ id: r.id, source: r.source, family: family(r.source), kind: r.kind, sector: r.sector ?? (r.source === 'whale' ? 'prediction markets' : 'unknown'), score: r.score ?? 0, alerted: !!r.alerted_at, ticker: r.ticker, subject: r.subject, actor: r.actor, role: r.role, usdMin: r.usd_min, usdMax: r.usd_max, price: r.price, at: r.detected_at, link: r.link, marketId: r.market_id as string | null, outcome: r.outcome as string | null, reasons: JSON.parse(r.reasons ?? '[]') }));
+
+  // Polymarket signals on markets that are over (past end date, or resolved) leave the live views for the history panel.
+  const nowMs = Date.now();
+  const allSignals = funnel.map((s) => {
+    if (s.source !== 'whale') return s;
+    const st = cachedStatus(ctx, s.marketId);
+    return { ...s, phase: phaseOf(st, nowMs), endDate: st?.endDate ?? null, won: outcomeWon(st, s.outcome) };
+  });
+  const liveSignals = allSignals.filter((s) => !('phase' in s) || s.phase === 'live');
+  const completed = allSignals.filter((s) => 'phase' in s && s.phase !== 'live')
+    .sort((a: any, b: any) => (b.endDate ?? '').localeCompare(a.endDate ?? '')).slice(0, 300);
 
   const since24 = iso(86_400_000);
-  const last24 = funnel.filter((s) => s.at >= since24);
+  const last24 = allSignals.filter((s) => s.at >= since24);
   // 48 half-hour buckets, stacked by family.
   const t0 = Math.floor((Date.now() - 86_400_000) / 1_800_000) * 1_800_000;
   const timeline = Array.from({ length: 49 }, (_, i) => ({ t: new Date(t0 + i * 1_800_000).toISOString(), form4: 0, congress: 0, whale: 0, dip: 0, alerts: 0 }));
@@ -59,11 +71,12 @@ export function buildState(ctx: Ctx) {
   // Whale bets on stock, crypto and macro markets (topics from Polymarket's event tags), last 7 days, per outcome.
   const tagOf = new Map<string, { category: MarketCategory; shortTerm?: boolean }>();
   for (const r of q<{ key: string; value: string }>("SELECT key, value FROM kv WHERE key LIKE 'mtag:%'")) tagOf.set(r.key.slice(5), JSON.parse(r.value));
-  const finRows = q<Record<string, any>>(`SELECT wallet, token_id, event_slug, slug, title, outcome, side, size, price, ts FROM whale_trades WHERE ts >= ? AND event_slug <> '' ORDER BY ts DESC`, Math.floor(Date.now() / 1000) - 7 * 86_400);
+  const finRows = q<Record<string, any>>(`SELECT wallet, token_id, condition_id, event_slug, slug, title, outcome, side, size, price, ts FROM whale_trades WHERE ts >= ? AND event_slug <> '' ORDER BY ts DESC`, Math.floor(Date.now() / 1000) - 7 * 86_400);
   const groups = new Map<string, any>();
   for (const t of finRows) {
     const tag = tagOf.get(t.event_slug);
     if (!tag || tag.category === 'other' || tag.shortTerm) continue;
+    if (phaseOf(cachedStatus(ctx, t.condition_id), nowMs) !== 'live') continue; // market is over
     const g = groups.get(t.token_id) ?? { tokenId: t.token_id, category: tag.category, title: t.title, outcome: t.outcome, slug: t.event_slug, buyUsd: 0, sellUsd: 0, buyShares: 0, wallets: new Set<string>(), lastTs: 0, trades: [] as any[] };
     const usdv = t.size * t.price;
     if (t.side === 'BUY') { g.buyUsd += usdv; g.buyShares += t.size; } else g.sellUsd += usdv;
@@ -100,13 +113,14 @@ export function buildState(ctx: Ctx) {
       polyTrades: noise.poly.trades, watched: watchlist.length, llmTokens: db.tokensToday(), llmModel: ctx.llm.model,
       stream, telegram: !!(ctx.secrets.telegramToken && ctx.secrets.telegramChatId), sec: !!ctx.secrets.secUserAgent,
     },
-    funnel, timeline, heat, noise, bots,
+    funnel: liveSignals, timeline, heat, noise, bots,
     congress: funnel.filter((s) => s.family === 'congress').slice(0, 14),
     dips: funnel.filter((s) => s.source === 'dip').slice(0, 10),
     highlights: (() => { const h = db.kvGet<{ list: Array<{ ticker: string }> }>('highlights'); return h ? { ...h, list: h.list.map((x) => ({ ...x, research: cachedResearch(ctx, x.ticker) })) } : null; })(),
     finance: { markets: finMarkets, taggedEvents: finTagged },
     fda,
-    whales: { signals: funnel.filter((s) => s.source === 'whale').slice(0, 10), trades: whaleTrades, watchlist: watchlist.slice(0, 40).map((w) => ({ wallet: w.wallet, name: w.name, rank: w.rank, tags: w.tags, pnl: w.pnl, winRate: w.stats?.winRate ?? null, edge: w.stats?.edge ?? null, resolved: w.stats?.closed ?? null, expected: w.stats?.expectedWinRate ?? w.stats?.avgEntry ?? null, z: w.stats?.z ?? null, edgeLow: w.stats?.edgeLow ?? null, recentTrades: w.recentTrades ?? null })) },
+    polyCompleted: completed,
+    whales: { signals: liveSignals.filter((s) => s.source === 'whale').slice(0, 10), trades: whaleTrades, watchlist: watchlist.slice(0, 40).map((w) => ({ wallet: w.wallet, name: w.name, rank: w.rank, tags: w.tags, pnl: w.pnl, winRate: w.stats?.winRate ?? null, edge: w.stats?.edge ?? null, resolved: w.stats?.closed ?? null, expected: w.stats?.expectedWinRate ?? w.stats?.avgEntry ?? null, z: w.stats?.z ?? null, edgeLow: w.stats?.edgeLow ?? null, recentTrades: w.recentTrades ?? null })) },
     alerts: db.lastEvents('alert', 8),
     log: db.lastEvents('log', 40),
     history, backtest,
