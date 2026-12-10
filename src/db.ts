@@ -38,6 +38,10 @@ CREATE TABLE IF NOT EXISTS buy_signals (id INTEGER PRIMARY KEY AUTOINCREMENT, ti
   price REAL, score INTEGER, setup TEXT, why TEXT, bought INTEGER NOT NULL DEFAULT 0);
 CREATE INDEX IF NOT EXISTS buy_signals_ticker ON buy_signals (ticker, at);
 CREATE TABLE IF NOT EXISTS pick_nav (day TEXT PRIMARY KEY, value REAL NOT NULL, cash REAL NOT NULL, spy REAL, positions INTEGER NOT NULL, at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS poly_bets (id INTEGER PRIMARY KEY AUTOINCREMENT, token_id TEXT NOT NULL, condition_id TEXT NOT NULL, title TEXT, outcome TEXT, event_slug TEXT,
+  opened_at TEXT NOT NULL, entry REAL NOT NULL, target REAL, edge_left REAL, wallets TEXT NOT NULL DEFAULT '[]', status TEXT NOT NULL DEFAULT 'open',
+  closed_at TEXT, exit_price REAL, exit_reason TEXT, ret REAL, last_price REAL, last_at TEXT, peak REAL, held_pct INTEGER);
+CREATE INDEX IF NOT EXISTS poly_bets_status ON poly_bets (status, token_id);
 CREATE TABLE IF NOT EXISTS mm_fills (id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT, market TEXT, token_id TEXT, outcome TEXT, side TEXT, price REAL, size REAL);
 `;
 

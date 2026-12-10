@@ -1,0 +1,27 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { sellReason, shouldOpen, TRACK_DEFAULTS } from '../src/bots/polyBets.ts';
+
+const bet = { target: 0.52, wallets: [{ wallet: 'w', name: 'w', z: 4.5, shares: 76_000 }] };
+
+test('sell: skilled wallet sold more than half (a hedge counts, via net shares)', () => {
+  assert.match(sellReason(bet, 0.45, 30_000, TRACK_DEFAULTS)!, /sold: now hold 39%/);
+  assert.equal(sellReason(bet, 0.45, 75_500, TRACK_DEFAULTS), null); // small in-game trades are not an exit
+  assert.match(sellReason(bet, 0.45, -500, TRACK_DEFAULTS)!, /now hold 0%/); // flipped to the other side
+});
+
+test('sell: take profit at the target, not before; off when disabled; unknown holdings do not sell', () => {
+  assert.equal(sellReason(bet, 0.515, 76_000, TRACK_DEFAULTS), null);
+  assert.match(sellReason(bet, 0.52, 76_000, TRACK_DEFAULTS)!, /take profit/);
+  assert.equal(sellReason(bet, 0.6, 76_000, { ...TRACK_DEFAULTS, takeProfit: false }), null);
+  assert.equal(sellReason(bet, 0.4, null, TRACK_DEFAULTS), null);
+});
+
+test('open: enough edge left, not already open, not just closed, under the cap', () => {
+  const item = { tokenId: 't', edgeLeft: 0.145 };
+  assert.equal(shouldOpen(item, new Set(), new Set(), 0, TRACK_DEFAULTS), true);
+  assert.equal(shouldOpen({ ...item, edgeLeft: 0.03 }, new Set(), new Set(), 0, TRACK_DEFAULTS), false);
+  assert.equal(shouldOpen(item, new Set(['t']), new Set(), 1, TRACK_DEFAULTS), false);
+  assert.equal(shouldOpen(item, new Set(), new Set(['t']), 0, TRACK_DEFAULTS), false);
+  assert.equal(shouldOpen(item, new Set(), new Set(), 10, TRACK_DEFAULTS), false);
+});

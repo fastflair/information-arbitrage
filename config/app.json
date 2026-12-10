@@ -70,7 +70,8 @@
       "maxAvgEntry": 0.85,
       "maxWallets": 50
     },
-    "best": { "minSkill": 4, "minUsd": 1000, "minPrice": 0.05, "maxPrice": 0.92, "maxDrift": 0.15 },
+    "best": { "minSkill": 4, "minUsd": 1000, "minPrice": 0.05, "maxPrice": 0.92, "maxDrift": 0.15,
+      "track": { "enabled": true, "minEdgeLeft": 0.05, "maxOpen": 10, "reopenHours": 12, "walletExitPct": 0.5, "takeProfit": true } },
     "pinnedWallets": [],
     "blockedWallets": [],
     "windowMinutes": 15,

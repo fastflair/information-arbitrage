@@ -11,6 +11,7 @@ import { candidatesForState, fdaView } from '../bots/fdaResearch.ts';
 import { cachedResearch } from '../bots/stockResearch.ts';
 import { BOTS, botEnabled, botIntervalMs } from '../pipeline.ts';
 import { picksView } from '../bots/picks.ts';
+import { polyBetsView } from '../bots/polyBets.ts';
 import { cachedStatus, outcomeWon, phaseOf } from '../data/marketStatus.ts';
 import { signalUsUrl } from './wallet.ts';
 
@@ -123,6 +124,7 @@ export function buildState(ctx: Ctx) {
     finance: { markets: finMarkets, taggedEvents: finTagged },
     fda,
     polyCompleted: completed,
+    polyBets: polyBetsView(ctx),
     polyBest: (() => { const b = db.kvGet<{ list: Array<{ slug: string; title: string }> }>('polybest'); return b ? { ...b, list: b.list.map((x) => ({ ...x, url: usLink(db, x.slug, x.title).url })) } : null; })(),
     whales: { signals: liveSignals.filter((s) => s.source === 'whale').slice(0, 10), trades: whaleTrades, watchlist: watchlist.slice(0, 40).map((w) => ({ wallet: w.wallet, name: w.name, rank: w.rank, tags: w.tags, pnl: w.pnl, winRate: w.stats?.winRate ?? null, edge: w.stats?.edge ?? null, resolved: w.stats?.closed ?? null, expected: w.stats?.expectedWinRate ?? w.stats?.avgEntry ?? null, z: w.stats?.z ?? null, edgeLow: w.stats?.edgeLow ?? null, recentTrades: w.recentTrades ?? null })) },
     alerts: db.lastEvents('alert', 8),

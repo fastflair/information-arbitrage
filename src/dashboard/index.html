@@ -208,6 +208,14 @@
     <div id="polyBest"></div>
   </section>
 
+  <!-- Polymarket bet tracker: each Best-trade BUY alert opened as a bet, followed to a SELL alert or the result -->
+  <section class="card span-12">
+    <h2>Polymarket bets <span class="sub" id="ptSub">opened at each BUY alert · closed at the SELL alert or the result · alerts go to Telegram</span></h2>
+    <div class="pk-kpis" id="ptKpis" style="margin-bottom:8px"></div>
+    <div class="pk-sec" style="margin-top:0">Open bets</div><div class="scroll" style="max-height:300px" id="ptOpen"></div>
+    <div class="pk-sec">History</div><div class="scroll" style="max-height:300px" id="ptClosed"></div>
+  </section>
+
   <!-- Row 1 -->
   <section class="card span-3">
     <h2>Selected signal <span class="sub">click any dot or row</span></h2>
@@ -364,7 +372,7 @@ const SVGNS = 'http://www.w3.org/2000/svg';
 function sv(tag, attrs = {}, ...kids) { const n = document.createElementNS(SVGNS, tag); for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v); for (const c of kids) n.append(c instanceof Node ? c : document.createTextNode(String(c))); return n; }
 const CSS_CACHE = new Map(); // theme tokens are static; the funnel reads them every frame
 const css = (v) => { let c = CSS_CACHE.get(v); if (c === undefined) { c = getComputedStyle(document.documentElement).getPropertyValue(v).trim(); CSS_CACHE.set(v, c); } return c; };
-const FAM = { form4: '--form4', congress: '--congress', whale: '--whale', dip: '--dip', fda: '--ink-2' };
+const FAM = { form4: '--form4', congress: '--congress', whale: '--whale', dip: '--dip', fda: '--ink-2', polybet: '--whale' };
 const FAM_LABEL = { form4: 'Form 4', congress: 'Congress', whale: 'Whales', dip: 'Dip setup', fda: 'FDA clearance' };
 const famOf = (s) => (s === 'house' || s === 'senate') ? 'congress' : s;
 const usd = (n) => n == null ? '—' : n >= 1e6 ? `$${(n / 1e6).toFixed(2)}M` : n >= 1e3 ? `$${Math.round(n / 1e3)}K` : `$${Math.round(n)}`;
@@ -1286,6 +1294,39 @@ function renderPolyBest(s) {
     el('div', { style: 'color:var(--ink-3);font-size:11px;margin-top:6px' }, 'Edge left = the wallet’s proven edge (cautious estimate, points per share) minus how far the price has risen since it bought; several skilled wallets on the same side add up. Left out: hedges (both sides of a market, or two “Yes” bets in one win/draw/win event), markets where skilled wallets disagree, games already started, prices outside 5–92¢ or up 15+ points since their entry, short-term crypto/weather. Display only, not advice.'));
 }
 
+// ── Polymarket bet tracker ────────────────────────────────────────────────────────────────────────
+function renderPolyBets(s) {
+  const t = s.polyBets;
+  if (!t) return;
+  const sm = t.summary, pct = (v) => v == null ? '—' : `${v >= 0 ? '+' : '−'}${Math.abs(Math.round(v * 100))}%`, tone = (v) => v == null ? '' : v >= 0 ? 'pnl-pos' : 'pnl-neg';
+  const kpi = (label, v, sub) => el('div', { class: 'pk-kpi' }, el('div', { class: 'l' }, label), el('div', { class: 'v' }, v), sub ? el('div', { class: 's' }, sub) : null);
+  $('ptSub').textContent = t.enabled ? `opened at each BUY alert · closed at the SELL alert or the result · ${s.header.telegram ? 'alerts go to Telegram' : 'Telegram not set up: alerts print to the log'} · per $1 staked, before fees` : 'tracker off (whales.best.track.enabled)';
+  $('ptKpis').replaceChildren(
+    kpi('Open', String(t.open.length), t.open.length ? `avg ${pct(sm.openPnl / t.open.length)} now` : ''),
+    kpi('Closed', String(sm.closed), sm.closed ? `${sm.wins} won · ${sm.closed - sm.wins} lost` : ''),
+    kpi('Win rate', sm.closed ? `${Math.round((sm.wins / sm.closed) * 100)}%` : '—', 'closed bets'),
+    kpi('Avg return', pct(sm.avgRet), 'per closed bet'),
+    kpi('Total', pct(sm.totalRet), '$1 on every closed bet'));
+  const mk = (b) => el('div', {}, marketLink(b.title, b.url, 60), ' — ', el('b', {}, b.outcome));
+  const status = (b) => b.phase === 'live' ? 'before start' : b.phase === 'ended' ? 'under way' : 'resolving';
+  $('ptOpen').replaceChildren(t.open.length ? el('table', {},
+    el('thead', {}, el('tr', {}, ['Opened', 'Market · outcome', 'Entry', 'Now', 'P/L', 'Target', 'Wallet holds', 'Status'].map((h, i) => el('th', { class: i >= 2 && i <= 6 ? 'num' : '' }, h)))),
+    el('tbody', {}, t.open.map((b) => el('tr', {},
+      el('td', { class: 'mute', style: 'white-space:nowrap' }, ago(b.openedAt)), el('td', {}, mk(b)),
+      el('td', { class: 'num' }, b.entry.toFixed(3)), el('td', { class: 'num' }, b.lastPrice == null ? '—' : b.lastPrice.toFixed(3)),
+      el('td', { class: `num ${tone(b.pnl)}` }, pct(b.pnl)), el('td', { class: 'num' }, b.target == null ? '—' : b.target.toFixed(3)),
+      el('td', { class: 'num', title: b.wallets.map((w) => `${w.name}: ${fmt(w.shares)} shares at open`).join('\n') }, b.heldPct == null ? '—' : `${b.heldPct}%`),
+      el('td', { class: 'mute' }, status(b))))))
+    : el('div', { class: 'empty' }, 'No open bets. A bet opens when a Best trade with 5+ points of edge left appears (BUY alert).'));
+  $('ptClosed').replaceChildren(t.closed.length ? el('table', {},
+    el('thead', {}, el('tr', {}, ['Closed', 'Market · outcome', 'Entry', 'Exit', 'Return', 'Why'].map((h, i) => el('th', { class: i >= 2 && i <= 4 ? 'num' : '' }, h)))),
+    el('tbody', {}, t.closed.map((b) => el('tr', {},
+      el('td', { class: 'mute', style: 'white-space:nowrap' }, fmtDate(Date.parse(b.closedAt) / 1000)), el('td', {}, mk(b)),
+      el('td', { class: 'num' }, b.entry.toFixed(3)), el('td', { class: 'num' }, b.exit == null ? '—' : b.exit.toFixed(3)),
+      el('td', { class: `num ${tone(b.ret)}` }, pct(b.ret)), el('td', { class: 'mute' }, b.exitReason || '')))))
+    : el('div', { class: 'empty' }, 'No closed bets yet.'));
+}
+
 // ── completed Polymarket events: whale signals whose market ended or resolved (history, kept out of the live views) ─────
 function renderPolyCompleted(s) {
   const rows = s.polyCompleted || [];
@@ -1536,7 +1577,7 @@ async function refresh() {
     if (first) { if (tapeItems.length < 8) for (const x of s.funnel.slice(0, 16 - tapeItems.length).reverse()) tapeItems.push(tapeForSignal({ ...x })); renderTape(); }
     first = false;
     renderHeader(s); layoutFunnel(); renderStages(s); renderFunnelTable(s); renderSelected(); renderSignalsTape(s); renderNoise(s); renderHeat(s); renderTimeline(s);
-    renderCongress(s); renderAgents(s); renderWatchlist(s); renderFinance(s); renderPolyBest(s); renderPolyCompleted(s); renderFda(s); renderTrades(s); renderBriefs(s); renderLog(s); renderDips(s); renderHighlights(s); renderPicks(s); renderTrack(s); renderBacktest(s); renderCosts(s);
+    renderCongress(s); renderAgents(s); renderWatchlist(s); renderFinance(s); renderPolyBest(s); renderPolyBets(s); renderPolyCompleted(s); renderFda(s); renderTrades(s); renderBriefs(s); renderLog(s); renderDips(s); renderHighlights(s); renderPicks(s); renderTrack(s); renderBacktest(s); renderCosts(s);
   } catch (e) { console.warn('state refresh failed', e); }
 }
 refresh(); setInterval(refresh, window.PUBLIC_VIEW ? 30000 : 5000); // public visitors: a gentler refresh

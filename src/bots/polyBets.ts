@@ -1,0 +1,173 @@
+/**
+ * Polymarket bet tracker: every Best-trade recommendation is treated as a bet opened when its BUY alert goes out,
+ * at that moment's price, and followed until a SELL alert or the market resolves. BUY and SELL alerts go to
+ * Telegram (and the dashboard's alert log). Paper tracking only: nothing is ordered.
+ *
+ * Opens: a Best-trade item with edge left ≥ track.minEdgeLeft and no open bet on that outcome (and none closed in
+ *        the last track.reopenHours), at most track.maxOpen open at once.
+ * Sells (first one hit, checked every minute, game time included):
+ *   - wallet exit: the skilled wallets now hold under (1 − track.walletExitPct) of the net shares they held at open
+ *     (net = our outcome minus the other side, so a hedge counts as selling);
+ *   - take profit: price reaches the target = entry + edge left at open (the edge is used up; what remains is a
+ *     coin flip at a fair price). Off with track.takeProfit = false.
+ * Resolves: the market closes; the bet is settled at 1 (won) or 0 (lost) with a RESULT message.
+ * Return = exit / entry − 1 per $1 staked, before fees.
+ */
+import type { Ctx } from '../context.ts';
+import { getJson } from '../lib/http.ts';
+import { sendTelegram, telegramOn } from '../lib/telegram.ts';
+import { DATA_API } from './whales.ts';
+import type { BestBet } from './bestBets.ts';
+import { cachedStatus, outcomeWon, phaseOf, refreshMarketStatus } from '../data/marketStatus.ts';
+import { usLink } from '../data/polyUs.ts';
+
+export const TRACK_DEFAULTS = { enabled: true, minEdgeLeft: 0.05, maxOpen: 10, reopenHours: 12, walletExitPct: 0.5, takeProfit: true };
+type Track = typeof TRACK_DEFAULTS;
+
+export interface BetWallet { wallet: string; name: string; z: number; shares: number }
+export interface PolyBet {
+  id: number; tokenId: string; conditionId: string; title: string; outcome: string; eventSlug: string; openedAt: string;
+  entry: number; target: number | null; edgeLeft: number; wallets: BetWallet[]; status: 'open' | 'closed';
+  closedAt: string | null; exit: number | null; exitReason: string | null; ret: number | null;
+  lastPrice: number | null; lastAt: string | null; heldPct: number | null; peak: number | null;
+}
+
+const r3 = (x: number) => Math.round(x * 1000) / 1000;
+const pct = (x: number) => `${x >= 0 ? '+' : '−'}${Math.abs(Math.round(x * 100))}%`;
+const opts = (ctx: Ctx): Track => ({ ...TRACK_DEFAULTS, ...((ctx.cfg.whales as { best?: { track?: Partial<Track> } }).best?.track ?? {}) });
+
+const row = (r: Record<string, any>): PolyBet => ({
+  id: r.id, tokenId: r.token_id, conditionId: r.condition_id, title: r.title, outcome: r.outcome, eventSlug: r.event_slug, openedAt: r.opened_at,
+  entry: r.entry, target: r.target, edgeLeft: r.edge_left, wallets: JSON.parse(r.wallets ?? '[]'), status: r.status,
+  closedAt: r.closed_at, exit: r.exit_price, exitReason: r.exit_reason, ret: r.ret, lastPrice: r.last_price, lastAt: r.last_at, heldPct: r.held_pct, peak: r.peak,
+});
+export const openBets = (ctx: Ctx) => (ctx.db.raw.prepare("SELECT * FROM poly_bets WHERE status = 'open' ORDER BY opened_at DESC").all() as Array<Record<string, any>>).map(row);
+export const closedBets = (ctx: Ctx, n = 200) => (ctx.db.raw.prepare("SELECT * FROM poly_bets WHERE status = 'closed' ORDER BY closed_at DESC LIMIT ?").all(n) as Array<Record<string, any>>).map(row);
+
+/** Pure: the sell reason for an open bet now, or null. heldShares = skilled wallets' net shares now (null = unknown). */
+export function sellReason(b: Pick<PolyBet, 'target' | 'wallets'>, price: number | null, heldShares: number | null, t: Pick<Track, 'walletExitPct' | 'takeProfit'>): string | null {
+  const opened = b.wallets.reduce((s, w) => s + w.shares, 0);
+  if (heldShares !== null && opened > 0 && heldShares < opened * (1 - t.walletExitPct)) {
+    return `skilled wallet${b.wallets.length > 1 ? 's' : ''} sold: now hold ${Math.max(0, Math.round((heldShares / opened) * 100))}% of the shares held at our entry`;
+  }
+  if (t.takeProfit && b.target !== null && price !== null && price >= b.target) return `take profit: price ${price.toFixed(3)} reached the target ${b.target.toFixed(3)} (edge used up)`;
+  return null;
+}
+
+/** Pure: should a Best-trade item open a bet? */
+export function shouldOpen(item: Pick<BestBet, 'edgeLeft' | 'tokenId'>, open: Set<string>, recentlyClosed: Set<string>, openCount: number, t: Pick<Track, 'minEdgeLeft' | 'maxOpen'>): boolean {
+  return item.edgeLeft >= t.minEdgeLeft && !open.has(item.tokenId) && !recentlyClosed.has(item.tokenId) && openCount < t.maxOpen;
+}
+
+async function midpoint(tokenId: string): Promise<number | null> {
+  const j = await getJson<{ mid?: string }>(`https://clob.polymarket.com/midpoint?token_id=${tokenId}`, { retries: 1 }).catch(() => null);
+  const m = Number(j?.mid);
+  return Number.isFinite(m) && m > 0 ? m : null;
+}
+
+/** A wallet's net shares on `tokenId` in one market (our side minus the other side); null if the API failed. */
+async function netShares(wallet: string, conditionId: string, tokenId: string): Promise<number | null> {
+  const j = await getJson<{ data: Array<{ token_id: string; current_size: number }> }>(`${DATA_API}/positions?user=${wallet}&condition_id=${conditionId}&status=OPEN&sizeThreshold=0&limit=20`, { retries: 1 }).catch(() => null);
+  if (!j) return null;
+  let ours = 0, other = 0;
+  for (const p of j.data ?? []) if (p.token_id === tokenId) ours += p.current_size; else other += p.current_size;
+  return ours - other;
+}
+
+const link = (ctx: Ctx, b: Pick<PolyBet, 'eventSlug' | 'title'>) => usLink(ctx.db, b.eventSlug, b.title).url;
+const names = (b: Pick<PolyBet, 'wallets'>) => b.wallets.map((w) => `${w.name} (skill ${w.z.toFixed(1)})`).join(', ');
+
+async function alert(ctx: Ctx, kind: 'buy' | 'sell' | 'result', b: PolyBet, text: string) {
+  const ok = await sendTelegram(ctx, text);
+  ctx.db.emit('alert', { id: `polybet:${b.id}:${kind}`, source: 'polybet', score: 0, text, telegram: telegramOn(ctx) && ok });
+  ctx.log(`polybets: ${kind.toUpperCase()} ${b.title} — ${b.outcome}${telegramOn(ctx) ? (ok ? ' (Telegram)' : ' (Telegram refused)') : ''}`);
+}
+
+/** Open a bet (BUY alert unless quiet). */
+export async function openBet(ctx: Ctx, item: BestBet, at = new Date().toISOString(), quiet = false): Promise<PolyBet> {
+  const target = r3(Math.min(0.97, item.price + item.edgeLeft));
+  const wallets: BetWallet[] = item.wallets.map((w) => ({ wallet: w.wallet, name: w.name, z: w.z, shares: Math.round(w.usd / w.avgPrice) }));
+  const id = Number(ctx.db.raw.prepare(`INSERT INTO poly_bets (token_id, condition_id, title, outcome, event_slug, opened_at, entry, target, edge_left, wallets, status, last_price, last_at, peak, held_pct)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?, ?, 100)`).run(item.tokenId, item.conditionId, item.title, item.outcome, item.slug, at, item.price, target, item.edgeLeft, JSON.stringify(wallets), item.price, at, item.price).lastInsertRowid);
+  const b = openBets(ctx).find((x) => x.id === id)!;
+  if (!quiet) {
+    await alert(ctx, 'buy', b, [
+      `🟢 POLYMARKET BUY · ${item.title} — ${item.outcome}`,
+      `Buy ${item.outcome} at ${item.price.toFixed(3)} or better (skilled wallets paid ${item.avgEntry.toFixed(3)}; edge left +${Math.round(item.edgeLeft * 100)} pts)`,
+      `Held by ${names(b)} · $${Math.round(item.usd).toLocaleString()} in total`,
+      `Sell plan: take profit at ${target.toFixed(3)}, or when the wallet sells half its shares; else hold to the result.`,
+      `Polymarket US: ${link(ctx, b)}`,
+    ].join('\n'));
+  }
+  return b;
+}
+
+function close(ctx: Ctx, b: PolyBet, exit: number, reason: string, at = new Date().toISOString()): PolyBet {
+  const ret = r3(exit / b.entry - 1);
+  ctx.db.raw.prepare("UPDATE poly_bets SET status = 'closed', closed_at = ?, exit_price = ?, exit_reason = ?, ret = ?, last_price = ?, last_at = ? WHERE id = ?").run(at, exit, reason, ret, exit, at, b.id);
+  return { ...b, status: 'closed', closedAt: at, exit, exitReason: reason, ret };
+}
+
+/** One pass: open bets for new Best trades, then check every open bet for a sell or a result. */
+export async function trackPolyBets(ctx: Ctx): Promise<{ opened: number; sold: number; resolved: number }> {
+  const t = opts(ctx);
+  if (!t.enabled) return { opened: 0, sold: 0, resolved: 0 };
+  let opened = 0, sold = 0, resolved = 0;
+
+  // 1. New recommendations → BUY.
+  const best = ctx.db.kvGet<{ at: string; list: BestBet[] }>('polybest', 15 * 60_000);
+  if (best) {
+    const open = new Set(openBets(ctx).map((b) => b.tokenId));
+    const recent = new Set((ctx.db.raw.prepare("SELECT token_id FROM poly_bets WHERE status = 'closed' AND closed_at >= ?").all(new Date(Date.now() - t.reopenHours * 3_600_000).toISOString()) as Array<{ token_id: string }>).map((r) => r.token_id));
+    for (const item of best.list) {
+      if (!shouldOpen(item, open, recent, open.size, t)) continue;
+      await openBet(ctx, item); open.add(item.tokenId); opened++;
+    }
+  }
+
+  // 2. Open bets → SELL / RESULT.
+  const bets = openBets(ctx);
+  if (bets.length) await refreshMarketStatus(ctx, bets.map((b) => b.conditionId)).catch(() => 0);
+  for (const b of bets) {
+    const st = cachedStatus(ctx, b.conditionId);
+    if (st?.closed) {
+      const won = outcomeWon(st, b.outcome);
+      if (won === null) continue; // resolved but not cleanly 1/0 yet
+      const c = close(ctx, b, won ? 1 : 0, won ? 'resolved: won' : 'resolved: lost');
+      await alert(ctx, 'result', c, [`${won ? '✅' : '❌'} POLYMARKET RESULT · ${b.title} — ${b.outcome} ${won ? 'WON' : 'LOST'}`,
+        `Entry ${b.entry.toFixed(3)} → ${won ? '1.000' : '0.000'} · ${pct(c.ret!)} per $1`, `Polymarket US: ${link(ctx, b)}`].join('\n'));
+      resolved++; continue;
+    }
+    const price = await midpoint(b.tokenId);
+    const held = await Promise.all(b.wallets.map((w) => netShares(w.wallet, b.conditionId, b.tokenId)));
+    const heldShares = held.some((h) => h === null) ? null : held.reduce((s: number, h) => s + Math.max(0, h!), 0);
+    const opened0 = b.wallets.reduce((s, w) => s + w.shares, 0);
+    const now = new Date().toISOString();
+    ctx.db.raw.prepare('UPDATE poly_bets SET last_price = COALESCE(?, last_price), last_at = ?, peak = MAX(COALESCE(peak, 0), COALESCE(?, 0)), held_pct = COALESCE(?, held_pct) WHERE id = ?')
+      .run(price, now, price, heldShares === null || !opened0 ? null : Math.round((heldShares / opened0) * 100), b.id);
+    const why = sellReason(b, price, heldShares, t);
+    if (!why || price === null) continue;
+    const c = close(ctx, b, price, why, now);
+    const live = phaseOf(st) !== 'live' ? ' (game / event under way)' : '';
+    await alert(ctx, 'sell', c, [`🔴 POLYMARKET SELL · ${b.title} — ${b.outcome}${live}`,
+      `Sell ${b.outcome} at about ${price.toFixed(3)} · entry ${b.entry.toFixed(3)} → ${pct(c.ret!)} per $1`,
+      `Why: ${why}`, `Polymarket US: ${link(ctx, b)}`].join('\n'));
+    sold++;
+  }
+  return { opened, sold, resolved };
+}
+
+/** Dashboard view: open bets with live P/L, closed history, and totals. */
+export function polyBetsView(ctx: Ctx) {
+  const open = openBets(ctx).map((b) => {
+    const st = cachedStatus(ctx, b.conditionId);
+    return { ...b, url: link(ctx, b), phase: phaseOf(st), endDate: st?.endDate ?? null, pnl: b.lastPrice !== null ? r3(b.lastPrice / b.entry - 1) : null };
+  });
+  const closed = closedBets(ctx).map((b) => ({ ...b, url: link(ctx, b) }));
+  const rets = closed.map((b) => b.ret ?? 0);
+  return {
+    enabled: opts(ctx).enabled, open, closed,
+    summary: { closed: closed.length, wins: rets.filter((r) => r > 0).length, avgRet: rets.length ? r3(rets.reduce((a, b) => a + b, 0) / rets.length) : null, totalRet: r3(rets.reduce((a, b) => a + b, 0)),
+      openPnl: open.length ? r3(open.reduce((a, b) => a + (b.pnl ?? 0), 0)) : null },
+  };
+}
