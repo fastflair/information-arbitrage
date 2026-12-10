@@ -120,6 +120,7 @@ export function buildState(ctx: Ctx) {
     finance: { markets: finMarkets, taggedEvents: finTagged },
     fda,
     polyCompleted: completed,
+    polyBest: db.kvGet('polybest'),
     whales: { signals: liveSignals.filter((s) => s.source === 'whale').slice(0, 10), trades: whaleTrades, watchlist: watchlist.slice(0, 40).map((w) => ({ wallet: w.wallet, name: w.name, rank: w.rank, tags: w.tags, pnl: w.pnl, winRate: w.stats?.winRate ?? null, edge: w.stats?.edge ?? null, resolved: w.stats?.closed ?? null, expected: w.stats?.expectedWinRate ?? w.stats?.avgEntry ?? null, z: w.stats?.z ?? null, edgeLow: w.stats?.edgeLow ?? null, recentTrades: w.recentTrades ?? null })) },
     alerts: db.lastEvents('alert', 8),
     log: db.lastEvents('log', 40),

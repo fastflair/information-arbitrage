@@ -70,6 +70,7 @@
       "maxAvgEntry": 0.85,
       "maxWallets": 50
     },
+    "best": { "minSkill": 4, "minUsd": 1000, "minPrice": 0.05, "maxPrice": 0.92, "maxDrift": 0.15 },
     "pinnedWallets": [],
     "blockedWallets": [],
     "windowMinutes": 15,

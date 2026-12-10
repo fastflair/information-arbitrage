@@ -202,6 +202,12 @@
 
   <div class="tape" aria-label="Live event tape"><div class="live"><span class="dot" style="background:#fff"></span>LIVE</div><div class="track" id="tape"></div></div>
 
+  <!-- Best Polymarket trades: open bets of the most skilled watched wallets -->
+  <section class="card span-12">
+    <h2>Best Polymarket trades <span class="sub" id="pbSub">open bets of watched wallets with skill 4+ · games &amp; events · hedges left out</span></h2>
+    <div id="polyBest"></div>
+  </section>
+
   <!-- Row 1 -->
   <section class="card span-3">
     <h2>Selected signal <span class="sub">click any dot or row</span></h2>
@@ -1249,6 +1255,33 @@ function renderFinance(s) {
     el('div', { style: 'color:var(--ink-3);font-size:11px;margin-top:8px' }, 'Topics from Polymarket’s own event tags. Net = buys − sells by watched wallets. 5- and 15-minute crypto up/down markets, and markets that have ended, are left out. Click a row for the trades, a name for the wallet.'));
 }
 
+// ── best Polymarket trades: skilled wallets' open, unhedged bets on live markets, ranked by edge left ─────
+function renderPolyBest(s) {
+  const b = s.polyBest;
+  if (!b) return $('polyBest').replaceChildren(el('div', { class: 'empty' }, 'Checking skilled wallets’ open positions… (first pass within a minute of start)'));
+  const who = b.skilled.map((w) => `${w.name} (${w.z.toFixed(1)})`).join(', ') || 'none';
+  $('pbSub').textContent = `open bets of watched wallets with skill ${b.minSkill}+: ${who} · games & events · hedges left out · checked ${ago(b.at)}`;
+  if (!b.skilled.length) return $('polyBest').replaceChildren(el('div', { class: 'empty' }, `No watched wallet has skill ${b.minSkill}+ right now.`));
+  if (!b.list.length) return $('polyBest').replaceChildren(el('div', { class: 'empty' }, `No open, unhedged bet of $1,000+ on a market that hasn’t started or ended, at a price still near their entry (${fmt(b.checked)} positions checked).`));
+  const pts = (v) => `${v >= 0 ? '+' : '−'}${Math.abs(Math.round(v * 100))}`;
+  const ends = (d) => { if (!d) return '—'; const ms = Date.parse(d) - Date.now(); return ms <= 0 ? 'today' : ms < 86_400_000 ? 'within 24 h' : `in ${Math.round(ms / 86_400_000)} d`; };
+  const [top, ...rest] = b.list;
+  const wallets = (x) => x.wallets.map((w, i) => [i ? ', ' : '', el('span', { class: 'wname', role: 'button', tabindex: 0, onclick: (e) => { e.stopPropagation(); openWallet(w.wallet); } }, w.name.slice(0, 18)), ` (skill ${w.z.toFixed(1)}, ${usd(w.usd)})`]);
+  $('polyBest').replaceChildren(
+    el('div', { style: 'display:flex;gap:18px;align-items:baseline;flex-wrap:wrap;margin-bottom:8px' },
+      el('div', { class: 'hero', style: 'color:var(--whale)' }, `${pts(top.edgeLeft)} pts`),
+      el('div', {}, el('div', { style: 'font-weight:650;font-size:15px' }, marketLink(top.title, top.slug, 90), ' — ', el('b', {}, top.outcome)),
+        el('div', { style: 'color:var(--ink-2);font-size:12px' }, `Buy ${top.outcome} at ${top.price.toFixed(3)} (they paid ${top.avgEntry.toFixed(3)}) · ${usd(top.usd)} held · ends ${ends(top.endDate)} · `, ...wallets(top)))),
+    rest.length ? el('div', { class: 'scroll', style: 'max-height:220px' }, el('table', {},
+      el('thead', {}, el('tr', {}, ['Market · outcome', 'Now', 'Their entry', 'Held', 'Edge left', 'Ends', 'Wallets'].map((h, i) => el('th', { class: i >= 1 && i <= 4 ? 'num' : '' }, h)))),
+      el('tbody', {}, rest.map((x) => el('tr', {},
+        el('td', {}, marketLink(x.title, x.slug, 60), ' — ', x.outcome),
+        el('td', { class: 'num' }, x.price.toFixed(3)), el('td', { class: 'num' }, x.avgEntry.toFixed(3)), el('td', { class: 'num' }, usd(x.usd)),
+        el('td', { class: `num ${x.edgeLeft >= 0 ? 'pnl-pos' : 'pnl-neg'}` }, pts(x.edgeLeft)),
+        el('td', { class: 'mute' }, ends(x.endDate)), el('td', {}, ...wallets(x))))))) : null,
+    el('div', { style: 'color:var(--ink-3);font-size:11px;margin-top:6px' }, 'Edge left = the wallet’s proven edge (cautious estimate, points per share) minus how far the price has risen since it bought; several skilled wallets on the same side add up. Left out: hedges (both sides of a market, or two “Yes” bets in one win/draw/win event), markets where skilled wallets disagree, games already started, prices outside 5–92¢ or up 15+ points since their entry, short-term crypto/weather. Display only, not advice.'));
+}
+
 // ── completed Polymarket events: whale signals whose market ended or resolved (history, kept out of the live views) ─────
 function renderPolyCompleted(s) {
   const rows = s.polyCompleted || [];
@@ -1499,7 +1532,7 @@ async function refresh() {
     if (first) { if (tapeItems.length < 8) for (const x of s.funnel.slice(0, 16 - tapeItems.length).reverse()) tapeItems.push(tapeForSignal({ ...x })); renderTape(); }
     first = false;
     renderHeader(s); layoutFunnel(); renderStages(s); renderFunnelTable(s); renderSelected(); renderSignalsTape(s); renderNoise(s); renderHeat(s); renderTimeline(s);
-    renderCongress(s); renderAgents(s); renderWatchlist(s); renderFinance(s); renderPolyCompleted(s); renderFda(s); renderTrades(s); renderBriefs(s); renderLog(s); renderDips(s); renderHighlights(s); renderPicks(s); renderTrack(s); renderBacktest(s); renderCosts(s);
+    renderCongress(s); renderAgents(s); renderWatchlist(s); renderFinance(s); renderPolyBest(s); renderPolyCompleted(s); renderFda(s); renderTrades(s); renderBriefs(s); renderLog(s); renderDips(s); renderHighlights(s); renderPicks(s); renderTrack(s); renderBacktest(s); renderCosts(s);
   } catch (e) { console.warn('state refresh failed', e); }
 }
 refresh(); setInterval(refresh, window.PUBLIC_VIEW ? 30000 : 5000); // public visitors: a gentler refresh
