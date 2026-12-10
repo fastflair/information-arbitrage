@@ -57,6 +57,8 @@ export function openDb(dataDir: string, file = 'monitor.db') {
   const db = new DatabaseSync(dataDir === ':memory:' ? ':memory:' : join(dataDir, file));
   db.exec(SCHEMA);
   for (const col of ['tags TEXT', 'stats TEXT', 'recent_trades INTEGER']) { try { db.exec(`ALTER TABLE watchlist ADD COLUMN ${col}`); } catch { /* exists */ } }
+  // poly_bets.notify: 1 = this bet's alerts go to Telegram (its BUY did), 0 = dashboard only (opened while BUY alerts were paused).
+  try { db.exec('ALTER TABLE poly_bets ADD COLUMN notify INTEGER NOT NULL DEFAULT 1'); } catch { /* exists */ }
   const now = () => new Date().toISOString();
 
   return {

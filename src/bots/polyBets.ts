@@ -1,7 +1,8 @@
 /**
  * Polymarket bet tracker: every Best-trade recommendation is treated as a bet opened when its BUY alert goes out,
- * at that moment's price, and followed until a SELL alert or the market resolves. BUY and SELL alerts go to
- * Telegram (and the dashboard's alert log). Paper tracking only: nothing is ordered.
+ * at that moment's price, and followed until a SELL alert or the market resolves. Paper tracking only: nothing is ordered.
+ * Alerts go to the dashboard's alert log, and to Telegram when track.telegramBuys is on. A bet opened while it is off
+ * stays dashboard-only for life (notify = 0): no SELL for a BUY you never got.
  *
  * Opens: a Best-trade item with edge left ≥ track.minEdgeLeft and no open bet on that outcome (and none closed in
  *        the last track.reopenHours), at most track.maxOpen open at once.
@@ -21,7 +22,7 @@ import type { BestBet } from './bestBets.ts';
 import { cachedStatus, outcomeWon, phaseOf, refreshMarketStatus } from '../data/marketStatus.ts';
 import { usLink } from '../data/polyUs.ts';
 
-export const TRACK_DEFAULTS = { enabled: true, minEdgeLeft: 0.05, maxOpen: 10, reopenHours: 12, walletExitPct: 0.5, takeProfit: true };
+export const TRACK_DEFAULTS = { enabled: true, telegramBuys: false, minEdgeLeft: 0.05, maxOpen: 10, reopenHours: 12, walletExitPct: 0.5, takeProfit: true };
 type Track = typeof TRACK_DEFAULTS;
 
 export interface BetWallet { wallet: string; name: string; z: number; shares: number }
@@ -29,7 +30,7 @@ export interface PolyBet {
   id: number; tokenId: string; conditionId: string; title: string; outcome: string; eventSlug: string; openedAt: string;
   entry: number; target: number | null; edgeLeft: number; wallets: BetWallet[]; status: 'open' | 'closed';
   closedAt: string | null; exit: number | null; exitReason: string | null; ret: number | null;
-  lastPrice: number | null; lastAt: string | null; heldPct: number | null; peak: number | null;
+  lastPrice: number | null; lastAt: string | null; heldPct: number | null; peak: number | null; notify: boolean;
 }
 
 const r3 = (x: number) => Math.round(x * 1000) / 1000;
@@ -39,7 +40,7 @@ const opts = (ctx: Ctx): Track => ({ ...TRACK_DEFAULTS, ...((ctx.cfg.whales as {
 const row = (r: Record<string, any>): PolyBet => ({
   id: r.id, tokenId: r.token_id, conditionId: r.condition_id, title: r.title, outcome: r.outcome, eventSlug: r.event_slug, openedAt: r.opened_at,
   entry: r.entry, target: r.target, edgeLeft: r.edge_left, wallets: JSON.parse(r.wallets ?? '[]'), status: r.status,
-  closedAt: r.closed_at, exit: r.exit_price, exitReason: r.exit_reason, ret: r.ret, lastPrice: r.last_price, lastAt: r.last_at, heldPct: r.held_pct, peak: r.peak,
+  closedAt: r.closed_at, exit: r.exit_price, exitReason: r.exit_reason, ret: r.ret, lastPrice: r.last_price, lastAt: r.last_at, heldPct: r.held_pct, peak: r.peak, notify: r.notify !== 0,
 });
 export const openBets = (ctx: Ctx) => (ctx.db.raw.prepare("SELECT * FROM poly_bets WHERE status = 'open' ORDER BY opened_at DESC").all() as Array<Record<string, any>>).map(row);
 export const closedBets = (ctx: Ctx, n = 200) => (ctx.db.raw.prepare("SELECT * FROM poly_bets WHERE status = 'closed' ORDER BY closed_at DESC LIMIT ?").all(n) as Array<Record<string, any>>).map(row);
@@ -78,17 +79,19 @@ const link = (ctx: Ctx, b: Pick<PolyBet, 'eventSlug' | 'title'>) => usLink(ctx.d
 const names = (b: Pick<PolyBet, 'wallets'>) => b.wallets.map((w) => `${w.name} (skill ${w.z.toFixed(1)})`).join(', ');
 
 async function alert(ctx: Ctx, kind: 'buy' | 'sell' | 'result', b: PolyBet, text: string) {
-  const ok = await sendTelegram(ctx, text);
-  ctx.db.emit('alert', { id: `polybet:${b.id}:${kind}`, source: 'polybet', score: 0, text, telegram: telegramOn(ctx) && ok });
-  ctx.log(`polybets: ${kind.toUpperCase()} ${b.title} — ${b.outcome}${telegramOn(ctx) ? (ok ? ' (Telegram)' : ' (Telegram refused)') : ''}`);
+  const tg = b.notify && telegramOn(ctx);
+  const ok = tg ? await sendTelegram(ctx, text) : false;
+  const body = b.notify ? text : `[paper · Telegram paused] ${text}`;
+  ctx.db.emit('alert', { id: `polybet:${b.id}:${kind}`, source: 'polybet', score: 0, text: body, telegram: tg && ok });
+  ctx.log(`polybets: ${kind.toUpperCase()} ${b.title} — ${b.outcome}${tg ? (ok ? ' (Telegram)' : ' (Telegram refused)') : ' (dashboard only)'}`);
 }
 
 /** Open a bet (BUY alert unless quiet). */
-export async function openBet(ctx: Ctx, item: BestBet, at = new Date().toISOString(), quiet = false): Promise<PolyBet> {
+export async function openBet(ctx: Ctx, item: BestBet, at = new Date().toISOString(), quiet = false, notify = opts(ctx).telegramBuys): Promise<PolyBet> {
   const target = r3(Math.min(0.97, item.price + item.edgeLeft));
   const wallets: BetWallet[] = item.wallets.map((w) => ({ wallet: w.wallet, name: w.name, z: w.z, shares: Math.round(w.usd / w.avgPrice) }));
-  const id = Number(ctx.db.raw.prepare(`INSERT INTO poly_bets (token_id, condition_id, title, outcome, event_slug, opened_at, entry, target, edge_left, wallets, status, last_price, last_at, peak, held_pct)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?, ?, 100)`).run(item.tokenId, item.conditionId, item.title, item.outcome, item.slug, at, item.price, target, item.edgeLeft, JSON.stringify(wallets), item.price, at, item.price).lastInsertRowid);
+  const id = Number(ctx.db.raw.prepare(`INSERT INTO poly_bets (token_id, condition_id, title, outcome, event_slug, opened_at, entry, target, edge_left, wallets, status, last_price, last_at, peak, held_pct, notify)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?, ?, 100, ?)`).run(item.tokenId, item.conditionId, item.title, item.outcome, item.slug, at, item.price, target, item.edgeLeft, JSON.stringify(wallets), item.price, at, item.price, notify ? 1 : 0).lastInsertRowid);
   const b = openBets(ctx).find((x) => x.id === id)!;
   if (!quiet) {
     await alert(ctx, 'buy', b, [
@@ -166,7 +169,7 @@ export function polyBetsView(ctx: Ctx) {
   const closed = closedBets(ctx).map((b) => ({ ...b, url: link(ctx, b) }));
   const rets = closed.map((b) => b.ret ?? 0);
   return {
-    enabled: opts(ctx).enabled, open, closed,
+    enabled: opts(ctx).enabled, telegramBuys: opts(ctx).telegramBuys, open, closed,
     summary: { closed: closed.length, wins: rets.filter((r) => r > 0).length, avgRet: rets.length ? r3(rets.reduce((a, b) => a + b, 0) / rets.length) : null, totalRet: r3(rets.reduce((a, b) => a + b, 0)),
       openPnl: open.length ? r3(open.reduce((a, b) => a + (b.pnl ?? 0), 0)) : null },
   };

@@ -204,7 +204,7 @@
 
   <!-- Best Polymarket trades: open bets of the most skilled watched wallets -->
   <section class="card span-12">
-    <h2>Best Polymarket trades <span class="sub" id="pbSub">open bets of watched wallets with skill 4+ · games &amp; events · hedges left out</span></h2>
+    <h2>Best Polymarket trades <span class="sub" id="pbSub">open bets of watched wallets with proven skill (settled) · games &amp; events · hedges left out</span></h2>
     <div id="polyBest"></div>
   </section>
 
@@ -899,14 +899,14 @@ function renderWatchlist(s) {
   $('watchlist').replaceChildren(
     el('table', {}, el('thead', {}, el('tr', {}, el('th', {}, 'Wallet'), el('th', { class: 'num', title: `Separate trades in the last ${act.days} days` }, `${act.days}d`),
         el('th', { class: 'num', title: 'Actual win rate, and the rate its entry prices predict with no skill' }, 'Win'), el('th', { class: 'num', title: 'Price-adjusted edge, in points' }, 'Edge'),
-        el('th', { class: 'num', title: 'Skill score: standard deviations above luck (✓ = 2+)' }, 'Skill'))),
+        el('th', { class: 'num', title: 'Settled skill: standard deviations above luck on large bets settled by the market (✓ = 2+ and both halves of the window positive)' }, 'Skill'))),
       el('tbody', {}, wl.map((w) => el('tr', { class: 'clickable', tabindex: 0, title: 'Open trade history', onclick: () => openWallet(w.wallet), onkeydown: (e) => e.key === 'Enter' && openWallet(w.wallet) },
         el('td', {}, el('div', {}, (w.name || '').slice(0, 18), ' ', w.tags.map((t) => el('span', { class: 'tag' }, t))), el('div', { class: 'mono', style: 'color:var(--ink-3)' }, `${w.wallet.slice(0, 6)}…${w.wallet.slice(-4)} · ${usd(w.pnl)}`)),
         el('td', { class: 'num' }, w.recentTrades == null ? (w.tags.includes('pinned') ? 'pin' : '—') : w.recentTrades >= 100 ? '100+' : w.recentTrades),
         el('td', { class: 'num' }, w.winRate == null ? '—' : `${Math.round(w.winRate * 100)}%`, w.expected == null ? null : el('div', { style: 'color:var(--ink-3);font-size:11px;white-space:nowrap' }, `exp ${Math.round(w.expected * 100)}%`)),
         el('td', { class: 'num' }, w.edge == null ? '—' : `${w.edge >= 0 ? '+' : ''}${Math.round(w.edge * 100)}`),
-        el('td', { class: 'num', style: 'white-space:nowrap' }, w.z == null ? '—' : w.z >= 2 ? `✓ ${w.z.toFixed(1)}` : w.z.toFixed(1)))))),
-    el('div', { style: 'color:var(--ink-3);font-size:11px;margin-top:8px' }, `Click a wallet for its positions and trade history. Win / exp. = actual win rate vs what its entry prices predict with no skill; Edge = average payout per share minus entry price, in points (early sales count at their sale price, not as wins), over the last 100 resolved bets (losing bets included); Skill = how many standard deviations above luck (✓ = 2+, luck under ~2.5%). pnl = top profit · gainer = top % gain · sharp = proven edge. Wallets with fewer than ${act.minTrades} trades in ${act.days} days are excluded (pinned wallets exempt).`),
+        el('td', { class: 'num', style: 'white-space:nowrap' }, w.z == null ? '—' : w.qualified ? `✓ ${w.z.toFixed(1)}` : w.z.toFixed(1)))))),
+    el('div', { style: 'color:var(--ink-3);font-size:11px;margin-top:8px' }, `Click a wallet for its positions and trade history. Win / exp. = actual win rate vs what its entry prices predict with no skill; Edge = average payout per share minus entry price, in points (early sales count at their sale price, not as wins), over the wallet’s large one-sided bets ($1K+) in the recent window it shows, each settled by its market’s result; Skill = how many standard deviations above luck, with bets on one game counted together (✓ = 2+). Best trades only use wallets that also show skill and a profit in both halves of the window. pnl = top profit · gainer = top % gain · sharp = proven edge. Wallets with fewer than ${act.minTrades} trades in ${act.days} days are excluded (pinned wallets exempt).`),
   );
 }
 const liveTrades = [];

@@ -12,6 +12,7 @@ import type { Ctx } from '../context.ts';
 import type { DB } from '../db.ts';
 import type { Signal } from '../types.ts';
 import { getJson } from '../lib/http.ts';
+import { fetchSettledStats, SETTLED_DEFAULTS } from './settledSkill.ts';
 
 export const DATA_API = 'https://data-api.polymarket.com/v2';
 /** Path after polymarket.com/event/ that opens the exact market: event/market, or just the event when they match. */
@@ -112,7 +113,7 @@ export function selectWatchlist(cands: Candidate[], stats: Map<string, SharpStat
   for (const c of gainers) { if (seenG.has(c.wallet)) continue; seenG.add(c.wallet); if (++gi > o.topGainers) break; put(c, gi, 'gainer'); }
   // 3. Sharp: proven edge on recent closed positions.
   // Skill, not raw win rate: price-adjusted edge, a skill score (z) that rules out luck, ranked by the conservative edge floor.
-  const sharp = [...bestRank.values()].filter((c) => { const s = stats.get(c.wallet); return s && s.closed >= o.sharp.minClosed && s.edge >= o.sharp.minEdge && (s.z ?? 0) >= (o.sharp.minZ ?? 2) && s.winRate >= (o.sharp.minWinRate ?? 0) && s.avgEntry <= o.sharp.maxAvgEntry; })
+  const sharp = [...bestRank.values()].filter((c) => { const s = stats.get(c.wallet); return s && (!('method' in s) || (s as { qualified?: boolean }).qualified === true) && s.closed >= o.sharp.minClosed && s.edge >= o.sharp.minEdge && (s.z ?? 0) >= (o.sharp.minZ ?? 2) && s.winRate >= (o.sharp.minWinRate ?? 0) && s.avgEntry <= o.sharp.maxAvgEntry; })
     .sort((a, b) => (stats.get(b.wallet)!.edgeLow ?? stats.get(b.wallet)!.edge) - (stats.get(a.wallet)!.edgeLow ?? stats.get(a.wallet)!.edge));
   sharp.slice(0, o.sharp.maxWallets).forEach((c, i) => put(c, i + 1, 'sharp'));
   // 4. Pinned: always watched (rank 0 = hand-picked).
@@ -156,11 +157,6 @@ async function leaderboard(period: string, size: number): Promise<Candidate[]> {
   return out;
 }
 
-export async function fetchSharpStats(wallet: string, sample: number): Promise<SharpStats> {
-  const get = (status: string) => getJson<{ data: PositionRow[] }>(`${DATA_API}/positions?user=${wallet}&status=${status}&sortBy=TIMESTAMP&limit=${sample * 2}&sizeThreshold=0`, { retries: 1 }).then((j) => j.data ?? []);
-  const [closed, open] = await Promise.all([get('CLOSED'), get('OPEN')]);
-  return sharpStats([...closed, ...open], new Date().toISOString(), sample);
-}
 
 /** Rebuild the watchlist (every watchlistRefreshHours, or on `whales refresh`). Free: ~10 leaderboard pages + one request per sharp candidate. */
 export async function refreshWatchlist(ctx: Ctx, force = false): Promise<number> {
@@ -171,7 +167,9 @@ export async function refreshWatchlist(ctx: Ctx, force = false): Promise<number>
   const stats = new Map<string, SharpStats>();
   if (o.sharp.enabled) {
     const pool = [...new Map(cands.filter((c) => !isMarketMakerLike(c.pnl, c.volume, o.maxVolumeToPnl)).sort((a, b) => a.rank - b.rank).map((c) => [c.wallet, c])).keys()].slice(0, o.sharp.maxChecked);
-    for (const w of pool) { try { stats.set(w, await fetchSharpStats(w, o.sharp.sampleSize)); } catch { /* skip wallet */ } }
+    // Settled skill (see settledSkill.ts): every large one-sided bet settled by its market's result, walk-forward checked.
+    const so = { ...SETTLED_DEFAULTS, minZ: o.sharp.minZ ?? 2, minBets: Math.max(o.sharp.minClosed, SETTLED_DEFAULTS.minBets) };
+    for (const w of pool) { try { stats.set(w, await fetchSettledStats(ctx, w, so)); } catch { /* skip wallet */ } }
   }
   // Activity rule: at least `minRecentTrades` trades in the last `recentTradeDays`, else the wallet is excluded and its
   // slot refills from the leaderboards (re-select until every chosen wallet is active; pinned wallets are exempt).

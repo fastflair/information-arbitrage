@@ -26,7 +26,7 @@ export interface BestBets { at: string; minSkill: number; skilled: Array<{ walle
 interface Pos { condition_id: string; token_id: string; outcome: string; event_id?: string | number; negative_risk?: boolean; title: string; slug: string; event_slug: string; current_size: number; current_price: number; avg_price: number; end_date?: string | null; redeemable?: boolean }
 export interface Held { wallet: string; name: string; z: number; edge: number; pos: Pos }
 
-export const BEST_DEFAULTS = { minSkill: 4, minUsd: 1000, minPrice: 0.05, maxPrice: 0.92, maxDrift: 0.15 };
+export const BEST_DEFAULTS = { minSkill: 2, minUsd: 1000, minPrice: 0.05, maxPrice: 0.92, maxDrift: 0.15 };
 type Opts = typeof BEST_DEFAULTS;
 
 /** Pure: drop hedged holdings, group the rest by outcome token, and rank. */
@@ -79,7 +79,8 @@ export function rankBestBets(held: Held[], o: Opts, isLive: (p: Pos) => boolean)
 /** Fetch skilled wallets' open positions, rank, and store under kv 'polybest'. Runs in the dashboard's background loop. */
 export async function refreshBestBets(ctx: Ctx): Promise<BestBets> {
   const o: Opts = { ...BEST_DEFAULTS, ...(ctx.cfg.whales as { best?: Partial<Opts> }).best };
-  const skilled = loadWatchlist(ctx.db).filter((w) => (w.stats?.z ?? 0) >= o.minSkill)
+  // Only wallets whose settled, walk-forward-checked record qualifies (settledSkill.ts); the old sampled score is not trusted.
+  const skilled = loadWatchlist(ctx.db).filter((w) => (w.stats as { method?: string; qualified?: boolean } | null)?.method === 'settled' && (w.stats as { qualified?: boolean }).qualified && (w.stats?.z ?? 0) >= o.minSkill)
     .map((w) => ({ wallet: w.wallet, name: w.name || w.wallet.slice(0, 10), z: w.stats!.z!, edge: w.stats!.edgeLow ?? w.stats!.edge }));
   const held: Held[] = [];
   for (const w of skilled) {
