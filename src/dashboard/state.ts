@@ -11,6 +11,7 @@ import { candidatesForState, fdaView } from '../bots/fdaResearch.ts';
 import { cachedResearch } from '../bots/stockResearch.ts';
 import { BOTS, botEnabled, botIntervalMs } from '../pipeline.ts';
 import { picksView } from '../bots/picks.ts';
+import { dipPaperView } from '../bots/dipPaper.ts';
 import { polyBetsView } from '../bots/polyBets.ts';
 import { cachedStatus, outcomeWon, phaseOf } from '../data/marketStatus.ts';
 import { signalUsUrl } from './wallet.ts';
@@ -131,6 +132,7 @@ export function buildState(ctx: Ctx) {
     log: db.lastEvents('log', 40),
     history, backtest,
     picks: picksView(ctx),
+    dipPaper: dipPaperView(ctx),
     trackRecord: db.kvGet('trackrecord'),
     health: db.kvGet<{ issues: unknown[] }>('health:issues')?.issues ?? [],
     costs: [

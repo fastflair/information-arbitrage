@@ -308,15 +308,18 @@
       "minScore": 0,
       "timing": "nextOpen",
       "delay": 1,
-      "maxChasePct": 0
+      "maxChasePct": 0,
+      "maxVolPct": 60
     },
     "exit": {
       "stopPct": null,
-      "trailPct": 15,
-      "takePct": null,
-      "maxHoldDays": 20,
+      "trailPct": null,
+      "takePct": 5,
+      "maxHoldDays": 10,
       "trend": "none",
-      "onSignalLoss": false
+      "onSignalLoss": false,
+      "rsi2Over": 90,
+      "downDays": 2
     }
   },
   "digest": {

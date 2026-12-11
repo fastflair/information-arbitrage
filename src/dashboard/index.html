@@ -333,6 +333,11 @@
     <div class="pk-sec">Buy signals sent</div><div class="scroll" style="max-height:360px" id="pkSignals"></div>
   </section>
   <section class="card span-12">
+    <h2>Dip entry · paper tracking <span class="sub" id="dpSub">sharp dip in a calmer stock after an insider or House buy · no alerts</span></h2>
+    <div class="pk-kpis" id="dpKpis"></div>
+    <div class="scroll" style="max-height:360px" id="dpRows"></div>
+  </section>
+  <section class="card span-12">
     <h2>Alert track record <span class="sub" id="trSub">how the alerts you were sent have done since</span></h2>
     <div id="track"></div>
   </section>
@@ -1064,6 +1069,28 @@ function indexChart(points, { title, H = 170 } = {}) {
   return box;
 }
 
+function renderDipPaper(s) {
+  const D = s.dipPaper;
+  if (!D) return;
+  const r = D.rule;
+  $('dpSub').textContent = `buy within ${r.window} sessions of a live Form 4 / House buy when the prior close has RSI(2) < ${r.rsi2Below}, stochastic < ${r.stochBelow} and volatility ≤ ${Math.round(r.maxVol * 100)}% · sell at RSI(2) ≥ ${r.rsi2Exit}, 2 down days, +${r.takePct}% or ${r.maxHold} sessions · ${r.costPct}% costs · daily bars · paper only, no alerts${D.since ? ` · since ${dayTxt(D.since.slice(0, 10))}` : ''}`;
+  const kpi = (l, v, sub, col) => el('div', { class: 'pk-kpi' }, el('div', { class: 'l' }, l), el('div', { class: 'v', style: col ? `color:var(${col})` : '' }, v), sub ? el('div', { class: 's' }, sub) : '');
+  $('dpKpis').replaceChildren(
+    kpi('Notices watched', String(D.watched), `${D.waiting} in their ${r.window}-session window · ${D.expired} no dip`),
+    kpi('Open', String(D.open.length), ''),
+    kpi('Closed trades', String(D.closedN), D.closedN < 100 ? `judge after 100+ (${100 - D.closedN} to go)` : 'enough to judge'),
+    kpi('Avg per trade', D.avgRet == null ? '—' : sgn(D.avgRet), D.winRate == null ? '' : `${Math.round(D.winRate * 100)}% winners`, D.avgRet == null ? null : tone(D.avgRet)));
+  const rows = D.recent;
+  $('dpRows').replaceChildren(rows.length
+    ? el('table', {}, el('thead', {}, el('tr', {}, ['Stock', 'Notice seen', 'Bought', 'Entry', 'Sold', 'Exit', 'Return', 'Why sold'].map((h, i) => el('th', { class: [3, 5, 6].includes(i) ? 'num' : '' }, h)))),
+      el('tbody', {}, rows.map((x) => el('tr', {},
+        el('td', {}, el('b', {}, `$${x.ticker}`), el('div', { style: 'color:var(--ink-3);font-size:11px' }, x.source === 'form4' ? 'insider buy' : 'House buy')),
+        el('td', { class: 'mute' }, dayTxt(x.seen_at.slice(0, 10))), el('td', {}, x.entry_date ? dayTxt(x.entry_date) : '—'),
+        el('td', { class: 'num' }, x.entry_price == null ? '—' : money2(x.entry_price)), el('td', {}, x.exit_date ? dayTxt(x.exit_date) : el('span', { class: 'badge' }, 'open')),
+        el('td', { class: 'num' }, x.exit_price == null ? '—' : money2(x.exit_price)),
+        el('td', { class: 'num', style: x.ret == null ? '' : `color:var(${tone(x.ret)})` }, x.ret == null ? '—' : sgn(x.ret)), el('td', { class: 'mute' }, x.exit_reason || '')))))
+    : el('div', { class: 'empty' }, `No dip entries yet. Every new insider or House buy is watched for ${r.window} sessions; most never dip this hard (in the lab about 1 in 8 did). Paper only: nothing is alerted or bought.`));
+}
 function renderPicks(s) {
   const P = s.picks;
   if (!P) return;
@@ -1577,7 +1604,7 @@ async function refresh() {
     if (first) { if (tapeItems.length < 8) for (const x of s.funnel.slice(0, 16 - tapeItems.length).reverse()) tapeItems.push(tapeForSignal({ ...x })); renderTape(); }
     first = false;
     renderHeader(s); layoutFunnel(); renderStages(s); renderFunnelTable(s); renderSelected(); renderSignalsTape(s); renderNoise(s); renderHeat(s); renderTimeline(s);
-    renderCongress(s); renderAgents(s); renderWatchlist(s); renderFinance(s); renderPolyBest(s); renderPolyBets(s); renderPolyCompleted(s); renderFda(s); renderTrades(s); renderBriefs(s); renderLog(s); renderDips(s); renderHighlights(s); renderPicks(s); renderTrack(s); renderBacktest(s); renderCosts(s);
+    renderCongress(s); renderAgents(s); renderWatchlist(s); renderFinance(s); renderPolyBest(s); renderPolyBets(s); renderPolyCompleted(s); renderFda(s); renderTrades(s); renderBriefs(s); renderLog(s); renderDips(s); renderHighlights(s); renderPicks(s); renderDipPaper(s); renderTrack(s); renderBacktest(s); renderCosts(s);
   } catch (e) { console.warn('state refresh failed', e); }
 }
 refresh(); setInterval(refresh, window.PUBLIC_VIEW ? 30000 : 5000); // public visitors: a gentler refresh

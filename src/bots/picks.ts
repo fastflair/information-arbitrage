@@ -66,7 +66,7 @@ type Watch = Record<string, { day0: string; lastSeen: string; firstPrice: number
  */
 async function allowedEntries(candidates: Candidate[], buyNow: Set<string>, watch: Watch, r: Rules, sessions: string[], today: string, livePrice: (t: string) => number | null): Promise<Candidate[]> {
   const e = r.entry, timing = e.timing ?? 'close';
-  const plain = timing === 'close' && !e.delay && e.window == null && e.maxAge == null && !e.pullbackPct && e.maxChasePct == null && (e.confirm ?? 'none') === 'none' && !e.topN;
+  const plain = timing === 'close' && !e.delay && e.window == null && e.maxAge == null && !e.pullbackPct && e.maxChasePct == null && e.maxVolPct == null && (e.confirm ?? 'none') === 'none' && !e.topN;
   if (plain) return candidates;
   const decision = timing === 'close' ? today : sessions.filter((d) => d < today).at(-1);
   if (!decision) return [];
@@ -117,7 +117,7 @@ export async function runPicks(ctx: Ctx, highlights: Highlight[], at = new Date(
     for (const h of buys) watch[h.ticker] = watch[h.ticker] ? { ...watch[h.ticker], lastSeen: session } : { day0: session, lastSeen: session, firstPrice: h.shape?.last ?? null };
     db.kvSet('picks:watch', watch);
   }
-  const e = r.exit, needMa = e.trend !== 'none' || (e.macd ?? 'none') !== 'none' || (e.rsi ?? 'none') !== 'none' || !!e.atrTrail;
+  const e = r.exit, needMa = e.trend !== 'none' || (e.macd ?? 'none') !== 'none' || (e.rsi ?? 'none') !== 'none' || !!e.atrTrail || !!e.rsi2Over || !!e.downDays;
   const quotes = new Map<string, Quote | null>();
   for (const p of st.positions) quotes.set(p.ticker, await liveQuote(p.ticker, today, needMa));
   if (clock.open) for (const c of candidates.slice(0, r.maxPositions * 3)) if (!quotes.has(c.ticker)) quotes.set(c.ticker, await liveQuote(c.ticker, today, false));
