@@ -20,7 +20,7 @@ export interface AppConfig {
     leaderboardPeriods: Array<'DAY' | 'WEEK' | 'MONTH' | 'ALL'>; candidatesPerPeriod: number; topPnl: number; topGainers: number;
     gainerPeriods: string[]; minGainerPnl: number; maxVolumeToPnl: number;
     /** Best-trades panel: open bets of wallets with skill z ≥ minSkill (display only). */
-    best?: { minSkill?: number; minUsd?: number; minPrice?: number; maxPrice?: number; maxDrift?: number;
+    best?: { gate?: 'clv' | 'settled'; minClvT?: number; minClvMarkets?: number; clvMinSkill?: number; minSkill?: number; minUsd?: number; minPrice?: number; maxPrice?: number; maxDrift?: number;
       /** Bet tracker: BUY / SELL alerts for Best trades (paper; see src/bots/polyBets.ts). */
       track?: { enabled?: boolean; telegramBuys?: boolean; minEdgeLeft?: number; maxOpen?: number; reopenHours?: number; walletExitPct?: number; takeProfit?: boolean } };
     sharp: { enabled: boolean; maxChecked: number; sampleSize: number; minClosed: number; minEdge: number; minZ: number; minWinRate: number; maxAvgEntry: number; maxWallets: number };

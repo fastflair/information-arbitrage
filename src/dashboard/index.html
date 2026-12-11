@@ -51,6 +51,9 @@
   button.copyt:disabled { opacity: .5; cursor: default; }
   button.copyt .n { color: var(--ink-3); font-weight: 400; font-family: var(--mono); font-size: 11px; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   button.copyt.ok { border-color: var(--good); }
+  .pk-warn { border: 1px solid var(--warning); border-radius: 6px; padding: 8px 10px; margin: 0 0 12px; font-size: 13px; line-height: 1.5; color: var(--ink-2); }
+  .pk-warn b { color: var(--ink); }
+  .pk-warn:empty { display: none; }
   .pk-rules { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
   .pk-rule { margin: 4px 0 0; padding-left: 20px; font-size: 13px; line-height: 1.5; color: var(--ink-2); }
   .pk-rule li { margin-bottom: 3px; }
@@ -328,6 +331,7 @@
   <!-- Recommended buys: paper portfolio -->
   <section class="card span-12">
     <h2>Recommended buys · paper portfolio <span class="sub" id="pkSub">top buy candidates, bought into 10 slots and sold by a backtested rule</span><span id="pkTools"></span></h2>
+    <div class="pk-warn" id="pkWarn"></div>
     <div class="pk-top">
       <div><div class="pk-kpis" id="pkKpis"></div><div class="pk-charts" id="pkCharts"></div></div>
       <div><div class="pk-sec" style="margin-top:0">Sell rule: backtest</div><div id="pkBt"></div></div>
@@ -1147,6 +1151,11 @@ function renderPicks(s) {
     kpi('Open', `${sm.open}/${sm.maxPositions}`, sm.avgOpen == null ? '' : `avg ${sgn(sm.avgOpen)} · cash ${Math.round(sm.cash * 100)}%`),
     kpi('Sold', String(sm.closed), sm.winRate == null ? 'none yet' : `${Math.round(sm.winRate * 100)}% winners · avg ${sgn(sm.avgClosed)}`));
 
+  const RT = P.rolling, sp = (v) => `${v > 0 ? '+' : ''}${v}%`;
+  $('pkWarn').replaceChildren(...(RT ? [el('b', {}, 'Experimental: not shown to beat SPY. '),
+    `The rules below were chosen as the best of ${fmt(RT.rules)} on the same history they are scored on. In a rolling test (${dayTxt(RT.at)}), re-choosing the best rule each quarter from earlier data only and trading the next quarter made ${sp(RT.rollingPct)} from ${dayTxt(RT.from)} to ${dayTxt(RT.to)}, against SPY ${sp(RT.spyPct)} and small caps (IWM) ${sp(RT.iwmPct)}. `,
+    `The chance that the best of ${fmt(RT.rules)} rules looks this good with no real edge is ${Math.round(RT.luckPVsSpy * 100)}% (White's Reality Check). Paper only; judge it on the live record.`]
+    : [el('b', {}, 'Experimental: '), 'these rules were chosen on the same history they are scored on. Paper only.']));
   $('pkBuyRule').replaceChildren(...explainEntry(P.rules.entry, P).map((t) => el('li', {}, t)));
   $('pkSellRule').replaceChildren(...explainExit(ex).map((t) => el('li', {}, t)));
   const L = P.lab;
@@ -1353,14 +1362,19 @@ function renderFinance(s) {
 function renderPolyBest(s) {
   const b = s.polyBest;
   if (!b) return $('polyBest').replaceChildren(el('div', { class: 'empty' }, 'Checking skilled wallets’ open positions… (first pass within a minute of start)'));
-  const who = b.skilled.map((w) => `${w.name} (${w.z.toFixed(1)})`).join(', ') || 'none';
-  $('pbSub').textContent = `open bets of watched wallets with skill ${b.minSkill}+: ${who} · games & events · hedges left out · checked ${ago(b.at)}`;
-  if (!b.skilled.length) return $('polyBest').replaceChildren(el('div', { class: 'empty' }, `No watched wallet has skill ${b.minSkill}+ right now.`));
+  const clvGate = b.gate === 'clv';
+  const who = b.skilled.map((w) => clvGate ? `${w.name} (copy CLV ${w.clvPts >= 0 ? '+' : ''}${w.clvPts?.toFixed(2)} pts, t ${w.clvT?.toFixed(1)})` : `${w.name} (${w.z.toFixed(1)})`).join(', ') || 'none';
+  $('pbSub').textContent = clvGate
+    ? `open bets of watched wallets that still beat the closing price when copied 15 min late (t ${b.minClvT}+, ${b.minClvMarkets}+ markets): ${who} · games & events · hedges left out · checked ${ago(b.at)}`
+    : `open bets of watched wallets with skill ${b.minSkill}+: ${who} · games & events · hedges left out · checked ${ago(b.at)}`;
+  if (!b.skilled.length) return $('polyBest').replaceChildren(el('div', { class: 'empty' }, clvGate
+    ? `No watched wallet passes right now. A wallet needs copy CLV t ${b.minClvT}+ over ${b.minClvMarkets}+ markets in the last 30 days: copying its pre-game buys 15 minutes late must still beat the closing price.${b.clvAt ? ` Scored ${ago(b.clvAt)}.` : ' First scoring runs 2 minutes after start, then every 6 hours.'}`
+    : `No watched wallet has skill ${b.minSkill}+ right now.`));
   if (!b.list.length) return $('polyBest').replaceChildren(el('div', { class: 'empty' }, `No open, unhedged bet of $1,000+ on a market that hasn’t started or ended, at a price still near their entry (${fmt(b.checked)} positions checked).`));
-  const pts = (v) => `${v >= 0 ? '+' : '−'}${Math.abs(Math.round(v * 100))}`;
+  const pts = (v) => `${v >= 0 ? '+' : '−'}${(Math.abs(v * 100) < 10 ? Math.abs(v * 100).toFixed(1) : Math.abs(Math.round(v * 100)))}`;
   const ends = (d) => { if (!d) return '—'; const ms = Date.parse(d) - Date.now(); return ms <= 0 ? 'today' : ms < 86_400_000 ? 'within 24 h' : `in ${Math.round(ms / 86_400_000)} d`; };
   const [top, ...rest] = b.list;
-  const wallets = (x) => x.wallets.map((w, i) => [i ? ', ' : '', el('span', { class: 'wname', role: 'button', tabindex: 0, onclick: (e) => { e.stopPropagation(); openWallet(w.wallet); } }, w.name.slice(0, 18)), ` (skill ${w.z.toFixed(1)}, ${usd(w.usd)})`]);
+  const wallets = (x) => x.wallets.map((w, i) => [i ? ', ' : '', el('span', { class: 'wname', role: 'button', tabindex: 0, onclick: (e) => { e.stopPropagation(); openWallet(w.wallet); } }, w.name.slice(0, 18)), clvGate ? ` (copy CLV +${(w.clvPts ?? 0).toFixed(2)} pts, ${usd(w.usd)})` : ` (skill ${w.z.toFixed(1)}, ${usd(w.usd)})`]);
   $('polyBest').replaceChildren(
     el('div', { style: 'display:flex;gap:18px;align-items:baseline;flex-wrap:wrap;margin-bottom:8px' },
       el('div', { class: 'hero', style: 'color:var(--whale)' }, `${pts(top.edgeLeft)} pts`),
@@ -1374,7 +1388,7 @@ function renderPolyBest(s) {
         el('td', { class: 'num' }, x.price.toFixed(3)), el('td', { class: 'num' }, x.avgEntry.toFixed(3)), el('td', { class: 'num' }, usd(x.usd)),
         el('td', { class: `num ${x.edgeLeft >= 0 ? 'pnl-pos' : 'pnl-neg'}` }, pts(x.edgeLeft)),
         el('td', { class: 'mute' }, ends(x.endDate)), el('td', {}, ...wallets(x))))))) : null,
-    el('div', { style: 'color:var(--ink-3);font-size:11px;margin-top:6px' }, 'Edge left = the wallet’s proven edge (cautious estimate, points per share) minus how far the price has risen since it bought; several skilled wallets on the same side add up. Left out: hedges (both sides of a market, or two “Yes” bets in one win/draw/win event), markets where skilled wallets disagree, games already started, prices outside 5–92¢ or up 15+ points since their entry, short-term crypto/weather. Display only, not advice.'));
+    el('div', { style: 'color:var(--ink-3);font-size:11px;margin-top:6px' }, (clvGate ? 'Edge left = the wallet’s copy CLV (how far the closing price ended above the price 15 minutes after its buys, points per share, last 30 days) minus how far the price has risen since it bought; copying only pays near its entry price, and bets are held to the result;' : 'Edge left = the wallet’s proven edge (cautious estimate, points per share) minus how far the price has risen since it bought;') + ' several skilled wallets on the same side add up. Left out: hedges (both sides of a market, or two “Yes” bets in one win/draw/win event), markets where skilled wallets disagree, games already started, prices outside 5–92¢ or up 15+ points since their entry, short-term crypto/weather. Display only, not advice.'));
 }
 
 // ── Polymarket bet tracker ────────────────────────────────────────────────────────────────────────

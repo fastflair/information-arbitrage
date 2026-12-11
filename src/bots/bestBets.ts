@@ -1,6 +1,10 @@
 /**
- * Best Polymarket trades right now: what the most skilled watched wallets (skill z ≥ best.minSkill) hold today, on
- * markets still open, at a price you can still get. Games and events included; only short-term crypto up/down
+ * Best Polymarket trades right now: what the watched wallets that pass the gate hold today, on markets still open, at
+ * a price you can still get.
+ *
+ * Gate (best.gate): 'clv' (default) = copy closing-line value (src/bots/clv.ts): copying the wallet 15 minutes late
+ * still beat the closing price, with t ≥ best.minClvT over best.minClvMarkets+ markets, and a settled skill score of at
+ * least best.clvMinSkill as a secondary check. 'settled' = the older settled skill score z ≥ best.minSkill alone. Games and events included; only short-term crypto up/down
  * and weather markets are left out.
  *
  * Source: each skilled wallet's open positions (Polymarket public Data API), so a bet counts even if the trade
@@ -8,25 +12,27 @@
  * mutually exclusive markets of one event (win / draw / win), drops that market or event entirely. So does a
  * market where skilled wallets are on opposite sides.
  *
- * Rank: "edge left" = the wallet's proven edge (lower bound, points per share) minus how far the price has risen
- * since it bought. Several skilled wallets on the same side add up. Display only: no alerts, no orders.
+ * Rank: "edge left" = the wallet's edge in points per share (copy CLV under the 'clv' gate; the settled edge's lower
+ * bound otherwise) minus how far the price has risen since it bought. Several skilled wallets on the same side add up. Display only: no alerts, no orders.
  */
 import type { Ctx } from '../context.ts';
 import { getJson } from '../lib/http.ts';
 import { DATA_API, loadWatchlist, noiseMarket } from './whales.ts';
 import { cachedStatus, phaseOf, refreshMarketStatus } from '../data/marketStatus.ts';
+import type { ClvStore } from './clv.ts';
 
-export interface BestBetWallet { wallet: string; name: string; z: number; edge: number; usd: number; avgPrice: number }
+export interface BestBetWallet { wallet: string; name: string; z: number; edge: number; usd: number; avgPrice: number; clvT?: number | null; clvPts?: number }
 export interface BestBet {
   conditionId: string; tokenId: string; title: string; outcome: string; slug: string; endDate: string | null;
   price: number; avgEntry: number; drift: number; usd: number; skill: number; edgeLeft: number; wallets: BestBetWallet[];
 }
-export interface BestBets { at: string; minSkill: number; skilled: Array<{ wallet: string; name: string; z: number }>; list: BestBet[]; checked: number }
+export interface BestBets { at: string; minSkill: number; gate?: 'clv' | 'settled'; minClvT?: number; minClvMarkets?: number; clvAt?: string | null;
+  skilled: Array<{ wallet: string; name: string; z: number; clvT?: number | null; clvPts?: number; clvMarkets?: number }>; list: BestBet[]; checked: number }
 
 interface Pos { condition_id: string; token_id: string; outcome: string; event_id?: string | number; negative_risk?: boolean; title: string; slug: string; event_slug: string; current_size: number; current_price: number; avg_price: number; end_date?: string | null; redeemable?: boolean }
-export interface Held { wallet: string; name: string; z: number; edge: number; pos: Pos }
+export interface Held { wallet: string; name: string; z: number; edge: number; clvT?: number | null; clvPts?: number; pos: Pos }
 
-export const BEST_DEFAULTS = { minSkill: 2, minUsd: 1000, minPrice: 0.05, maxPrice: 0.92, maxDrift: 0.15 };
+export const BEST_DEFAULTS = { minSkill: 2, minUsd: 1000, minPrice: 0.05, maxPrice: 0.92, maxDrift: 0.15, gate: 'clv' as 'clv' | 'settled', minClvT: 2.5, minClvMarkets: 30, clvMinSkill: 0 };
 type Opts = typeof BEST_DEFAULTS;
 
 /** Pure: drop hedged holdings, group the rest by outcome token, and rank. */
@@ -54,7 +60,7 @@ export function rankBestBets(held: Held[], o: Opts, isLive: (p: Pos) => boolean)
     if (noiseMarket({ slug: p.slug, eventSlug: p.event_slug, title: p.title }, [])?.startsWith('short-term')) continue;
     if (!isLive(p)) continue;
     const g = groups.get(p.token_id) ?? { p, wallets: [] };
-    g.wallets.push({ wallet: h.wallet, name: h.name, z: h.z, edge: h.edge, usd: Math.round(usd), avgPrice: p.avg_price });
+    g.wallets.push({ wallet: h.wallet, name: h.name, z: h.z, edge: h.edge, usd: Math.round(usd), avgPrice: p.avg_price, clvT: h.clvT, clvPts: h.clvPts });
     groups.set(p.token_id, g);
     sidesByMarket.set(p.condition_id, (sidesByMarket.get(p.condition_id) ?? new Set()).add(p.token_id));
   }
@@ -76,12 +82,26 @@ export function rankBestBets(held: Held[], o: Opts, isLive: (p: Pos) => boolean)
     .sort((a, b) => b.edgeLeft - a.edgeLeft || b.wallets.length - a.wallets.length || b.usd - a.usd);
 }
 
+type WL = ReturnType<typeof loadWatchlist>[number];
+/** Pure: the wallets that pass the gate, each with the edge Best trades ranks by. */
+export function selectGated(list: WL[], clv: ClvStore | null, o: Opts) {
+  const settled = (w: WL) => (w.stats as { method?: string } | null)?.method === 'settled';
+  if (o.gate === 'settled')
+    return list.filter((w) => settled(w) && (w.stats as { qualified?: boolean }).qualified && (w.stats?.z ?? 0) >= o.minSkill)
+      .map((w) => ({ wallet: w.wallet, name: w.name || w.wallet.slice(0, 10), z: w.stats!.z!, edge: w.stats!.edgeLow ?? w.stats!.edge, clvT: clv?.wallets[w.wallet]?.t ?? null, clvPts: clv?.wallets[w.wallet]?.pts, clvMarkets: clv?.wallets[w.wallet]?.markets }));
+  return list.flatMap((w) => {
+    const c = clv?.wallets[w.wallet];
+    if (!c || c.t === null || c.t < o.minClvT || c.markets < o.minClvMarkets || c.pts <= 0) return [];
+    if (!settled(w) || (w.stats?.z ?? -Infinity) < o.clvMinSkill) return [];
+    return [{ wallet: w.wallet, name: w.name || w.wallet.slice(0, 10), z: w.stats!.z ?? 0, edge: c.pts / 100, clvT: c.t, clvPts: c.pts, clvMarkets: c.markets }];
+  });
+}
+
 /** Fetch skilled wallets' open positions, rank, and store under kv 'polybest'. Runs in the dashboard's background loop. */
 export async function refreshBestBets(ctx: Ctx): Promise<BestBets> {
   const o: Opts = { ...BEST_DEFAULTS, ...(ctx.cfg.whales as { best?: Partial<Opts> }).best };
-  // Only wallets whose settled, walk-forward-checked record qualifies (settledSkill.ts); the old sampled score is not trusted.
-  const skilled = loadWatchlist(ctx.db).filter((w) => (w.stats as { method?: string; qualified?: boolean } | null)?.method === 'settled' && (w.stats as { qualified?: boolean }).qualified && (w.stats?.z ?? 0) >= o.minSkill)
-    .map((w) => ({ wallet: w.wallet, name: w.name || w.wallet.slice(0, 10), z: w.stats!.z!, edge: w.stats!.edgeLow ?? w.stats!.edge }));
+  const clv = ctx.db.kvGet<ClvStore>('clv:wallets');
+  const skilled = selectGated(loadWatchlist(ctx.db), clv, o);
   const held: Held[] = [];
   for (const w of skilled) {
     const j = await getJson<{ data: Pos[] }>(`${DATA_API}/positions?user=${w.wallet}&status=OPEN&sortBy=TIMESTAMP&sizeThreshold=0&limit=500`, { retries: 1 }).catch(() => null);
@@ -95,7 +115,8 @@ export async function refreshBestBets(ctx: Ctx): Promise<BestBets> {
     const st = cachedStatus(ctx, p.condition_id);
     return st ? phaseOf(st) === 'live' : !p.end_date || p.end_date.slice(0, 10) >= today;
   };
-  const out: BestBets = { at: new Date().toISOString(), minSkill: o.minSkill, skilled: skilled.map(({ wallet, name, z }) => ({ wallet, name, z })), list: rankBestBets(held, o, isLive).slice(0, 25), checked: held.length };
+  const out: BestBets = { at: new Date().toISOString(), minSkill: o.gate === 'clv' ? o.clvMinSkill : o.minSkill, gate: o.gate, minClvT: o.minClvT, minClvMarkets: o.minClvMarkets, clvAt: clv?.at ?? null,
+    skilled: skilled.map(({ wallet, name, z, clvT, clvPts, clvMarkets }) => ({ wallet, name, z, clvT, clvPts, clvMarkets })), list: rankBestBets(held, o, isLive).slice(0, 25), checked: held.length };
   ctx.db.kvSet('polybest', out);
   return out;
 }

@@ -6,6 +6,7 @@
 import type { Ctx } from '../context.ts';
 import { getJson } from '../lib/http.ts';
 import { quote, sidesAllowed, sigma2PerSecond, type AsQuote } from './avellanedaStoikov.ts';
+import { priceHistory } from '../data/polyPrices.ts';
 
 interface Market { question: string; conditionId: string; endDate: string; tokens: [string, string]; outcomes: [string, string]; tick: number; minSize: number }
 
@@ -24,7 +25,7 @@ export async function snapshot(m: Market, ctx: Ctx, inventory: number): Promise<
   const [bYes, bNo, hist] = await Promise.all([
     getJson(`https://clob.polymarket.com/book?token_id=${m.tokens[0]}`),
     getJson(`https://clob.polymarket.com/book?token_id=${m.tokens[1]}`),
-    getJson<{ history: Array<{ t: number; p: number }> }>(`https://clob.polymarket.com/prices-history?market=${m.tokens[0]}&interval=1h&fidelity=1`).catch(() => ({ history: [] })),
+    priceHistory(m.tokens[0], Math.floor(Date.now() / 1000) - 3600, Math.floor(Date.now() / 1000), 60).then((history) => ({ history })),
   ]);
   const askYes = bestAsk(bYes), bidYes = bestBid(bYes), askNo = bestAsk(bNo);
   const mid = askYes !== undefined && bidYes !== undefined ? (askYes + bidYes) / 2 : Number((await getJson<{ mid: string }>(`https://clob.polymarket.com/midpoint?token_id=${m.tokens[0]}`)).mid);

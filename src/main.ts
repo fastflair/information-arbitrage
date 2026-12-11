@@ -8,6 +8,7 @@
  *   serve                   CAPPZ paid agent (HTTP) + the monitor in the same process
  *   dashboard [--port N]    live desk dashboard only (http://127.0.0.1:8788); `run` and `serve` start it too
  *   whales refresh | list   rebuild the whale watchlist now / show it (it also refreshes every watchlistRefreshHours)
+ *   whales clv              score every watched wallet by copy closing-line value now (the Best trades gate)
  *   backfill house <year…> [--limit N] [--concurrency N] [--budget TOKENS]   load historical House PTRs
  *   backtest [--sources house,senate,form4] [--min-score N]   copy-on-disclosure vs dip-and-turn returns
  *   picks                   the paper portfolio of recommended buys (open and closed)
@@ -26,6 +27,7 @@ import { buildDigest } from './digest.ts';
 import { serveCappz } from './cappz/server.ts';
 import { loadMarket, paperLoop, snapshot } from './mm/paper.ts';
 import { loadWatchlist, refreshWatchlist } from './bots/whales.ts';
+import { refreshCopyClv } from './bots/clv.ts';
 import { backfillForm4, backfillHouse } from './backfill.ts';
 import { runBacktest } from './backtest.ts';
 import { runStrategyBacktest } from './strategy.ts';
@@ -89,10 +91,18 @@ switch (cmd) {
     if (!args.includes('--no-monitor')) await runForever(ctx);
     break;
   case 'whales': {
+    if (args[0] === 'clv') {
+      const r = await refreshCopyClv(ctx), names = new Map(loadWatchlist(ctx.db).map((w) => [w.wallet, w]));
+      const o = { minClvT: 2.5, minClvMarkets: 30, ...(ctx.cfg.whales as { best?: { minClvT?: number; minClvMarkets?: number } }).best };
+      console.log(`copy CLV: price ${r.delayMin} min after each pre-event buy vs the closing price, last ${r.days} days · gate t ≥ ${o.minClvT} over ${o.minClvMarkets}+ markets`);
+      for (const [w, c] of Object.entries(r.wallets).sort((a, b) => (b[1].t ?? -99) - (a[1].t ?? -99)))
+        console.log(`${(names.get(w)?.name || w.slice(0, 12)).slice(0, 22).padEnd(22)} ${String(c.n).padStart(4)} bets ${String(c.markets).padStart(4)} markets  ${(c.pts >= 0 ? '+' : '') + c.pts.toFixed(2)} pts  t ${c.t ?? '—'}  ${c.pctPos}% beat the close  settled z ${names.get(w)?.stats?.z ?? '—'}${c.t !== null && c.t >= o.minClvT && c.markets >= o.minClvMarkets && c.pts > 0 ? '  ✓' : ''}`);
+      break;
+    }
     if (args[0] === 'refresh') await refreshWatchlist(ctx, true);
     const list = loadWatchlist(ctx.db);
     if (args[0] === 'list' || args[0] === 'refresh') for (const w of list) console.log(`${String(w.rank).padStart(3)}  ${w.wallet}  ${(w.name ?? '').slice(0, 24).padEnd(24)}  ${w.tags.join(',').padEnd(18)}  pnl $${Math.round(w.pnl).toLocaleString()}${w.stats ? `  win ${Math.round(w.stats.winRate * 100)}% (exp ${Math.round((w.stats.expectedWinRate ?? w.stats.avgEntry) * 100)}%) z ${w.stats.z ?? '?'} edge ${w.stats.edge >= 0 ? '+' : ''}${Math.round(w.stats.edge * 100)}pts avg entry ${w.stats.avgEntry.toFixed(2)} (${w.stats.closed} resolved)` : ''}`);
-    else console.log('Usage: whales refresh | whales list');
+    else console.log('Usage: whales refresh | whales list | whales clv');
     break;
   }
   case 'backfill': {

@@ -6,7 +6,7 @@
  *   company  - an open market naming the company (rare: most congressional buys are mid-caps nobody bets on)
  *   policy   - open markets for the policy events that move the stock's sector and the member's committee sectors
  *              (config `related.sectorQueries`, editable)
- * Sources: Gamma public-search (markets), CLOB prices-history (daily odds), local whale_trades (watched wallets,
+ * Sources: Gamma public-search (markets), Polymarket v2 prices-history (odds at the trade, the disclosure and now), local whale_trades (watched wallets,
  * kept 30 days), Yahoo daily closes for the stock. All free; results cached 30 minutes per signal.
  */
 import type { Ctx } from '../context.ts';
@@ -15,8 +15,9 @@ import { getJson } from '../lib/http.ts';
 import { usLink } from './polyUs.ts';
 import { noiseMarket } from '../bots/whales.ts';
 import { dailyHistory } from './prices.ts';
+import { priceHistory } from './polyPrices.ts';
 
-const GAMMA = 'https://gamma-api.polymarket.com', CLOB = 'https://clob.polymarket.com';
+const GAMMA = 'https://gamma-api.polymarket.com';
 const DAY = 86_400;
 
 /** Pure: "Datadog, Inc. - Class A Common Stock (DDOG) [ST]" -> "Datadog". */
@@ -126,7 +127,9 @@ export async function reviewSignal(ctx: Ctx, s: Scored) {
     const { m, yes } = best;
     const tokens: string[] = JSON.parse(m.clobTokenIds || '[]'), outcomes: string[] = JSON.parse(m.outcomes || '[]');
     if (!tokens[0]) continue;
-    const hist = (await getJson<{ history?: Array<{ t: number; p: number }> }>(`${CLOB}/prices-history?market=${tokens[0]}&interval=max&fidelity=1440`, { retries: 1 }).catch(() => ({ history: [] }))).history ?? [];
+    // Only three moments are needed (the trade, the disclosure, now), so fetch a short hourly window around each.
+    const nowS = Math.floor(Date.now() / 1000), around = (ts: number) => priceHistory(tokens[0], Math.min(ts, nowS) - 2 * 86_400, Math.min(ts + 86_400, nowS));
+    const hist = [...new Map([...(await around(tradeTs)), ...(await around(discTs)), ...(await around(nowS))].map((x) => [x.t, x])).values()].sort((a, b) => a.t - b.t);
     const oddsAtTrade = priceAt(hist, tradeTs);
     const flows = db.raw.prepare("SELECT token_id, SUM(CASE WHEN side = 'BUY' THEN size * price ELSE -size * price END) net, COUNT(*) n FROM whale_trades WHERE condition_id = ? AND ts >= ? GROUP BY token_id")
       .all(m.conditionId, whaleSince) as Array<{ token_id: string; net: number; n: number }>;

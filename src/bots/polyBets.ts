@@ -96,7 +96,7 @@ export async function openBet(ctx: Ctx, item: BestBet, at = new Date().toISOStri
   if (!quiet) {
     await alert(ctx, 'buy', b, [
       `🟢 POLYMARKET BUY · ${item.title} — ${item.outcome}`,
-      `Buy ${item.outcome} at ${item.price.toFixed(3)} or better (skilled wallets paid ${item.avgEntry.toFixed(3)}; edge left +${Math.round(item.edgeLeft * 100)} pts)`,
+      `Buy ${item.outcome} at ${item.price.toFixed(3)} or better (skilled wallets paid ${item.avgEntry.toFixed(3)}; edge left +${(item.edgeLeft * 100).toFixed(1)} pts)`,
       `Held by ${names(b)} · $${Math.round(item.usd).toLocaleString()} in total`,
       `Sell plan: take profit at ${target.toFixed(3)}, or when the wallet sells half its shares; else hold to the result.`,
       `Polymarket US: ${link(ctx, b)}`,
