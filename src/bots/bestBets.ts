@@ -26,13 +26,15 @@ export interface BestBet {
   conditionId: string; tokenId: string; title: string; outcome: string; slug: string; endDate: string | null;
   price: number; avgEntry: number; drift: number; usd: number; skill: number; edgeLeft: number; wallets: BestBetWallet[];
 }
-export interface BestBets { at: string; minSkill: number; gate?: 'clv' | 'settled'; minClvT?: number; minClvMarkets?: number; clvAt?: string | null;
-  skilled: Array<{ wallet: string; name: string; z: number; clvT?: number | null; clvPts?: number; clvMarkets?: number }>; list: BestBet[]; checked: number }
+export interface BestBets { at: string; minSkill: number; gate?: 'clv' | 'settled'; /** Edge left a bet needs to count as a buy (the tracker's track.minEdgeLeft). */ minEdgeLeft?: number; minClvT?: number; minClvMarkets?: number; clvAt?: string | null;
+  skilled: Array<{ wallet: string; name: string; z: number; clvT?: number | null; clvPts?: number; clvMarkets?: number }>; list: BestBet[]; checked: number;
+  /** Out of interest, never bought or alerted: qualifying wallets' bets already past their edge ('late'), and live bets of wallets close to qualifying ('unproven'). */
+  watch?: { minClvT: number; minClvMarkets: number; wallets: Array<{ wallet: string; name: string; z: number; clvT?: number | null; clvPts?: number; clvMarkets?: number }>; list: Array<BestBet & { why: 'late' | 'unproven' }> } }
 
 interface Pos { condition_id: string; token_id: string; outcome: string; event_id?: string | number; negative_risk?: boolean; title: string; slug: string; event_slug: string; current_size: number; current_price: number; avg_price: number; end_date?: string | null; redeemable?: boolean }
 export interface Held { wallet: string; name: string; z: number; edge: number; clvT?: number | null; clvPts?: number; pos: Pos }
 
-export const BEST_DEFAULTS = { minSkill: 2, minUsd: 1000, minPrice: 0.05, maxPrice: 0.92, maxDrift: 0.15, gate: 'clv' as 'clv' | 'settled', minClvT: 2.5, minClvMarkets: 30, clvMinSkill: 0 };
+export const BEST_DEFAULTS = { minSkill: 2, minUsd: 1000, minPrice: 0.05, maxPrice: 0.92, maxDrift: 0.15, gate: 'clv' as 'clv' | 'settled', minClvT: 2.5, minClvMarkets: 30, clvMinSkill: 0, watchMinClvT: 1.5, watchMinClvMarkets: 10 };
 type Opts = typeof BEST_DEFAULTS;
 
 /** Pure: drop hedged holdings, group the rest by outcome token, and rank. */
@@ -97,26 +99,44 @@ export function selectGated(list: WL[], clv: ClvStore | null, o: Opts) {
   });
 }
 
+/** Pure: wallets close to the CLV gate (positive copy CLV, t ≥ watchMinClvT over watchMinClvMarkets+ markets) that do not pass it. */
+export function selectNear(list: WL[], clv: ClvStore | null, o: Opts, passed: Set<string>) {
+  return list.flatMap((w) => {
+    const c = clv?.wallets[w.wallet];
+    if (passed.has(w.wallet) || !c || c.t === null || c.t < o.watchMinClvT || c.markets < o.watchMinClvMarkets || c.pts <= 0) return [];
+    return [{ wallet: w.wallet, name: w.name || w.wallet.slice(0, 10), z: w.stats?.z ?? 0, edge: c.pts / 100, clvT: c.t, clvPts: c.pts, clvMarkets: c.markets }];
+  }).sort((a, b) => (b.clvT ?? 0) - (a.clvT ?? 0));
+}
+
 /** Fetch skilled wallets' open positions, rank, and store under kv 'polybest'. Runs in the dashboard's background loop. */
 export async function refreshBestBets(ctx: Ctx): Promise<BestBets> {
   const o: Opts = { ...BEST_DEFAULTS, ...(ctx.cfg.whales as { best?: Partial<Opts> }).best };
   const clv = ctx.db.kvGet<ClvStore>('clv:wallets');
-  const skilled = selectGated(loadWatchlist(ctx.db), clv, o);
-  const held: Held[] = [];
-  for (const w of skilled) {
-    const j = await getJson<{ data: Pos[] }>(`${DATA_API}/positions?user=${w.wallet}&status=OPEN&sortBy=TIMESTAMP&sizeThreshold=0&limit=500`, { retries: 1 }).catch(() => null);
-    for (const pos of j?.data ?? []) if (pos.current_size > 0) held.push({ ...w, pos });
-  }
+  const watchlist = loadWatchlist(ctx.db);
+  const skilled = selectGated(watchlist, clv, o);
+  const near = o.gate === 'clv' ? selectNear(watchlist, clv, o, new Set(skilled.map((w) => w.wallet))) : [];
+  const positions = async (ws: typeof skilled) => {
+    const out: Held[] = [];
+    for (const w of ws) {
+      const j = await getJson<{ data: Pos[] }>(`${DATA_API}/positions?user=${w.wallet}&status=OPEN&sortBy=TIMESTAMP&sizeThreshold=0&limit=500`, { retries: 1 }).catch(() => null);
+      for (const pos of j?.data ?? []) if (pos.current_size > 0) out.push({ ...w, pos });
+    }
+    return out;
+  };
+  const held = await positions(skilled), nearHeld = await positions(near);
   // Market status (has the game started / the deadline passed?) for anything that could make the list.
-  const candidates = held.filter((h) => h.pos.current_price >= o.minPrice && h.pos.current_price <= o.maxPrice && !h.pos.redeemable).map((h) => h.pos.condition_id);
+  const candidates = [...held, ...nearHeld].filter((h) => h.pos.current_price >= o.minPrice && h.pos.current_price <= o.maxPrice && !h.pos.redeemable).map((h) => h.pos.condition_id);
   await refreshMarketStatus(ctx, candidates).catch(() => 0);
   const today = new Date().toISOString().slice(0, 10);
   const isLive = (p: Pos) => {
     const st = cachedStatus(ctx, p.condition_id);
     return st ? phaseOf(st) === 'live' : !p.end_date || p.end_date.slice(0, 10) >= today;
   };
-  const out: BestBets = { at: new Date().toISOString(), minSkill: o.gate === 'clv' ? o.clvMinSkill : o.minSkill, gate: o.gate, minClvT: o.minClvT, minClvMarkets: o.minClvMarkets, clvAt: clv?.at ?? null,
+  const out: BestBets = { at: new Date().toISOString(), minSkill: o.gate === 'clv' ? o.clvMinSkill : o.minSkill, gate: o.gate, minEdgeLeft: (ctx.cfg.whales as { best?: { track?: { minEdgeLeft?: number } } }).best?.track?.minEdgeLeft ?? 0.05, minClvT: o.minClvT, minClvMarkets: o.minClvMarkets, clvAt: clv?.at ?? null,
     skilled: skilled.map(({ wallet, name, z, clvT, clvPts, clvMarkets }) => ({ wallet, name, z, clvT, clvPts, clvMarkets })), list: rankBestBets(held, o, isLive).slice(0, 25), checked: held.length };
+  const minEdge = out.minEdgeLeft ?? 0;
+  out.watch = { minClvT: o.watchMinClvT, minClvMarkets: o.watchMinClvMarkets, wallets: near.map(({ wallet, name, z, clvT, clvPts, clvMarkets }) => ({ wallet, name, z, clvT, clvPts, clvMarkets })),
+    list: [...out.list.filter((x) => x.edgeLeft < minEdge).map((x) => ({ ...x, why: 'late' as const })), ...rankBestBets(nearHeld, o, isLive).slice(0, 25).map((x) => ({ ...x, why: 'unproven' as const }))] };
   ctx.db.kvSet('polybest', out);
   return out;
 }

@@ -215,6 +215,12 @@
     <div id="polyBest"></div>
   </section>
 
+  <!-- Potential Polymarket bets: out of interest only (no alerts, not tracked) -->
+  <section class="card span-12">
+    <h2>Potential Polymarket bets <span class="sub" id="pwSub">out of interest, not buys · no alerts · not tracked</span></h2>
+    <div id="polyWatch"></div>
+  </section>
+
   <!-- Polymarket bet tracker: each Best-trade BUY alert opened as a bet, followed to a SELL alert or the result -->
   <section class="card span-12">
     <h2>Polymarket bets <span class="sub" id="ptSub">opened at each BUY alert · closed at the SELL alert or the result · alerts go to Telegram</span></h2>
@@ -1359,6 +1365,26 @@ function renderFinance(s) {
 }
 
 // ── best Polymarket trades: skilled wallets' open, unhedged bets on live markets, ranked by edge left ─────
+function renderPolyWatch(s) {
+  const W = s.polyBest?.watch;
+  if (!W) return $('polyWatch').replaceChildren(el('div', { class: 'empty' }, 'Fills in at the next Best trades check (every 5 minutes) after the main service runs the latest code.'));
+  const pts = (v) => `${v >= 0 ? '+' : '−'}${(Math.abs(v * 100) < 10 ? Math.abs(v * 100).toFixed(1) : Math.abs(Math.round(v * 100)))}`;
+  const ends = (d) => { if (!d) return '—'; const ms = Date.parse(d) - Date.now(); return ms <= 0 ? 'today' : ms < 86_400_000 ? 'within 24 h' : `in ${Math.round(ms / 86_400_000)} d`; };
+  const nearTxt = W.wallets.map((w) => `${w.name} (copy CLV +${(w.clvPts ?? 0).toFixed(2)} pts, t ${w.clvT?.toFixed(1)}, ${w.clvMarkets} markets)`).join(', ') || 'none';
+  $('pwSub').textContent = `out of interest, not buys · no alerts · not tracked · wallets close to qualifying (copy CLV t ${W.minClvT}+, ${W.minClvMarkets}+ markets): ${nearTxt}`;
+  if (!W.list.length) return $('polyWatch').replaceChildren(el('div', { class: 'empty' }, 'No potential bets right now: no qualifying wallet holds a bet that is past its edge, and no near-qualifying wallet holds an open, unhedged $1,000+ bet on a market that hasn’t started.'));
+  const why = (x) => x.why === 'late'
+    ? el('span', { class: 'badge', title: 'This wallet passes the copy-CLV test, but the price has already risen past its edge since it bought.' }, 'too late')
+    : el('span', { class: 'badge', title: 'This wallet beats the close when copied, but not yet by enough, or over enough markets, to pass the test.' }, `not proven · t ${x.wallets[0]?.clvT?.toFixed(1) ?? '?'}`);
+  $('polyWatch').replaceChildren(el('div', { class: 'scroll', style: 'max-height:300px' }, el('table', {},
+    el('thead', {}, el('tr', {}, ['Market · outcome', 'Why not a buy', 'Now', 'Their entry', 'Held', 'Edge left', 'Ends', 'Wallets'].map((h, i) => el('th', { class: i >= 2 && i <= 5 ? 'num' : '' }, h)))),
+    el('tbody', {}, W.list.map((x) => el('tr', {},
+      el('td', {}, marketLink(x.title, x.url, 60), ' — ', el('b', {}, x.outcome)), el('td', {}, why(x)),
+      el('td', { class: 'num' }, x.price.toFixed(3)), el('td', { class: 'num' }, x.avgEntry.toFixed(3)), el('td', { class: 'num' }, usd(x.usd)),
+      el('td', { class: `num ${x.edgeLeft >= 0 ? 'pnl-pos' : 'pnl-neg'}` }, pts(x.edgeLeft)), el('td', { class: 'mute' }, ends(x.endDate)),
+      el('td', {}, ...x.wallets.map((w, i) => [i ? ', ' : '', el('span', { class: 'wname', role: 'button', tabindex: 0, onclick: (e) => { e.stopPropagation(); openWallet(w.wallet); } }, w.name.slice(0, 18)), ` (${usd(w.usd)})`]))))))),
+    el('div', { style: 'color:var(--ink-3);font-size:11px;margin-top:6px' }, 'For interest only: nothing here triggers an alert or a tracked bet. "Too late" = a qualifying wallet’s bet whose price has already risen past that wallet’s copy edge. "Not proven" = a wallet that beat the closing price when copied 15 minutes late, but with t below the Best trades bar or over too few markets; most such wallets are luck. Edge left uses its measured copy CLV. Same filters as Best trades (hedges, started games, prices outside 5–92¢ left out).'));
+}
 function renderPolyBest(s) {
   const b = s.polyBest;
   if (!b) return $('polyBest').replaceChildren(el('div', { class: 'empty' }, 'Checking skilled wallets’ open positions… (first pass within a minute of start)'));
@@ -1373,21 +1399,26 @@ function renderPolyBest(s) {
   if (!b.list.length) return $('polyBest').replaceChildren(el('div', { class: 'empty' }, `No open, unhedged bet of $1,000+ on a market that hasn’t started or ended, at a price still near their entry (${fmt(b.checked)} positions checked).`));
   const pts = (v) => `${v >= 0 ? '+' : '−'}${(Math.abs(v * 100) < 10 ? Math.abs(v * 100).toFixed(1) : Math.abs(Math.round(v * 100)))}`;
   const ends = (d) => { if (!d) return '—'; const ms = Date.parse(d) - Date.now(); return ms <= 0 ? 'today' : ms < 86_400_000 ? 'within 24 h' : `in ${Math.round(ms / 86_400_000)} d`; };
-  const [top, ...rest] = b.list;
+  const minEdge = b.minEdgeLeft ?? 0, buys = b.list.filter((x) => x.edgeLeft >= minEdge), late = b.list.filter((x) => x.edgeLeft < minEdge);
+  const [top, ...rest] = buys;
   const wallets = (x) => x.wallets.map((w, i) => [i ? ', ' : '', el('span', { class: 'wname', role: 'button', tabindex: 0, onclick: (e) => { e.stopPropagation(); openWallet(w.wallet); } }, w.name.slice(0, 18)), clvGate ? ` (copy CLV +${(w.clvPts ?? 0).toFixed(2)} pts, ${usd(w.usd)})` : ` (skill ${w.z.toFixed(1)}, ${usd(w.usd)})`]);
+  const table = (xs, muted) => el('div', { class: 'scroll', style: `max-height:220px${muted ? ';opacity:.7' : ''}` }, el('table', {},
+      el('thead', {}, el('tr', {}, ['Market · outcome', 'Now', 'Their entry', 'Held', 'Edge left', 'Ends', 'Wallets'].map((h, i) => el('th', { class: i >= 1 && i <= 4 ? 'num' : '' }, h)))),
+      el('tbody', {}, xs.map((x) => el('tr', {},
+        el('td', {}, marketLink(x.title, x.url, 60), ' — ', x.outcome),
+        el('td', { class: 'num' }, x.price.toFixed(3)), el('td', { class: 'num' }, x.avgEntry.toFixed(3)), el('td', { class: 'num' }, usd(x.usd)),
+        el('td', { class: `num ${x.edgeLeft >= 0 ? 'pnl-pos' : 'pnl-neg'}` }, pts(x.edgeLeft)),
+        el('td', { class: 'mute' }, ends(x.endDate)), el('td', {}, ...wallets(x)))))));
+  const lateBlock = late.length ? [el('div', { class: 'mute', style: 'font-size:12px;margin-top:6px' }, `${late.length} more bet${late.length > 1 ? 's' : ''} held by qualifying wallets ${late.length > 1 ? 'are' : 'is'} too late to copy (the price is already past the edge): see Potential Polymarket bets below.`)] : [];
+  if (!top) return $('polyBest').replaceChildren(
+    el('div', { class: 'empty' }, `Nothing to buy right now. A bet needs ${pts(minEdge)} pts of edge left (no BUY alert below that); ${fmt(b.checked)} positions checked.`), ...lateBlock);
   $('polyBest').replaceChildren(
     el('div', { style: 'display:flex;gap:18px;align-items:baseline;flex-wrap:wrap;margin-bottom:8px' },
       el('div', { class: 'hero', style: 'color:var(--whale)' }, `${pts(top.edgeLeft)} pts`),
       el('div', {}, el('div', { style: 'font-weight:650;font-size:15px' }, marketLink(top.title, top.url, 90), ' — ', el('b', {}, top.outcome)),
         el('div', { style: 'margin:4px 0' }, el('a', { class: 'tog', style: 'text-decoration:none;display:inline-block', href: top.url, target: '_blank', rel: 'noopener noreferrer' }, 'Open on Polymarket US ↗')),
         el('div', { style: 'color:var(--ink-2);font-size:12px' }, `Buy ${top.outcome} at ${top.price.toFixed(3)} (they paid ${top.avgEntry.toFixed(3)}) · ${usd(top.usd)} held · ends ${ends(top.endDate)} · `, ...wallets(top)))),
-    rest.length ? el('div', { class: 'scroll', style: 'max-height:220px' }, el('table', {},
-      el('thead', {}, el('tr', {}, ['Market · outcome', 'Now', 'Their entry', 'Held', 'Edge left', 'Ends', 'Wallets'].map((h, i) => el('th', { class: i >= 1 && i <= 4 ? 'num' : '' }, h)))),
-      el('tbody', {}, rest.map((x) => el('tr', {},
-        el('td', {}, marketLink(x.title, x.url, 60), ' — ', x.outcome),
-        el('td', { class: 'num' }, x.price.toFixed(3)), el('td', { class: 'num' }, x.avgEntry.toFixed(3)), el('td', { class: 'num' }, usd(x.usd)),
-        el('td', { class: `num ${x.edgeLeft >= 0 ? 'pnl-pos' : 'pnl-neg'}` }, pts(x.edgeLeft)),
-        el('td', { class: 'mute' }, ends(x.endDate)), el('td', {}, ...wallets(x))))))) : null,
+    rest.length ? table(rest, false) : null, ...lateBlock,
     el('div', { style: 'color:var(--ink-3);font-size:11px;margin-top:6px' }, (clvGate ? 'Edge left = the wallet’s copy CLV (how far the closing price ended above the price 15 minutes after its buys, points per share, last 30 days) minus how far the price has risen since it bought; copying only pays near its entry price, and bets are held to the result;' : 'Edge left = the wallet’s proven edge (cautious estimate, points per share) minus how far the price has risen since it bought;') + ' several skilled wallets on the same side add up. Left out: hedges (both sides of a market, or two “Yes” bets in one win/draw/win event), markets where skilled wallets disagree, games already started, prices outside 5–92¢ or up 15+ points since their entry, short-term crypto/weather. Display only, not advice.'));
 }
 
@@ -1674,7 +1705,7 @@ async function refresh() {
     if (first) { if (tapeItems.length < 8) for (const x of s.funnel.slice(0, 16 - tapeItems.length).reverse()) tapeItems.push(tapeForSignal({ ...x })); renderTape(); }
     first = false;
     renderHeader(s); layoutFunnel(); renderStages(s); renderFunnelTable(s); renderSelected(); renderSignalsTape(s); renderNoise(s); renderHeat(s); renderTimeline(s);
-    renderCongress(s); renderAgents(s); renderWatchlist(s); renderFinance(s); renderPolyBest(s); renderPolyBets(s); renderPolyCompleted(s); renderFda(s); renderTrades(s); renderBriefs(s); renderLog(s); renderDips(s); renderHighlights(s); renderPicks(s); renderDipPaper(s); renderTrack(s); renderBacktest(s); renderCosts(s);
+    renderCongress(s); renderAgents(s); renderWatchlist(s); renderFinance(s); renderPolyBest(s); renderPolyWatch(s); renderPolyBets(s); renderPolyCompleted(s); renderFda(s); renderTrades(s); renderBriefs(s); renderLog(s); renderDips(s); renderHighlights(s); renderPicks(s); renderDipPaper(s); renderTrack(s); renderBacktest(s); renderCosts(s);
   } catch (e) { console.warn('state refresh failed', e); }
 }
 refresh(); setInterval(refresh, window.PUBLIC_VIEW ? 30000 : 5000); // public visitors: a gentler refresh

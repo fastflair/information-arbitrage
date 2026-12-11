@@ -35,3 +35,11 @@ test('the CLV gate needs t, enough markets, a positive edge and a settled score 
   assert.equal(got[0].edge, 0.006);
   assert.deepEqual(selectGated([w('b', 3)], clv, { ...BEST_DEFAULTS, gate: 'settled' }).map((x) => x.wallet), ['b']);
 });
+
+test('near-qualifying wallets: positive copy CLV with a looser t and market bar, excluding wallets that already pass', async () => {
+  const { selectNear } = await import('../src/bots/bestBets.ts');
+  const w = (wallet: string) => ({ wallet, rank: 1, name: wallet, pnl: 0, volume: 0, tags: [], stats: { method: 'settled', z: 0.5 } as any });
+  const clv = { at: '', days: 30, delayMin: 15, wallets: { a: { n: 80, markets: 50, pts: 0.6, t: 3.3, pctPos: 60 }, b: { n: 30, markets: 14, pts: 2.1, t: 2.9, pctPos: 52 }, c: { n: 20, markets: 8, pts: 2, t: 3, pctPos: 70 }, d: { n: 40, markets: 30, pts: -0.3, t: 1.8, pctPos: 40 }, e: { n: 50, markets: 49, pts: 0.8, t: 2.1, pctPos: 57 } } };
+  const got = selectNear([w('a'), w('b'), w('c'), w('d'), w('e')], clv, BEST_DEFAULTS, new Set(['a']));
+  assert.deepEqual(got.map((x) => x.wallet), ['b', 'e']);
+});
