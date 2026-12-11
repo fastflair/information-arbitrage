@@ -21,3 +21,12 @@ test('outcomeWon: only for a resolved market with a clear 1/0 price', () => {
   assert.equal(outcomeWon(st({ closed: true, prices: [1, 0] }), 'Maybe'), null);
   assert.equal(outcomeWon(null, 'Yes'), null);
 });
+
+test('a market settled before its listed deadline ends at its close time, not the deadline', async () => {
+  const { endedAt } = await import('../src/data/marketStatus.ts');
+  const base = { outcomes: ['Yes', 'No'], prices: [1, 0], checkedAt: '2026-12-11T10:00:00.000Z' };
+  assert.equal(endedAt({ ...base, closed: true, endDate: '2026-12-18T09:00:00Z', closedTime: '2026-12-10 21:14:05+00' }), '2026-12-10T21:14:05.000Z');
+  assert.equal(endedAt({ ...base, closed: true, endDate: '2026-12-18T09:00:00Z' }), '2026-12-11T10:00:00.000Z'); // older record: first seen closed
+  assert.equal(endedAt({ ...base, closed: true, endDate: '2026-12-09T09:00:00Z' }), '2026-12-09T09:00:00.000Z');
+  assert.equal(endedAt({ ...base, closed: false, endDate: '2026-12-09T09:00:00Z' }), '2026-12-09T09:00:00.000Z');
+});

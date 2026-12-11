@@ -13,7 +13,7 @@ import { BOTS, botEnabled, botIntervalMs } from '../pipeline.ts';
 import { picksView } from '../bots/picks.ts';
 import { dipPaperView } from '../bots/dipPaper.ts';
 import { polyBetsView } from '../bots/polyBets.ts';
-import { cachedStatus, outcomeWon, phaseOf } from '../data/marketStatus.ts';
+import { cachedStatus, endedAt, outcomeWon, phaseOf } from '../data/marketStatus.ts';
 import { signalUsUrl } from './wallet.ts';
 
 const iso = (msAgo: number) => new Date(Date.now() - msAgo).toISOString();
@@ -37,7 +37,7 @@ export function buildState(ctx: Ctx) {
   const allSignals = funnel.map((s) => {
     if (s.source !== 'whale') return s;
     const st = cachedStatus(ctx, s.marketId);
-    return { ...s, phase: phaseOf(st, nowMs), endDate: st?.endDate ?? null, won: outcomeWon(st, s.outcome) };
+    return { ...s, phase: phaseOf(st, nowMs), endDate: endedAt(st), won: outcomeWon(st, s.outcome) };
   });
   const liveSignals = allSignals.filter((s) => !('phase' in s) || s.phase === 'live');
   const completed = allSignals.filter((s) => 'phase' in s && s.phase !== 'live')

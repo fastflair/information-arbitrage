@@ -10,7 +10,7 @@ const GAMMA = 'https://gamma-api.polymarket.com';
 const RECHECK_MS = 15 * 60_000;
 const BATCH = 20;
 
-export interface MarketStatus { closed: boolean; endDate: string | null; outcomes: string[]; prices: number[]; checkedAt: string }
+export interface MarketStatus { closed: boolean; endDate: string | null; outcomes: string[]; prices: number[]; checkedAt: string; /** When it actually closed (Gamma closedTime); often well before the scheduled endDate. */ closedTime?: string | null }
 export type MarketPhase = 'live' | 'ended' | 'resolved';
 
 const key = (conditionId: string) => `mstat:${conditionId}`;
@@ -26,6 +26,17 @@ export function phaseOf(st: MarketStatus | null, now = Date.now()): MarketPhase 
   return st.endDate && Date.parse(st.endDate) <= now ? 'ended' : 'live';
 }
 
+/** Pure: when the market actually finished. A market that settles early (a match played before its listed deadline)
+ * uses its close time; older cached records without one use the first check that saw it closed, if that came first. */
+export function endedAt(st: MarketStatus | null): string | null {
+  if (!st) return null;
+  const norm = (s: string | null | undefined) => { if (!s) return null; const t = Date.parse(s.replace(' ', 'T').replace(/\+00$/, '+00:00')); return Number.isFinite(t) ? new Date(t).toISOString() : null; };
+  const closedAt = norm(st.closedTime), end = norm(st.endDate);
+  if (closedAt) return closedAt;
+  if (st.closed) return end && end < st.checkedAt ? end : st.checkedAt;
+  return end;
+}
+
 /** Pure: did `outcome` win? null until the market resolves to a clear 1/0. */
 export function outcomeWon(st: MarketStatus | null, outcome: string | null | undefined): boolean | null {
   if (!st?.closed || !outcome) return null;
@@ -34,7 +45,7 @@ export function outcomeWon(st: MarketStatus | null, outcome: string | null | und
   return p === undefined || Number.isNaN(p) ? null : p >= 0.99 ? true : p <= 0.01 ? false : null;
 }
 
-interface GammaMarket { conditionId: string; closed: boolean; endDate?: string; outcomes?: string; outcomePrices?: string }
+interface GammaMarket { conditionId: string; closed: boolean; endDate?: string; closedTime?: string; outcomes?: string; outcomePrices?: string }
 const parse = (s: string | undefined) => { try { return JSON.parse(s || '[]') as string[]; } catch { return []; } };
 
 /** Fetch status for markets not yet known, or open and last checked over 15 minutes ago. Returns how many were updated. */
@@ -55,7 +66,7 @@ export async function refreshMarketStatus(ctx: Ctx, conditionIds: Iterable<strin
     const checkedAt = new Date().toISOString();
     for (const m of [...open, ...closed]) {
       if (!ids.includes(m.conditionId)) continue;
-      ctx.db.kvSet(key(m.conditionId), { closed: !!m.closed, endDate: m.endDate ?? null, outcomes: parse(m.outcomes), prices: parse(m.outcomePrices).map(Number), checkedAt } satisfies MarketStatus);
+      ctx.db.kvSet(key(m.conditionId), { closed: !!m.closed, endDate: m.endDate ?? null, closedTime: m.closedTime ?? null, outcomes: parse(m.outcomes), prices: parse(m.outcomePrices).map(Number), checkedAt } satisfies MarketStatus);
       n++;
     }
   }
