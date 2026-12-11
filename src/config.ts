@@ -53,7 +53,7 @@ export interface AppConfig {
 }
 
 export interface Secrets {
-  openaiKey: string; openaiModel: string; secUserAgent: string; telegramToken: string; telegramChatId: string;
+  openaiKey: string; openaiModel: string; llmBaseUrl: string; llmModel: string; llmKey: string; secUserAgent: string; telegramToken: string; telegramChatId: string;
 }
 
 /** Load KEY=value lines from .env into process.env without overriding what is already set. */
@@ -80,6 +80,7 @@ export function loadSecrets(): Secrets {
   return {
     openaiKey: e.OPENAI_API_KEY ?? '',
     openaiModel: e.OPENAI_MODEL || 'gpt-6-luna',
+    llmBaseUrl: e.LLM_BASE_URL || e.LOCAL_LLM_URL || '', llmModel: e.LLM_MODEL ?? '', llmKey: e.LLM_API_KEY ?? '',
     secUserAgent: e.SEC_USER_AGENT ?? '',
     telegramToken: e.TELEGRAM_BOT_TOKEN ?? '',
     telegramChatId: e.TELEGRAM_CHAT_ID ?? '',

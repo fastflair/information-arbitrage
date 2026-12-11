@@ -1,40 +1,108 @@
 /**
- * OpenAI Chat Completions with the cheapest model (default gpt-6-luna), JSON output, and a daily token budget.
- * Used only where rules can't do the job: reading House PTR PDFs and writing CAPPZ digest summaries.
+ * LLM calls with JSON output. Used only where rules can't do the job: reading House PTR PDFs, the CAPPZ digest summaries,
+ * stock research notes and FDA significance.
+ *
+ * Local first: when LLM_BASE_URL is set (any OpenAI-compatible server: llama.cpp `llama-server`, Ollama, LM Studio, vLLM),
+ * every call goes there with LLM_MODEL. Local models do not read PDFs, so PDF parts are turned into text with `pdftotext`
+ * (poppler-utils) first; a PDF with no text layer (a scan) falls back to OpenAI when OPENAI_API_KEY is set. Local tokens
+ * are free and do not count against the daily budget.
+ * Otherwise: OpenAI Chat Completions with the cheapest model (default gpt-6-luna) and a daily token budget.
  */
+import { execFileSync } from 'node:child_process';
 import type { DB } from '../db.ts';
 import { httpFetch } from './http.ts';
 
 export interface Llm {
   available: boolean;
   model: string;
+  /** true when calls go to a local OpenAI-compatible server (text only, slower, free). */
+  local?: boolean;
   json<T>(system: string, user: string | Array<Record<string, unknown>>, maxTokens?: number, effort?: 'none' | 'low' | 'medium'): Promise<T>;
 }
 
-export function createLlm(opts: { apiKey: string; model: string; db: DB; dailyTokenBudget: number }): Llm {
+type Part = Record<string, any>;
+/** Pure-ish: user content with every PDF file part replaced by its text; null when a PDF has no extractable text. */
+export function pdfPartsToText(user: string | Part[], toText: (pdf: Buffer) => string = pdfText): string | Part[] | null {
+  if (typeof user === 'string') return user;
+  const out: Part[] = [];
+  for (const p of user) {
+    if (p.type !== 'file') { out.push(p); continue; }
+    const b64 = String(p.file?.file_data ?? '').replace(/^data:application\/pdf;base64,/, '');
+    const txt = toText(Buffer.from(b64, 'base64')).trim();
+    if (txt.replace(/\s+/g, '').length < 40) return null; // scanned / image-only PDF
+    out.push({ type: 'text', text: `Document ${p.file?.filename ?? ''} (text extracted from the PDF, layout kept):\n\n${txt}` });
+  }
+  return out.every((p) => p.type === 'text') ? out.map((p) => p.text).join('\n\n') : out;
+}
+/** Text of a PDF (pdftotext -layout); pages are separated by form feeds (\f). */
+export function pdfText(pdf: Buffer | Uint8Array): string {
+  return execFileSync('pdftotext', ['-layout', '-q', '-', '-'], { input: pdf, maxBuffer: 32 * 1024 * 1024, timeout: 60_000 }).toString('utf8');
+}
+/** Pure: the JSON object in a model reply (local models sometimes wrap it in ``` fences or add a sentence). */
+export function parseJsonReply<T>(content: string): T {
+  try { return JSON.parse(content) as T; } catch { /* fall through */ }
+  const fenced = /```(?:json)?\s*([\s\S]*?)```/i.exec(content)?.[1];
+  if (fenced) try { return JSON.parse(fenced) as T; } catch { /* fall through */ }
+  const a = content.indexOf('{'), b = content.lastIndexOf('}');
+  if (a >= 0 && b > a) return JSON.parse(content.slice(a, b + 1)) as T;
+  throw new Error(`model reply is not JSON: ${content.slice(0, 120)}`);
+}
+
+export function createLlm(opts: { apiKey: string; model: string; db: DB; dailyTokenBudget: number; localUrl?: string; localModel?: string; localKey?: string }): Llm {
+  const local = (opts.localUrl ?? '').replace(/\/+$/, '');
+  const openai = async <T>(system: string, user: string | Part[], maxTokens: number, effort: string): Promise<T> => {
+    if (!opts.apiKey) throw new Error('OPENAI_API_KEY is not set.');
+    if (opts.db.tokensToday() >= opts.dailyTokenBudget) throw new Error(`Daily LLM token budget (${opts.dailyTokenBudget}) reached.`);
+    const res = await httpFetch('https://api.openai.com/v1/chat/completions', {
+      method: 'POST', timeoutMs: 120_000, retries: 2,
+      headers: { authorization: `Bearer ${opts.apiKey}`, 'content-type': 'application/json' },
+      body: JSON.stringify({
+        model: opts.model,
+        response_format: { type: 'json_object' },
+        max_completion_tokens: maxTokens,
+        reasoning_effort: effort,
+        messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
+      }),
+    });
+    const body = await res.json() as any;
+    if (!res.ok) throw new Error(`OpenAI ${res.status}: ${body?.error?.message ?? 'error'}`);
+    opts.db.addTokens(body.usage?.total_tokens ?? 0);
+    const content = body.choices?.[0]?.message?.content;
+    if (!content) throw new Error(`OpenAI returned no content (finish_reason ${body.choices?.[0]?.finish_reason}).`);
+    return JSON.parse(content) as T;
+  };
+  const localCall = async <T>(system: string, user: string | Part[], maxTokens: number): Promise<T> => {
+    const res = await httpFetch(`${local}/chat/completions`, {
+      method: 'POST', timeoutMs: 600_000, retries: 1, // local models are slow on long PDFs
+      headers: { 'content-type': 'application/json', ...(opts.localKey ? { authorization: `Bearer ${opts.localKey}` } : {}) },
+      body: JSON.stringify({
+        model: opts.localModel || 'local',
+        response_format: { type: 'json_object' },
+        max_tokens: maxTokens,
+        temperature: 0,
+        chat_template_kwargs: { enable_thinking: false }, // extraction, not reasoning (Qwen-style templates; ignored elsewhere)
+        messages: [{ role: 'system', content: `${system}\nReply with one JSON object only.` }, { role: 'user', content: user }],
+      }),
+    });
+    const body = await res.json().catch(() => null) as any;
+    if (!res.ok) throw new Error(`local LLM ${res.status}: ${body?.error?.message ?? body?.error ?? 'error'}`);
+    const content = body?.choices?.[0]?.message?.content;
+    if (!content) throw new Error(`local LLM returned no content (finish_reason ${body?.choices?.[0]?.finish_reason}).`);
+    if (body.choices[0].finish_reason === 'length') throw new Error(`local LLM reply cut off at ${maxTokens} tokens (input too long for one call)`);
+    return parseJsonReply<T>(content);
+  };
   return {
-    available: !!opts.apiKey,
-    model: opts.model,
-    async json<T>(system: string, user: string | Array<Record<string, unknown>>, maxTokens = 4000, effort: 'none' | 'low' | 'medium' = 'low'): Promise<T> {
-      if (!opts.apiKey) throw new Error('OPENAI_API_KEY is not set.');
-      if (opts.db.tokensToday() >= opts.dailyTokenBudget) throw new Error(`Daily LLM token budget (${opts.dailyTokenBudget}) reached.`);
-      const res = await httpFetch('https://api.openai.com/v1/chat/completions', {
-        method: 'POST', timeoutMs: 120_000, retries: 2,
-        headers: { authorization: `Bearer ${opts.apiKey}`, 'content-type': 'application/json' },
-        body: JSON.stringify({
-          model: opts.model,
-          response_format: { type: 'json_object' },
-          max_completion_tokens: maxTokens,
-          reasoning_effort: effort,
-          messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
-        }),
-      });
-      const body = await res.json() as any;
-      if (!res.ok) throw new Error(`OpenAI ${res.status}: ${body?.error?.message ?? 'error'}`);
-      opts.db.addTokens(body.usage?.total_tokens ?? 0);
-      const content = body.choices?.[0]?.message?.content;
-      if (!content) throw new Error(`OpenAI returned no content (finish_reason ${body.choices?.[0]?.finish_reason}).`);
-      return JSON.parse(content) as T;
+    available: !!local || !!opts.apiKey,
+    local: !!local,
+    model: local ? `${opts.localModel || 'local'} (local)` : opts.model,
+    async json<T>(system: string, user: string | Part[], maxTokens = 4000, effort: 'none' | 'low' | 'medium' = 'low'): Promise<T> {
+      if (!local) return openai<T>(system, user, maxTokens, effort);
+      const text = pdfPartsToText(user);
+      if (text === null) {
+        if (opts.apiKey) return openai<T>(system, user, maxTokens, effort); // scanned PDF: only a vision model can read it
+        throw new Error('PDF has no text layer and OPENAI_API_KEY is not set.');
+      }
+      return localCall<T>(system, text, maxTokens);
     },
   };
 }

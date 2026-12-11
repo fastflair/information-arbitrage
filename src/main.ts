@@ -64,7 +64,8 @@ switch (cmd) {
     console.log(JSON.stringify({
       config: {
         sec: s.secUserAgent ? 'set' : 'MISSING (form4 + sectors off) — set SEC_USER_AGENT',
-        openai: s.openaiKey ? `set (${s.openaiModel})` : 'MISSING (house PDFs + summaries off)',
+        openai: s.openaiKey ? `set (${s.openaiModel})${s.llmBaseUrl ? ' · fallback for scanned PDFs' : ''}` : s.llmBaseUrl ? 'not set (scanned House PDFs skipped)' : 'MISSING (house PDFs + summaries off)',
+        localLlm: s.llmBaseUrl ? `${s.llmBaseUrl} (${s.llmModel || 'default model'})` : 'off (set LLM_BASE_URL to use a local model)',
         telegram: s.telegramToken && s.telegramChatId ? 'set' : 'off (alerts print to console)',
         bots: Object.fromEntries(BOTS.map((b) => [b, botEnabled(ctx, b)])),
         minScore: ctx.cfg.minScore,

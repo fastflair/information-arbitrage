@@ -12,7 +12,7 @@ import { daysBetween, isoDaysAgo } from '../context.ts';
 import { blocks, text } from '../lib/xml.ts';
 import { unzip } from '../lib/zip.ts';
 import { getBytes, httpFetch } from '../lib/http.ts';
-import { pdfPart } from '../lib/llm.ts';
+import { pdfPart, pdfText, type Llm } from '../lib/llm.ts';
 import { findMember, loadMembers, type Member } from '../data/committees.ts';
 import { committeeSectors } from '../data/sectors.ts';
 
@@ -70,7 +70,7 @@ export function parseHouseIndex(xml: string): HouseFiling[] {
     }));
 }
 
-const PTR_PROMPT = `You read US House Periodic Transaction Reports (PTRs). Extract every transaction row exactly as written.
+export const PTR_PROMPT = `You read US House Periodic Transaction Reports (PTRs). Extract every transaction row exactly as written.
 Return JSON: {"filer": string, "transactions": [{"owner": string, "asset": string, "ticker": string|null, "assetType": string,
 "type": "P"|"S"|"S (partial)"|"E", "date": "YYYY-MM-DD", "notified": "YYYY-MM-DD", "amount": string}]}.
 ticker: the symbol in parentheses in the asset name, else null. assetType: the [XX] code (ST stock, OP option, GS govt security...).
@@ -83,6 +83,27 @@ export async function houseIndex(year: number): Promise<HouseFiling[]> {
   return parseHouseIndex(new TextDecoder().decode(files.get(xmlName)!));
 }
 
+/**
+ * The PTR's transactions. OpenAI reads the PDF itself. A local model gets the PDF's text a few pages at a time (long PTRs
+ * list 100s of trades and one reply would run out of room); the pages' transactions are joined. A PDF with no text layer
+ * (a scan) goes through llm.json with the PDF, which falls back to OpenAI when it can.
+ */
+export async function readPtrPdf(llm: Llm, name: string, pdf: Uint8Array): Promise<{ transactions?: PtrTransaction[] }> {
+  const text = llm.local ? pdfText(pdf) : '';
+  if (!llm.local || text.replace(/\s+/g, '').length < 40) return llm.json<{ transactions?: PtrTransaction[] }>(PTR_PROMPT, [pdfPart(name, pdf)], 16_000, 'low');
+  const pages = text.split('\f').filter((p) => p.trim()), chunks: string[][] = [];
+  for (const p of pages) { const last = chunks.at(-1); if (last && last.join('\n').length + p.length < 9_000) last.push(p); else chunks.push([p]); }
+  const out: PtrTransaction[] = [];
+  let n = 0;
+  for (const c of chunks) {
+    const from = n + 1; n += c.length;
+    const head = `Document ${name}, pages ${from}–${n} of ${pages.length} (text extracted from the PDF, layout kept). Extract only the transaction rows on these pages.${from > 1 ? ' The filer header is on page 1: use the filer name if it appears, otherwise leave it out.' : ''}`;
+    const r = await llm.json<{ transactions?: PtrTransaction[] }>(PTR_PROMPT, `${head}\n\n${c.join('\n')}`, 16_000, 'low');
+    out.push(...(r.transactions ?? []));
+  }
+  return { transactions: out };
+}
+
 /** Read one PTR PDF with the LLM; null when the PDF does not exist (paper filing). Marks it read either way. */
 export async function readHousePtr(ctx: Ctx, f: HouseFiling, members: Member[]): Promise<Signal[] | null> {
   const { cfg, db, llm } = ctx;
@@ -91,7 +112,7 @@ export async function readHousePtr(ctx: Ctx, f: HouseFiling, members: Member[]):
   if (res.status === 404) { db.markSeen('house', f.docId); db.markSeen('house-read', f.docId); return null; }
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const pdf = new Uint8Array(await res.arrayBuffer());
-  const parsed = await llm.json<{ transactions?: PtrTransaction[] }>(PTR_PROMPT, [pdfPart(`${f.docId}.pdf`, pdf)], 16_000, 'low');
+  const parsed = await readPtrPdf(llm, `${f.docId}.pdf`, pdf);
   const member = findMember(members, { first: f.first, last: f.last, state: f.state, chamber: 'rep' });
   const filer = [f.prefix, f.first, f.last, f.suffix].filter(Boolean).join(' ').replace(/^Hon\.\s*/, 'Rep. ');
   const out: Signal[] = [];
@@ -106,7 +127,7 @@ export async function readHousePtr(ctx: Ctx, f: HouseFiling, members: Member[]):
 
 async function runHouse(ctx: Ctx): Promise<Signal[]> {
   const { cfg, db, llm, log } = ctx;
-  if (!llm.available) { log('house: OPENAI_API_KEY not set — PDFs cannot be read, skipped.'); return []; }
+  if (!llm.available) { log('house: no LLM (set LLM_BASE_URL or OPENAI_API_KEY) — PDFs cannot be read, skipped.'); return []; }
   const filings = await houseIndex(new Date().getUTCFullYear());
   const cutoff = isoDaysAgo(cfg.congress.house.backfillDays).slice(0, 10);
   const fresh = filings.filter((f) => !db.isSeen('house', f.docId) && f.filingDate >= cutoff);

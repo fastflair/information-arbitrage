@@ -84,3 +84,14 @@ test('sectors and committee matching', () => {
   assert.equal(findMember(members, { first: 'Rudy C.', last: 'Yakym', state: 'IN' })?.bioguide, 'A');
   assert.equal(findMember(members, { first: 'Dusty', last: 'Johnson', state: 'SD' })?.bioguide, 'C');
 });
+
+test('local LLM: PDF parts become text, scans return null, JSON replies are unwrapped', async () => {
+  const { pdfPartsToText, parseJsonReply, pdfPart } = await import('../src/lib/llm.ts');
+  const part = pdfPart('x.pdf', new Uint8Array([1, 2, 3]));
+  assert.equal(pdfPartsToText([part], () => ''), null);
+  const t = pdfPartsToText([part], () => 'Transaction: SP NVDA Purchase 11/03/2026 $1,001 - $15,000 Rep. Example');
+  assert.match(String(t), /text extracted from the PDF[\s\S]*NVDA Purchase/);
+  assert.equal(pdfPartsToText('plain', () => ''), 'plain');
+  assert.deepEqual(parseJsonReply('```json\n{"a":1}\n```'), { a: 1 });
+  assert.deepEqual(parseJsonReply('Sure! {"transactions":[]} Hope this helps.'), { transactions: [] });
+});

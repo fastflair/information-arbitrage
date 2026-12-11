@@ -11,9 +11,9 @@ import { form4Rejects, form4Signal, parseForm4 } from './bots/form4.ts';
 import { getText } from './lib/http.ts';
 
 export async function backfillHouse(ctx0: Ctx, years: number[], opts: { limit: number; concurrency: number; budget?: number }): Promise<void> {
-  const ctx: Ctx = opts.budget ? { ...ctx0, llm: createLlm({ apiKey: ctx0.secrets.openaiKey, model: ctx0.secrets.openaiModel, db: ctx0.db, dailyTokenBudget: opts.budget }) } : ctx0;
+  const ctx: Ctx = opts.budget ? { ...ctx0, llm: createLlm({ apiKey: ctx0.secrets.openaiKey, model: ctx0.secrets.openaiModel, db: ctx0.db, dailyTokenBudget: opts.budget, localUrl: ctx0.secrets.llmBaseUrl, localModel: ctx0.secrets.llmModel, localKey: ctx0.secrets.llmKey }) } : ctx0;
   const { db, log } = ctx;
-  if (!ctx.llm.available) throw new Error('OPENAI_API_KEY is not set.');
+  if (!ctx.llm.available) throw new Error('Set LLM_BASE_URL (local model) or OPENAI_API_KEY.');
   const members = await loadMembers(db).catch(() => [] as Member[]);
   const todo = (await Promise.all(years.map(houseIndex))).flat().filter((f) => !db.isSeen('house-read', f.docId)).slice(0, opts.limit);
   const tokens0 = db.tokensToday();

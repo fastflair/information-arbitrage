@@ -25,7 +25,7 @@ export function buildCtx(): Ctx {
   const stamp = () => new Date().toISOString().replace('T', ' ').slice(0, 19);
   return {
     cfg, secrets, db,
-    llm: createLlm({ apiKey: secrets.openaiKey, model: secrets.openaiModel, db, dailyTokenBudget: cfg.llm.dailyTokenBudget }),
+    llm: createLlm({ apiKey: secrets.openaiKey, model: secrets.openaiModel, db, dailyTokenBudget: cfg.llm.dailyTokenBudget, localUrl: secrets.llmBaseUrl, localModel: secrets.llmModel, localKey: secrets.llmKey }),
     sec: createSec(db, secrets.secUserAgent),
     log: (m) => { console.log(`[${stamp()}] ${m}`); try { db.emit('log', { msg: m }); } catch { /* db closed */ } },
   };
