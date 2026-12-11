@@ -50,3 +50,11 @@ test('dip paper: first open after the notice, dip entry within 3 sessions, exits
   const t = dipExit(side, computeIndicators(side), 62)!;
   assert.equal(t.idx, 71); assert.equal(t.reason, 'time (10 sessions)');
 });
+
+test('SMA3-under-SMA5 exit fires only when the 3-day average is below the 5-day', () => {
+  const base = { stopPct: null, trailPct: null, takePct: null, maxHoldDays: null, trend: 'none' as const, onSignalLoss: false, sma3x5: true };
+  const p = { entryPrice: 100, peak: 105 };
+  const q = (sma3: number, sma5: number) => ({ close: 101, ma20: null, ma50: null, ind: { sma3, sma5 } as unknown as Ind });
+  assert.match(exitReason(p, q(100, 102), 4, true, base) ?? '', /3-day average/);
+  assert.equal(exitReason(p, q(103, 102), 4, true, base), null);
+});

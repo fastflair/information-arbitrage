@@ -117,7 +117,7 @@ export async function runPicks(ctx: Ctx, highlights: Highlight[], at = new Date(
     for (const h of buys) watch[h.ticker] = watch[h.ticker] ? { ...watch[h.ticker], lastSeen: session } : { day0: session, lastSeen: session, firstPrice: h.shape?.last ?? null };
     db.kvSet('picks:watch', watch);
   }
-  const e = r.exit, needMa = e.trend !== 'none' || (e.macd ?? 'none') !== 'none' || (e.rsi ?? 'none') !== 'none' || !!e.atrTrail || !!e.rsi2Over || !!e.downDays;
+  const e = r.exit, needMa = e.trend !== 'none' || (e.macd ?? 'none') !== 'none' || (e.rsi ?? 'none') !== 'none' || !!e.atrTrail || !!e.rsi2Over || !!e.downDays || !!e.sma3x5;
   const quotes = new Map<string, Quote | null>();
   for (const p of st.positions) quotes.set(p.ticker, await liveQuote(p.ticker, today, needMa));
   if (clock.open) for (const c of candidates.slice(0, r.maxPositions * 3)) if (!quotes.has(c.ticker)) quotes.set(c.ticker, await liveQuote(c.ticker, today, false));
@@ -218,6 +218,7 @@ export function picksView(ctx: Ctx) {
   const last = nav.at(-1), value = last?.value ?? 100;
   const wins = closed.filter((p) => (p.ret ?? 0) > 0).length;
   const bt = db.kvGet<Record<string, any>>('strategy:backtest');
+  const lab = db.kvGet<Record<string, any>>('strategy:lab');
   return {
     started: kv ? { at: kv.startedAt, day: kv.startDay } : null, rules: r, describe: describeExit(r.exit), describeEntry: describeEntry(r.entry),
     summary: {
@@ -228,5 +229,7 @@ export function picksView(ctx: Ctx) {
     signals: db.raw.prepare('SELECT ticker, day0, session, at, price, score, setup, bought FROM buy_signals ORDER BY at DESC LIMIT 100').all(),
     open, closed, nav: nav.map((n) => ({ d: n.day, v: n.value, spy: kv?.startSpy && n.spy ? (n.spy / kv.startSpy) * 100 : null })),
     backtest: bt ? { at: bt.generatedAt, start: bt.start, end: bt.end, chosen: bt.chosen, baselines: bt.baselines, curve: bt.curve, families: bt.families, cleanByHold: bt.cleanByHold, walkForward: bt.walkForward, top: (bt.top ?? []).slice(0, 5), combos: bt.combos, qualifying: bt.qualifying, exitReasons: bt.exitReasons } : null,
+    lab: lab ? { at: lab.generatedAt, start: lab.start, end: lab.end, spy: lab.spy, never: lab.never, configured: lab.configured, alone: lab.alone,
+      greedy: { rule: lab.greedy?.rule, total: lab.greedy?.total, thirds: lab.greedy?.thirds }, holdout: lab.holdout ? { from: lab.holdout.from, to: lab.holdout.to, chosenOnTrain: lab.holdout.chosenOnTrain, chosen: lab.holdout.chosen, configured: lab.holdout.configured, never: lab.holdout.never, spy: lab.holdout.spy } : null } : null,
   };
 }

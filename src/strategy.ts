@@ -37,6 +37,8 @@ export interface ExitRule {
   rsi2Over?: number | null;
   /** Sell after this many down closes in a row (e.g. 2). */
   downDays?: number | null;
+  /** Sell when the 3-day average closes under the 5-day average. */
+  sma3x5?: boolean;
 }
 /**
  * When to buy a Buy candidate. Days count sessions on the buy list (day 0 = the first session it ranks as a buy, which is
@@ -67,7 +69,7 @@ export interface Rules { maxPositions: number; positionPct: number; costBps: num
 export interface Ind { sma5: number | null; sma10: number | null; sma20: number | null; sma50: number | null; pclose: number | null; psma5: number | null; psma10: number | null; psma20: number | null; psma50: number | null;
   hist: number | null; int5: number | null; int10: number | null; rsi: number | null; prsi: number | null; atr: number | null;
   /** RSI(2), stochastic %K(14), annualised EWMA volatility (fraction, 0.6 = 60%), the close two sessions back. */
-  rsi2?: number | null; stoch?: number | null; vol?: number | null; pclose2?: number | null }
+  rsi2?: number | null; stoch?: number | null; vol?: number | null; pclose2?: number | null; sma3?: number | null }
 export interface Quote { close: number; ma20: number | null; ma50: number | null; ind?: Ind }
 export interface Position { ticker: string; entryDate: string; entryPrice: number; shares: number; cost: number; peak: number; score: number; setup: string; why?: string }
 export interface Closed extends Position { exitDate: string; exitPrice: number; reason: string; ret: number; days: number }
@@ -94,7 +96,7 @@ export const describeExit = (r: ExitRule) => [
   r.trend !== 'none' ? `${r.trendConfirm === 2 ? '2 closes' : 'close'} under ${TREND_N[r.trend]}-day avg` : '',
   r.macd && r.macd !== 'none' ? (r.macd === 'hist' ? 'MACD histogram < 0' : `MACD ${r.macd === 'int5' ? '5' : '10'}-day integral < 0`) : '',
   r.rsi && r.rsi !== 'none' ? (r.rsi === 'drop70' ? 'RSI back under 70' : 'RSI ≥ 80') : '', r.rsi2Over ? `RSI(2) ≥ ${r.rsi2Over}` : '',
-  r.downDays ? `${r.downDays} down days in a row` : '', r.notWorkingDays ? `not up after ${r.notWorkingDays} days` : '',
+  r.downDays ? `${r.downDays} down days in a row` : '', r.sma3x5 ? '3-day avg under 5-day avg' : '', r.notWorkingDays ? `not up after ${r.notWorkingDays} days` : '',
   r.onSignalLoss ? 'leaves buy list' : '', r.maxHoldDays !== null ? `max ${r.maxHoldDays} trading days` : '',
 ].filter(Boolean).join(' · ') || 'hold (no exit)';
 
@@ -103,7 +105,7 @@ export const describeExit = (r: ExitRule) => [
 export function computeIndicators(bars: Bar[]): Ind[] {
   const n = bars.length, out: Ind[] = [], c = bars.map((b) => b.close);
   const sma = (len: number) => { const v: (number | null)[] = []; let sum = 0; for (let i = 0; i < n; i++) { sum += c[i]; if (i >= len) sum -= c[i - len]; v.push(i + 1 >= len ? sum / len : null); } return v; };
-  const s5 = sma(5), s10 = sma(10), s20 = sma(20), s50 = sma(50);
+  const s3 = sma(3), s5 = sma(5), s10 = sma(10), s20 = sma(20), s50 = sma(50);
   const k12 = 2 / 13, k26 = 2 / 27, k9 = 2 / 10;
   let e12 = c[0] ?? 0, e26 = c[0] ?? 0, sig = 0;
   const hist: (number | null)[] = [];
@@ -145,7 +147,7 @@ export function computeIndicators(bars: Bar[]): Ind[] {
     ev = 0.94 * ev + 0.06 * lr[i] ** 2;
     vol.push(i >= 20 ? Math.sqrt(ev * 252) : null);
   }
-  for (let i = 0; i < n; i++) out.push({ rsi2: rsi2[i], stoch: stoch[i], vol: vol[i], pclose2: i >= 2 ? c[i - 2] : null, sma5: s5[i], sma10: s10[i], sma20: s20[i], sma50: s50[i], pclose: i ? c[i - 1] : null, psma5: i ? s5[i - 1] : null, psma10: i ? s10[i - 1] : null, psma20: i ? s20[i - 1] : null, psma50: i ? s50[i - 1] : null,
+  for (let i = 0; i < n; i++) out.push({ sma3: s3[i], rsi2: rsi2[i], stoch: stoch[i], vol: vol[i], pclose2: i >= 2 ? c[i - 2] : null, sma5: s5[i], sma10: s10[i], sma20: s20[i], sma50: s50[i], pclose: i ? c[i - 1] : null, psma5: i ? s5[i - 1] : null, psma10: i ? s10[i - 1] : null, psma20: i ? s20[i - 1] : null, psma50: i ? s50[i - 1] : null,
     hist: hist[i], int5: i5[i], int10: i10[i], rsi: rsi[i], prsi: i ? rsi[i - 1] : null, atr: atr[i] });
   return out;
 }
@@ -173,6 +175,7 @@ export function exitReason(p: Pick<Position, 'entryPrice' | 'peak'>, q: Quote, d
   if (x && r.rsi === 'over80' && x.rsi !== null && x.rsi >= 80) return 'RSI at 80+ (overbought)';
   if (x && r.rsi2Over && x.rsi2 != null && x.rsi2 >= r.rsi2Over) return `RSI(2) at ${Math.round(x.rsi2)} (short-term pop)`;
   if (x && r.downDays === 2 && x.pclose != null && x.pclose2 != null && q.close < x.pclose && x.pclose < x.pclose2) return '2 down days in a row';
+  if (x && r.sma3x5 && x.sma3 != null && x.sma5 != null && x.sma3 < x.sma5) return '3-day average fell under the 5-day average';
   if (r.notWorkingDays && daysHeld >= r.notWorkingDays && q.close <= p.entryPrice) return `not working (not up after ${r.notWorkingDays} sessions)`;
   if (r.onSignalLoss && !stillBuy) return 'dropped off the buy list';
   if (r.maxHoldDays !== null && daysHeld >= r.maxHoldDays) return `time exit (${r.maxHoldDays} trading days)`;

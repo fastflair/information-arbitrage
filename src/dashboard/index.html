@@ -51,6 +51,10 @@
   button.copyt:disabled { opacity: .5; cursor: default; }
   button.copyt .n { color: var(--ink-3); font-weight: 400; font-family: var(--mono); font-size: 11px; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   button.copyt.ok { border-color: var(--good); }
+  .pk-rules { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
+  .pk-rule { margin: 4px 0 0; padding-left: 20px; font-size: 13px; line-height: 1.5; color: var(--ink-2); }
+  .pk-rule li { margin-bottom: 3px; }
+  @media (max-width: 900px) { .pk-rules { grid-template-columns: 1fr; } }
   .pk-top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
   .pk-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-bottom: 10px; }
   .pk-kpi { background: var(--surface-2); border: 1px solid var(--hair); border-radius: 8px; padding: 7px 10px; }
@@ -328,6 +332,11 @@
       <div><div class="pk-kpis" id="pkKpis"></div><div class="pk-charts" id="pkCharts"></div></div>
       <div><div class="pk-sec" style="margin-top:0">Sell rule: backtest</div><div id="pkBt"></div></div>
     </div>
+    <div class="pk-rules">
+      <div><div class="pk-sec">Buy rule</div><ol class="pk-rule" id="pkBuyRule"></ol></div>
+      <div><div class="pk-sec">Sell rule <span class="mute" style="font-weight:400">(whichever comes first)</span></div><ol class="pk-rule" id="pkSellRule"></ol></div>
+    </div>
+    <div class="pk-sec">Sell rules tested <span class="mute" style="font-weight:400" id="pkLabSub"></span></div><div class="scroll" style="max-height:300px" id="pkLab"></div>
     <div class="pk-sec">Open picks</div><div class="scroll" style="max-height:420px" id="pkOpen"></div>
     <div class="pk-sec">Sold picks</div><div class="scroll" style="max-height:360px" id="pkClosed"></div>
     <div class="pk-sec">Buy signals sent</div><div class="scroll" style="max-height:360px" id="pkSignals"></div>
@@ -1091,6 +1100,37 @@ function renderDipPaper(s) {
         el('td', { class: 'num', style: x.ret == null ? '' : `color:var(${tone(x.ret)})` }, x.ret == null ? '—' : sgn(x.ret)), el('td', { class: 'mute' }, x.exit_reason || '')))))
     : el('div', { class: 'empty' }, `No dip entries yet. Every new insider or House buy is watched for ${r.window} sessions; most never dip this hard (in the lab about 1 in 8 did). Paper only: nothing is alerted or bought.`));
 }
+function explainEntry(e, P) {
+  const out = [`Take the stocks marked "Buy candidate" in Candidate rankings${e.minScore ? ` with a rank of ${e.minScore}+` : ''}, best rank first, into ${P.rules.maxPositions} slots of ${P.rules.positionPct}% of the portfolio each.`];
+  if (e.delay) out.push(`Wait ${e.delay} trading session${e.delay > 1 ? 's' : ''} after it first appears. Most Form 4s are filed after the close, so this keeps the buy to a price you could really have got.`);
+  if (e.maxVolPct != null) out.push(`Skip it if its volatility is over ${e.maxVolPct}% a year (EWMA, the size of its recent daily moves). In tests, the jumpiest stocks did worst after insider buys.`);
+  if (e.maxChasePct != null) out.push(e.maxChasePct === 0 ? 'Skip it if the price is already above where it was the day it appeared (no chasing a jump).' : `Skip it if the price is more than ${e.maxChasePct}% above where it was the day it appeared.`);
+  if (e.pullbackPct) out.push(`Wait for a ${e.pullbackPct}% pullback from that price.`);
+  if (e.topN) out.push(`Only the top ${e.topN} of the day.`);
+  out.push({ close: 'Buy at that session’s close.', nextOpen: 'Buy at the next market open.', nextClose: 'Buy at the next session’s close.' }[e.timing ?? 'close']);
+  if (P.rules.cooldownDays) out.push(`After a sale, don't buy the same stock again for ${P.rules.cooldownDays} sessions.`);
+  return out;
+}
+function explainExit(x) {
+  const out = [];
+  if (x.stopPct != null) out.push(`Stop-loss: the price closes ${x.stopPct}% below what we paid.`);
+  if (x.trailPct != null) out.push(`Trailing stop: the price falls ${x.trailPct}% from its highest close since we bought.`);
+  if (x.atrTrail) out.push(`ATR stop: the price falls ${x.atrTrail}× its average daily range from its highest close since we bought.`);
+  if (x.breakevenPct) out.push(`Breakeven: once it has been up ${x.breakevenPct}%, a fall back to our price sells.`);
+  if (x.takePct != null) out.push(`Take profit: the price reaches ${x.takePct}% above what we paid.`);
+  if (x.rsi2Over) out.push(`Short-term pop: RSI(2) reaches ${x.rsi2Over}. That happens after 2–3 strong up days, usually close to a short-term high.`);
+  if (x.downDays) out.push(`Momentum turns: ${x.downDays} lower closes in a row.`);
+  if (x.sma3x5) out.push('Momentum turns: the 3-day average closes under the 5-day average.');
+  if (x.trend && x.trend !== 'none') out.push(`Trend break: a close under the ${{ sma5: 5, sma10: 10, ma20: 20, ma50: 50 }[x.trend]}-day average.`);
+  if (x.macd && x.macd !== 'none') out.push('MACD momentum turns negative.');
+  if (x.rsi && x.rsi !== 'none') out.push(x.rsi === 'drop70' ? 'RSI(14) falls back under 70.' : 'RSI(14) reaches 80.');
+  if (x.notWorkingDays) out.push(`Not working: still not above our price after ${x.notWorkingDays} sessions.`);
+  if (x.onSignalLoss) out.push('It drops off the buy list.');
+  if (x.maxHoldDays != null) out.push(`Time limit: ${x.maxHoldDays} trading days after buying.`);
+  if (!out.length) out.push('Never sold (hold).');
+  out.push('Checked every 30 minutes in market hours on the latest price; indicator signals use daily closes.');
+  return out;
+}
 function renderPicks(s) {
   const P = s.picks;
   if (!P) return;
@@ -1107,6 +1147,20 @@ function renderPicks(s) {
     kpi('Open', `${sm.open}/${sm.maxPositions}`, sm.avgOpen == null ? '' : `avg ${sgn(sm.avgOpen)} · cash ${Math.round(sm.cash * 100)}%`),
     kpi('Sold', String(sm.closed), sm.winRate == null ? 'none yet' : `${Math.round(sm.winRate * 100)}% winners · avg ${sgn(sm.avgClosed)}`));
 
+  $('pkBuyRule').replaceChildren(...explainEntry(P.rules.entry, P).map((t) => el('li', {}, t)));
+  $('pkSellRule').replaceChildren(...explainExit(ex).map((t) => el('li', {}, t)));
+  const L = P.lab;
+  if (L) {
+    const pc = (v) => `${v > 0 ? '+' : ''}${v}%`, tr = (v) => (v ?? []).map(pc).join(' / ');
+    $('pkLabSub').textContent = `· each idea alone vs never selling, portfolio replay ${dayTxt(L.start)} → ${dayTxt(L.end)} · SPY ${pc(L.spy.total)}`;
+    const rows = [...L.alone].sort((a, b) => b.aloneTotal - a.aloneTotal);
+    const th2 = (cols) => el('thead', {}, el('tr', {}, cols.map(([t, n]) => el('th', { class: n ? 'num' : '' }, t))));
+    const r = (label, dim, total, thirds, mark, strong) => el('tr', {}, el('td', { style: strong ? 'font-weight:600' : '' }, label), el('td', { class: 'mute' }, dim), el('td', { class: 'num', style: `color:var(${tone(total / 100)})` }, pc(total)), el('td', { class: 'num mute' }, tr(thirds)), el('td', {}, mark));
+    $('pkLab').replaceChildren(el('table', {}, th2([['Sell rule'], ['Kind'], ['Total', 1], ['Thirds of the period', 1], ['']]),
+      el('tbody', {}, r(`Current: ${L.configured.rule}`, 'configured', L.configured.total, L.configured.thirds, '', true), r('Never sell', 'baseline', L.never.total, L.never.thirds, '', true),
+        ...rows.map((a) => r(a.change, a.dim, a.aloneTotal, a.aloneThirds, a.aloneHelps ? el('span', { class: 'badge pass', title: 'Beats never selling by 1+ point and in 2 of 3 periods' }, 'helps') : '')))),
+      L.holdout ? el('p', { class: 'pk-note' }, `Honest check: rules picked on the first 60% of the period, then scored on ${dayTxt(L.holdout.from)} → ${dayTxt(L.holdout.to)}, which they never saw: the picked rule (${L.holdout.chosenOnTrain}) made ${pc(L.holdout.chosen.total)}, the current rule ${pc(L.holdout.configured.total)}, never selling ${pc(L.holdout.never.total)}, SPY ${pc(L.holdout.spy.total)}.`) : '');
+  } else $('pkLab').replaceChildren(el('div', { class: 'empty' }, 'Run: node --experimental-strip-types src/main.ts strategy lab'));
   const bt = P.backtest;
   const live = indexChart(P.nav, { title: 'Live portfolio' });
   const sim = bt ? indexChart(bt.curve.map((c) => ({ d: c.d, v: c.v, spy: c.spy })), { title: 'Backtest' }) : el('div', { class: 'empty' }, 'Run: node --experimental-strip-types src/main.ts strategy');
@@ -1120,6 +1174,8 @@ function renderPicks(s) {
     if (ex.trailPct != null) out.push(`trail ${money2(p.peak * (1 - ex.trailPct / 100))}`);
     if (ex.takePct != null) out.push(`target ${money2(p.entry_price * (1 + ex.takePct / 100))}`);
     if (ex.maxHoldDays != null) out.push(`time exit in ~${Math.max(0, ex.maxHoldDays - bizDays(p.entry_date))}d`);
+    if (ex.notWorkingDays && bizDays(p.entry_date) < ex.notWorkingDays) out.push(`must be above ${money2(p.entry_price)} in ~${ex.notWorkingDays - bizDays(p.entry_date)}d`);
+    if (ex.rsi === 'over80') out.push('sell when RSI(14) hits 80');
     return out.join(' · ');
   };
   const th = (cols) => el('thead', {}, el('tr', {}, cols.map(([t, n]) => el('th', { class: n ? 'num' : '' }, t))));

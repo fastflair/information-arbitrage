@@ -305,21 +305,21 @@
     "costBps": 10,
     "cooldownDays": 10,
     "entry": {
-      "minScore": 0,
+      "minScore": 70,
       "timing": "nextOpen",
       "delay": 1,
-      "maxChasePct": 0,
-      "maxVolPct": 60
+      "maxChasePct": null,
+      "maxVolPct": 80
     },
     "exit": {
       "stopPct": null,
       "trailPct": null,
-      "takePct": 5,
-      "maxHoldDays": 10,
+      "takePct": null,
+      "maxHoldDays": null,
       "trend": "none",
       "onSignalLoss": false,
-      "rsi2Over": 90,
-      "downDays": 2
+      "rsi": "over80",
+      "notWorkingDays": 15
     }
   },
   "digest": {

@@ -28,11 +28,14 @@ const DIMENSIONS: Array<{ name: string; options: Patch[] }> = [
   { name: 'not working', options: [5, 10, 15].map((notWorkingDays) => ({ notWorkingDays })) },
   { name: 'close under SMA', options: (['sma5', 'sma10', 'ma20', 'ma50'] as const).flatMap((trend) => [1, 2].map((trendConfirm) => ({ trend, trendConfirm: trendConfirm as 1 | 2 }))) },
   { name: 'MACD', options: (['hist', 'int5', 'int10'] as const).map((macd) => ({ macd })) },
+  { name: 'RSI(2) pop', options: [80, 90, 95].map((rsi2Over) => ({ rsi2Over })) },
+  { name: 'down days', options: [{ downDays: 2 }] },
+  { name: 'SMA3 under SMA5', options: [{ sma3x5: true }] },
   { name: 'RSI', options: (['drop70', 'over80'] as const).map((rsi) => ({ rsi })) },
   { name: 'leaves buy list', options: [{ onSignalLoss: true }] },
   { name: 're-buy cooldown', options: [0, 5, 20].map((cooldownDays) => ({ cooldownDays })) },
 ];
-const NEVER: ExitRule = { stopPct: null, trailPct: null, takePct: null, maxHoldDays: null, trend: 'none', onSignalLoss: false, trendConfirm: 1, macd: 'none', rsi: 'none', atrTrail: null, breakevenPct: null, notWorkingDays: null };
+const NEVER: ExitRule = { stopPct: null, trailPct: null, takePct: null, maxHoldDays: null, trend: 'none', onSignalLoss: false, trendConfirm: 1, macd: 'none', rsi: 'none', atrTrail: null, breakevenPct: null, notWorkingDays: null, rsi2Over: null, downDays: null, sma3x5: false };
 
 const r1 = (x: number) => Math.round(x * 10) / 10;
 const applyPatch = (r: Rules, p: Patch): Rules => { const { cooldownDays, ...exit } = p; return { ...r, cooldownDays: cooldownDays ?? r.cooldownDays, exit: { ...r.exit, ...exit } }; };
