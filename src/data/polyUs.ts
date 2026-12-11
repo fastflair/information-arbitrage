@@ -77,7 +77,12 @@ export function matchUs(events: UsEvent[], eventSlug: string, title: string): Us
 /** Pure: the page for a US event. */
 export const usEventUrl = (e: UsEvent) => e.g ? `${SITE}/sports/${e.g}/${e.s}` : `${SITE}/event/${e.s}`;
 /** Pure: a polymarket.us search for a market's title (game spreads / totals search on the teams). */
-export const usSearchUrl = (title: string) => `${SITE}/search?q=${encodeURIComponent(title.replace(/^(Spread|Total|O\/U)[^:]*:\s*/i, '').replace(/\s*[:(].*$/, '').replace(/^Will\s+/i, '').replace(/\?$/, '').trim().slice(0, 80))}`;
+export const usSearchUrl = (title: string) => {
+  // "Event name: A vs. B (detail)" searches on "A vs. B": the event name alone finds the series' other, older matches.
+  const vs = title.match(/:\s*([^:()]+?\s+vs\.?\s+[^:()]+?)\s*(?:\(|$)/i);
+  const q = vs ? vs[1] : title.replace(/^(Spread|Total|O\/U)[^:]*:\s*/i, '').replace(/\s*[:(].*$/, '').replace(/^Will\s+/i, '').replace(/\?$/, '');
+  return `${SITE}/search?q=${encodeURIComponent(q.trim().slice(0, 80))}`;
+};
 
 // Per-process cache of the index, reloaded when the stored copy changes.
 let loaded: { stamp: string; events: UsEvent[]; memo: Map<string, { url: string; exact: boolean }> } | null = null;
