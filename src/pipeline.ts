@@ -68,7 +68,21 @@ export async function runForever(ctx: Ctx): Promise<never> {
     startWhaleStream(ctx, async (sigs) => { await sendBriefs(ctx, await converge(ctx, sigs)); });
   }
   for (const [i, b] of bots.entries()) {
-    const loop = async () => { await runBot(ctx, b); setTimeout(loop, botIntervalMs(ctx, b)); };
+    // A poll that never settles (a request that hangs past its timeouts) must not stop the bot for good:
+    // give up waiting after max(10 min, 2 × interval) and schedule the next poll anyway.
+    const loop = async () => {
+      const every = botIntervalMs(ctx, b), limitMs = Math.max(10 * 60_000, 2 * every);
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      try {
+        await Promise.race([runBot(ctx, b), new Promise<never>((_, rej) => { timer = setTimeout(() => rej(new Error(`poll still running after ${Math.round(limitMs / 60_000)} min: abandoned`)), limitMs); })]);
+      } catch (e) {
+        ctx.log(`${b}: ${(e as Error).message}`);
+        try { ctx.db.kvSet(`bot:${b}`, { at: new Date().toISOString(), events: 0, alerts: 0, ok: false, error: (e as Error).message }); } catch { /* db busy */ }
+      } finally {
+        clearTimeout(timer);
+        setTimeout(loop, every);
+      }
+    };
     setTimeout(loop, i * 5_000); // stagger the first polls
   }
   // Health watchdog + morning brief every 10 min; held alerts (alerts.groupWindowSeconds) every 30 s.
