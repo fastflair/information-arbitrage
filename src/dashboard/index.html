@@ -1475,7 +1475,7 @@ function renderPolyBets(s) {
     kpi('Closed', String(sm.closed), sm.closed ? `${sm.wins} won · ${sm.closed - sm.wins} lost` : ''),
     kpi('Win rate', sm.closed ? `${Math.round((sm.wins / sm.closed) * 100)}%` : '—', 'closed bets'),
     kpi('Avg return', pct(sm.avgRet), 'per closed bet'),
-    kpi('Total', pct(sm.totalRet), '$1 on every closed bet'));
+    kpi('Total P/L', sm.closed ? `${sm.totalRet >= 0 ? '+' : '−'}$${Math.abs(sm.totalRet).toFixed(2)}` : '—', sm.closed ? `on $${sm.closed} staked ($1 per bet) · ${pct(sm.totalRet / sm.closed)} of stake` : '$1 on every closed bet'));
   const mk = (b) => el('div', {}, marketLink(b.title, b.url, 60), ' — ', el('b', {}, b.outcome));
   const status = (b) => b.phase === 'live' ? 'before start' : b.phase === 'ended' ? 'under way' : 'resolving';
   $('ptOpen').replaceChildren(t.open.length ? el('table', {},
