@@ -16,6 +16,7 @@ import { refreshDashboardMarkets } from '../data/marketStatus.ts';
 import { refreshBestBets } from '../bots/bestBets.ts';
 import { refreshCopyClv } from '../bots/clv.ts';
 import { trackPolyBets } from '../bots/polyBets.ts';
+import { researchPass } from '../bots/research.ts';
 import { refreshUsIndex } from '../data/polyUs.ts';
 import { reviewSignal } from '../data/relatedMarkets.ts';
 import { researchOne, researchSome } from '../bots/fdaResearch.ts';
@@ -123,6 +124,10 @@ export function startDashboard(ctx: Ctx, port = ctx.cfg.dashboard?.port ?? 8788,
   let tracking = false;
   const track = async () => { if (tracking) return; tracking = true; try { await trackPolyBets(ctx); } catch (e) { ctx.log(`polybets: ${(e as Error).message}`); } finally { tracking = false; } };
   setTimeout(track, 20_000).unref(); setInterval(track, 60_000).unref();
+  // Research check (sportsbook odds + analyst) for Best trades, Potential bets and open bets, every 5 minutes.
+  let checking = false;
+  const check = async () => { if (checking) return; checking = true; try { const r = await researchPass(ctx); if (r.analyst || r.settled) ctx.log(`research: ${r.books} book checks, ${r.analyst} analyst reports, ${r.settled} settled`); } catch (e) { ctx.log(`research: ${(e as Error).message}`); } finally { checking = false; } };
+  setTimeout(check, 45_000).unref(); setInterval(check, 5 * 60_000).unref();
   // FDA candidates: match stored clearances to listed companies and research two a minute in the background.
   let researching = false;
   const research = async () => { if (researching || !ctx.cfg.fda?.enabled) return; researching = true; try { await researchSome(ctx, 2); } catch { /* next pass */ } finally { researching = false; } };

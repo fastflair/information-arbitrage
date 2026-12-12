@@ -71,6 +71,7 @@
       "maxWallets": 50
     },
     "best": { "gate": "clv", "minClvT": 2.5, "minClvMarkets": 30, "clvMinSkill": 0, "minSkill": 2, "minUsd": 1000, "minPrice": 0.05, "maxPrice": 0.92, "maxDrift": 0.15,
+      "research": { "enabled": true, "search": true, "bookVeto": true, "bookMinEdge": -0.02, "llmVeto": false, "llmMinEdge": -0.08, "llmMaxPerPass": 3, "llmRefreshHours": 6, "bookRefreshMinutes": 20 },
       "track": { "enabled": true, "telegramBuys": true, "minEdgeLeft": 0.002, "maxOpen": 10, "reopenHours": 12, "walletExitPct": 0.5, "takeProfit": false } },
     "pinnedWallets": [],
     "blockedWallets": [],

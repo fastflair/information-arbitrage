@@ -1379,14 +1379,50 @@ function renderPolyWatch(s) {
     ? el('span', { class: 'badge', title: 'This wallet passes the copy-CLV test, but the price has already risen past its edge since it bought.' }, 'too late')
     : el('span', { class: 'badge', title: 'This wallet beats the close when copied, but not yet by enough, or over enough markets, to pass the test.' }, `not proven · t ${x.wallets[0]?.clvT?.toFixed(1) ?? '?'}`);
   $('polyWatch').replaceChildren(el('div', { class: 'scroll', style: 'max-height:300px' }, el('table', {},
-    el('thead', {}, el('tr', {}, ['Market · outcome', 'Why not a buy', 'Now', 'Their entry', 'Held', 'Edge left', 'Ends', 'Wallets'].map((h, i) => el('th', { class: i >= 2 && i <= 5 ? 'num' : '' }, h)))),
+    el('thead', {}, el('tr', {}, ['Market · outcome', 'Why not a buy', 'Now', 'Their entry', 'Held', 'Edge left', 'Research', 'Ends', 'Wallets'].map((h, i) => el('th', { class: i >= 2 && i <= 5 ? 'num' : '' }, h)))),
     el('tbody', {}, W.list.map((x) => el('tr', {},
       el('td', {}, marketLink(x.title, x.url, 60), ' — ', el('b', {}, x.outcome)), el('td', {}, why(x)),
       el('td', { class: 'num' }, x.price.toFixed(3)), el('td', { class: 'num' }, x.avgEntry.toFixed(3)), el('td', { class: 'num' }, usd(x.usd)),
-      el('td', { class: `num ${x.edgeLeft >= 0 ? 'pnl-pos' : 'pnl-neg'}` }, pts(x.edgeLeft)), el('td', { class: 'mute' }, ends(x.endDate)),
+      el('td', { class: `num ${x.edgeLeft >= 0 ? 'pnl-pos' : 'pnl-neg'}` }, pts(x.edgeLeft)), el('td', {}, researchCell(s.polyResearch?.byToken?.[x.tokenId])), el('td', { class: 'mute' }, ends(x.endDate)),
       el('td', {}, ...x.wallets.map((w, i) => [i ? ', ' : '', el('span', { class: 'wname', role: 'button', tabindex: 0, onclick: (e) => { e.stopPropagation(); openWallet(w.wallet); } }, w.name.slice(0, 18)), ` (${usd(w.usd)})`]))))))),
     el('div', { style: 'color:var(--ink-3);font-size:11px;margin-top:6px' }, 'For interest only: nothing here triggers an alert or a tracked bet. "Too late" = a qualifying wallet’s bet whose price has already risen past that wallet’s copy edge. "Not proven" = a wallet that beat the closing price when copied 15 minutes late, but with t below the Best trades bar or over too few markets; most such wallets are luck. Edge left uses its measured copy CLV. Same filters as Best trades (hedges, started games, prices outside 5–92¢ left out).'));
 }
+/** Research check (sportsbook fair price + analyst) for one Polymarket side: a compact cell, and a block for the top trade. */
+function researchTip(r) {
+  return [r.bookProb != null ? `Sportsbook (${r.bookSrc}, ${r.bookMarket}): fair ${(r.bookProb * 100).toFixed(1)}% with the margin removed` : 'Sportsbook: no matching line (not a covered game, or a different line)',
+    r.llmProb != null ? `Analyst (${r.llmModel}, ${r.llmConf} confidence, ${ago(r.llmAt)}): ${Math.round(r.llmProb * 100)}% · ${r.llmSummary}` : 'Analyst: not run yet',
+    ...(r.llmFactors ?? []).map((f) => `${f.favors === 'side' ? '+' : f.favors === 'other' ? '−' : '·'} ${f.factor}: ${f.note}`),
+    r.llmRisks ? `Risk: ${r.llmRisks}` : '', r.error ? `Error: ${r.error}` : ''].filter(Boolean).join('\n');
+}
+const rTone = (l) => l === 'supports' ? 'pnl-pos' : l === 'against' ? 'pnl-neg' : 'mute';
+function researchCell(r) {
+  if (!r) return el('span', { class: 'mute', title: 'Not researched yet: the check runs every 5 minutes.' }, '—');
+  const p = (x) => `${Math.round(x * 100)}%`, v = r.verdict;
+  if (r.bookProb == null && r.llmProb == null) return el('span', { class: 'mute', title: researchTip(r) }, r.error ? 'error' : 'pending');
+  return el('span', { title: researchTip(r), style: 'white-space:nowrap;cursor:help' },
+    r.bookProb != null ? el('span', { class: rTone(v.book) }, `Books ${p(r.bookProb)}`) : null,
+    r.bookProb != null && r.llmProb != null ? ' · ' : null,
+    r.llmProb != null ? el('span', { class: rTone(v.llm) }, `AI ${p(r.llmProb)}`) : null);
+}
+function researchBlock(r, price) {
+  if (!r) return el('div', { class: 'mute', style: 'font-size:12px;margin-top:6px' }, 'Research: not run yet (every 5 minutes).');
+  const pp = (x) => `${(x * 100).toFixed(1)}%`, e = (x) => `${x >= 0 ? '+' : '−'}${Math.abs(x * 100).toFixed(1)} pts`;
+  const word = { supports: 'supports the bet', neutral: 'about the same', against: 'against the bet' };
+  return el('div', { style: 'margin-top:8px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;font-size:12px' },
+    el('div', { style: 'font-weight:650;margin-bottom:4px' }, 'Research check'),
+    el('div', {}, 'Sportsbook: ', r.bookProb != null ? el('span', { class: rTone(r.verdict.book) }, `${r.bookSrc} fair ${pp(r.bookProb)} vs ${pp(price)} here (${e(r.bookProb - price)}) · ${word[r.verdict.book]}`) : el('span', { class: 'mute' }, 'no matching line')),
+    el('div', {}, 'Analyst: ', r.llmProb != null ? [el('span', { class: rTone(r.verdict.llm) }, `${Math.round(r.llmProb * 100)}% (${r.llmConf} confidence, ${e(r.llmProb - price)})`), ` · ${r.llmSummary}`] : el('span', { class: 'mute' }, 'not run yet')),
+    (r.llmFactors ?? []).length ? el('ul', { style: 'margin:4px 0 0 16px;padding:0' }, r.llmFactors.map((f) => el('li', {}, el('span', { class: f.favors === 'side' ? 'pnl-pos' : f.favors === 'other' ? 'pnl-neg' : 'mute' }, f.favors === 'side' ? '+ ' : f.favors === 'other' ? '− ' : '· '), el('b', {}, f.factor), `: ${f.note}`))) : null,
+    r.llmRisks ? el('div', { class: 'mute', style: 'margin-top:4px' }, `Risk: ${r.llmRisks}`) : null,
+    (r.sources ?? []).length ? el('div', { style: 'margin-top:4px' }, 'Sources: ', ...r.sources.slice(0, 6).map((x, i) => [i ? ' · ' : '', el('a', { href: x.url, target: '_blank', rel: 'noopener noreferrer' }, (x.title || x.url).slice(0, 50))])) : null);
+}
+function researchRecord(s) {
+  const c = s.polyResearch?.scorecard;
+  if (!c) return '';
+  const f = (x, name) => x.n ? `${name}: Brier ${x.brier.toFixed(3)} vs Polymarket price ${x.market.toFixed(3)} on ${x.n} settled (${x.brier < x.market ? 'better' : 'worse'}; lower is better)` : `${name}: no settled markets yet`;
+  return ` Research record — ${f(c.books, 'sportsbooks')}; ${f(c.analyst, 'analyst')}.`;
+}
+
 function renderPolyBest(s) {
   const b = s.polyBest;
   if (!b) return $('polyBest').replaceChildren(el('div', { class: 'empty' }, 'Checking skilled wallets’ open positions… (first pass within a minute of start)'));
@@ -1401,17 +1437,19 @@ function renderPolyBest(s) {
   if (!b.list.length) return $('polyBest').replaceChildren(el('div', { class: 'empty' }, `No open, unhedged bet of $1,000+ on a market that hasn’t started or ended, at a price still near their entry (${fmt(b.checked)} positions checked).`));
   const pts = (v) => `${v >= 0 ? '+' : '−'}${(Math.abs(v * 100) < 10 ? Math.abs(v * 100).toFixed(1) : Math.abs(Math.round(v * 100)))}`;
   const ends = (d) => { if (!d) return '—'; const ms = Date.parse(d) - Date.now(); return ms <= 0 ? 'today' : ms < 86_400_000 ? 'within 24 h' : `in ${Math.round(ms / 86_400_000)} d`; };
-  const minEdge = b.minEdgeLeft ?? 0, buys = b.list.filter((x) => x.edgeLeft >= minEdge), late = b.list.filter((x) => x.edgeLeft < minEdge);
+  const RS = s.polyResearch?.byToken ?? {}, vetoOf = (x) => RS[x.tokenId]?.verdict?.veto;
+  const minEdge = b.minEdgeLeft ?? 0, buys = b.list.filter((x) => x.edgeLeft >= minEdge && !vetoOf(x)), late = b.list.filter((x) => x.edgeLeft < minEdge), vetoed = b.list.filter((x) => x.edgeLeft >= minEdge && vetoOf(x));
   const [top, ...rest] = buys;
   const wallets = (x) => x.wallets.map((w, i) => [i ? ', ' : '', el('span', { class: 'wname', role: 'button', tabindex: 0, onclick: (e) => { e.stopPropagation(); openWallet(w.wallet); } }, w.name.slice(0, 18)), clvGate ? ` (copy CLV +${(w.clvPts ?? 0).toFixed(2)} pts, ${usd(w.usd)})` : ` (skill ${w.z.toFixed(1)}, ${usd(w.usd)})`]);
   const table = (xs, muted) => el('div', { class: 'scroll', style: `max-height:220px${muted ? ';opacity:.7' : ''}` }, el('table', {},
-      el('thead', {}, el('tr', {}, ['Market · outcome', 'Now', 'Their entry', 'Held', 'Edge left', 'Ends', 'Wallets'].map((h, i) => el('th', { class: i >= 1 && i <= 4 ? 'num' : '' }, h)))),
+      el('thead', {}, el('tr', {}, ['Market · outcome', 'Now', 'Their entry', 'Held', 'Edge left', 'Research', 'Ends', 'Wallets'].map((h, i) => el('th', { class: i >= 1 && i <= 4 ? 'num' : '' }, h)))),
       el('tbody', {}, xs.map((x) => el('tr', {},
         el('td', {}, marketLink(x.title, x.url, 60), ' — ', x.outcome),
         el('td', { class: 'num' }, x.price.toFixed(3)), el('td', { class: 'num' }, x.avgEntry.toFixed(3)), el('td', { class: 'num' }, usd(x.usd)),
-        el('td', { class: `num ${x.edgeLeft >= 0 ? 'pnl-pos' : 'pnl-neg'}` }, pts(x.edgeLeft)),
+        el('td', { class: `num ${x.edgeLeft >= 0 ? 'pnl-pos' : 'pnl-neg'}` }, pts(x.edgeLeft)), el('td', {}, researchCell(RS[x.tokenId])),
         el('td', { class: 'mute' }, ends(x.endDate)), el('td', {}, ...wallets(x)))))));
-  const lateBlock = late.length ? [el('div', { class: 'mute', style: 'font-size:12px;margin-top:6px' }, `${late.length} more bet${late.length > 1 ? 's' : ''} held by qualifying wallets ${late.length > 1 ? 'are' : 'is'} too late to copy (the price is already past the edge): see Potential Polymarket bets below.`)] : [];
+  const vetoBlock = vetoed.length ? [el('div', { class: 'mute', style: 'font-size:12px;margin-top:6px' }, `Skipped by the research check (no BUY): ${vetoed.map((x) => `${x.title} — ${x.outcome}: ${vetoOf(x)}`).join('; ')}.`), table(vetoed, true)] : [];
+  const lateBlock = [...vetoBlock, ...(late.length ? [el('div', { class: 'mute', style: 'font-size:12px;margin-top:6px' }, `${late.length} more bet${late.length > 1 ? 's' : ''} held by qualifying wallets ${late.length > 1 ? 'are' : 'is'} too late to copy (the price is already past the edge): see Potential Polymarket bets below.`)] : [])];
   if (!top) return $('polyBest').replaceChildren(
     el('div', { class: 'empty' }, `Nothing to buy right now. A bet needs ${pts(minEdge)} pts of edge left (no BUY alert below that); ${fmt(b.checked)} positions checked.`), ...lateBlock);
   $('polyBest').replaceChildren(
@@ -1419,9 +1457,10 @@ function renderPolyBest(s) {
       el('div', { class: 'hero', style: 'color:var(--whale)' }, `${pts(top.edgeLeft)} pts`),
       el('div', {}, el('div', { style: 'font-weight:650;font-size:15px' }, marketLink(top.title, top.url, 90), ' — ', el('b', {}, top.outcome)),
         el('div', { style: 'margin:4px 0' }, el('a', { class: 'tog', style: 'text-decoration:none;display:inline-block', href: top.url, target: '_blank', rel: 'noopener noreferrer' }, 'Open on Polymarket US ↗')),
-        el('div', { style: 'color:var(--ink-2);font-size:12px' }, `Buy ${top.outcome} at ${top.price.toFixed(3)} (they paid ${top.avgEntry.toFixed(3)}) · ${usd(top.usd)} held · ends ${ends(top.endDate)} · `, ...wallets(top)))),
+        el('div', { style: 'color:var(--ink-2);font-size:12px' }, `Buy ${top.outcome} at ${top.price.toFixed(3)} (they paid ${top.avgEntry.toFixed(3)}) · ${usd(top.usd)} held · ends ${ends(top.endDate)} · `, ...wallets(top)),
+        researchBlock(RS[top.tokenId], top.price))),
     rest.length ? table(rest, false) : null, ...lateBlock,
-    el('div', { style: 'color:var(--ink-3);font-size:11px;margin-top:6px' }, (clvGate ? 'Edge left = the wallet’s copy CLV (how far the closing price ended above the price 15 minutes after its buys, points per share, last 30 days) minus how far the price has risen since it bought; copying only pays near its entry price, and bets are held to the result;' : 'Edge left = the wallet’s proven edge (cautious estimate, points per share) minus how far the price has risen since it bought;') + ' several skilled wallets on the same side add up. Left out: hedges (both sides of a market, or two “Yes” bets in one win/draw/win event), markets where skilled wallets disagree, games already started, prices outside 5–92¢ or up 15+ points since their entry, short-term crypto/weather. Display only, not advice.'));
+    el('div', { style: 'color:var(--ink-3);font-size:11px;margin-top:6px' }, (clvGate ? 'Edge left = the wallet’s copy CLV (how far the closing price ended above the price 15 minutes after its buys, points per share, last 30 days) minus how far the price has risen since it bought; copying only pays near its entry price, and bets are held to the result;' : 'Edge left = the wallet’s proven edge (cautious estimate, points per share) minus how far the price has risen since it bought;') + ' several skilled wallets on the same side add up. Left out: hedges (both sides of a market, or two “Yes” bets in one win/draw/win event), markets where skilled wallets disagree, games already started, prices outside 5–92¢ or up 15+ points since their entry, short-term crypto/weather. Research check: the sportsbook (DraftKings via ESPN) fair price with its margin removed, which vetoes a BUY when it is 2+ points below the Polymarket price; and the analyst (local LLM reading ESPN stats, injuries, form and recent news), shown and scored but not used to veto until its record beats the market. Display only, not advice.' + researchRecord(s)));
 }
 
 // ── Polymarket bet tracker ────────────────────────────────────────────────────────────────────────
@@ -1440,13 +1479,13 @@ function renderPolyBets(s) {
   const mk = (b) => el('div', {}, marketLink(b.title, b.url, 60), ' — ', el('b', {}, b.outcome));
   const status = (b) => b.phase === 'live' ? 'before start' : b.phase === 'ended' ? 'under way' : 'resolving';
   $('ptOpen').replaceChildren(t.open.length ? el('table', {},
-    el('thead', {}, el('tr', {}, ['Opened', 'Market · outcome', 'Entry', 'Now', 'P/L', 'Target', 'Wallet holds', 'Status'].map((h, i) => el('th', { class: i >= 2 && i <= 6 ? 'num' : '' }, h)))),
+    el('thead', {}, el('tr', {}, ['Opened', 'Market · outcome', 'Entry', 'Now', 'P/L', 'Target', 'Wallet holds', 'Research (vs entry)', 'Status'].map((h, i) => el('th', { class: i >= 2 && i <= 6 ? 'num' : '' }, h)))),
     el('tbody', {}, t.open.map((b) => el('tr', {},
       el('td', { class: 'mute', style: 'white-space:nowrap' }, ago(b.openedAt)), el('td', {}, mk(b)),
       el('td', { class: 'num' }, b.entry.toFixed(3)), el('td', { class: 'num' }, b.lastPrice == null ? '—' : b.lastPrice.toFixed(3)),
       el('td', { class: `num ${tone(b.pnl)}` }, pct(b.pnl)), el('td', { class: 'num' }, b.target == null ? '—' : b.target.toFixed(3)),
       el('td', { class: 'num', title: b.wallets.map((w) => `${w.name}: ${fmt(w.shares)} shares at open`).join('\n') }, b.heldPct == null ? '—' : `${b.heldPct}%`),
-      el('td', { class: 'mute' }, status(b))))))
+      el('td', {}, researchCell(s.polyResearch?.byToken?.[b.tokenId])), el('td', { class: 'mute' }, status(b))))))
     : el('div', { class: 'empty' }, 'No open bets. A bet opens when a Best trade with 5+ points of edge left appears (BUY alert).'));
   $('ptClosed').replaceChildren(t.closed.length ? el('table', {},
     el('thead', {}, el('tr', {}, ['Closed', 'Market · outcome', 'Entry', 'Exit', 'Return', 'Why'].map((h, i) => el('th', { class: i >= 2 && i <= 4 ? 'num' : '' }, h)))),

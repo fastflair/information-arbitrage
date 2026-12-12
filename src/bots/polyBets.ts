@@ -21,6 +21,7 @@ import { DATA_API } from './whales.ts';
 import type { BestBet } from './bestBets.ts';
 import { cachedStatus, outcomeWon, phaseOf, refreshMarketStatus } from '../data/marketStatus.ts';
 import { usLink } from '../data/polyUs.ts';
+import { researchItem, researchOpts, verdict, type Research } from './research.ts';
 
 export const TRACK_DEFAULTS = { enabled: true, telegramBuys: false, minEdgeLeft: 0.05, maxOpen: 10, reopenHours: 12, walletExitPct: 0.5, takeProfit: true };
 type Track = typeof TRACK_DEFAULTS;
@@ -87,7 +88,7 @@ async function alert(ctx: Ctx, kind: 'buy' | 'sell' | 'result', b: PolyBet, text
 }
 
 /** Open a bet (BUY alert unless quiet). */
-export async function openBet(ctx: Ctx, item: BestBet, at = new Date().toISOString(), quiet = false, notify = opts(ctx).telegramBuys): Promise<PolyBet> {
+export async function openBet(ctx: Ctx, item: BestBet, at = new Date().toISOString(), quiet = false, notify = opts(ctx).telegramBuys, research: Research | null = null): Promise<PolyBet> {
   const target = r3(Math.min(0.97, item.price + item.edgeLeft));
   const wallets: BetWallet[] = item.wallets.map((w) => ({ wallet: w.wallet, name: w.name, z: w.z, shares: Math.round(w.usd / w.avgPrice) }));
   const id = Number(ctx.db.raw.prepare(`INSERT INTO poly_bets (token_id, condition_id, title, outcome, event_slug, opened_at, entry, target, edge_left, wallets, status, last_price, last_at, peak, held_pct, notify)
@@ -98,6 +99,7 @@ export async function openBet(ctx: Ctx, item: BestBet, at = new Date().toISOStri
       `🟢 POLYMARKET BUY · ${item.title} — ${item.outcome}`,
       `Buy ${item.outcome} at ${item.price.toFixed(3)} or better (skilled wallets paid ${item.avgEntry.toFixed(3)}; edge left +${(item.edgeLeft * 100).toFixed(1)} pts)`,
       `Held by ${names(b)} · $${Math.round(item.usd).toLocaleString()} in total`,
+      ...researchLines(research, item.price),
       `Sell plan: take profit at ${target.toFixed(3)}, or when the wallet sells half its shares; else hold to the result.`,
       `Polymarket US: ${link(ctx, b)}`,
     ].join('\n'));
@@ -105,6 +107,21 @@ export async function openBet(ctx: Ctx, item: BestBet, at = new Date().toISOStri
   return b;
 }
 
+/** Pure: the research check as BUY-message lines. */
+export function researchLines(r: Research | null, price: number): string[] {
+  if (!r) return [];
+  const out: string[] = [];
+  const pc = (p: number) => `${(p * 100).toFixed(1)}%`, pts = (e: number) => `${e >= 0 ? '+' : ''}${(e * 100).toFixed(1)} pts`;
+  if (r.bookProb != null) out.push(`Books (${r.bookSrc}, ${r.bookMarket}): fair ${pc(r.bookProb)} vs ${pc(price)} here, ${pts(r.bookProb - price)}`);
+  if (r.llmProb != null) {
+    out.push(`Analyst (${r.llmConf} confidence): ${(r.llmProb * 100).toFixed(0)}%, ${pts(r.llmProb - price)} · ${r.llmSummary ?? ''}`.trim());
+    for (const x of r.llmFactors.filter((f) => f.favors !== 'neutral').slice(0, 4)) out.push(`  ${x.favors === 'side' ? '+' : '-'} ${x.factor}: ${x.note}`);
+    if (r.llmRisks) out.push(`Risk: ${r.llmRisks}`);
+  }
+  return out;
+}
+
+const vetoed = new Set<string>();
 function close(ctx: Ctx, b: PolyBet, exit: number, reason: string, at = new Date().toISOString()): PolyBet {
   const ret = r3(exit / b.entry - 1);
   ctx.db.raw.prepare("UPDATE poly_bets SET status = 'closed', closed_at = ?, exit_price = ?, exit_reason = ?, ret = ?, last_price = ?, last_at = ? WHERE id = ?").run(at, exit, reason, ret, exit, at, b.id);
@@ -124,7 +141,14 @@ export async function trackPolyBets(ctx: Ctx): Promise<{ opened: number; sold: n
     const recent = new Set((ctx.db.raw.prepare("SELECT token_id FROM poly_bets WHERE status = 'closed' AND closed_at >= ?").all(new Date(Date.now() - t.reopenHours * 3_600_000).toISOString()) as Array<{ token_id: string }>).map((r) => r.token_id));
     for (const item of best.list) {
       if (!shouldOpen(item, open, recent, open.size, t)) continue;
-      await openBet(ctx, item); open.add(item.tokenId); opened++;
+      const ro = researchOpts(ctx);
+      const research = ro.enabled ? await researchItem(ctx, item, { llm: true }).catch(() => null) : null;
+      const v = verdict(research, item.price, ro);
+      if (v.veto) {
+        if (!vetoed.has(item.tokenId)) ctx.log(`polybets: no BUY for ${item.title} (${item.outcome}): ${v.veto}`);
+        vetoed.add(item.tokenId); continue;
+      }
+      await openBet(ctx, item, undefined, false, undefined, research); open.add(item.tokenId); opened++;
     }
   }
 

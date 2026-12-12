@@ -22,6 +22,8 @@ export interface AppConfig {
     /** Best-trades panel: open bets of wallets with skill z ≥ minSkill (display only). */
     best?: { gate?: 'clv' | 'settled'; watchMinClvT?: number; watchMinClvMarkets?: number; minClvT?: number; minClvMarkets?: number; clvMinSkill?: number; minSkill?: number; minUsd?: number; minPrice?: number; maxPrice?: number; maxDrift?: number;
       /** Bet tracker: BUY / SELL alerts for Best trades (paper; see src/bots/polyBets.ts). */
+      /** Research check for Polymarket bets (src/bots/research.ts): sportsbook fair price (can veto a BUY) + LLM analyst. */
+      research?: { enabled?: boolean; search?: boolean; bookVeto?: boolean; bookMinEdge?: number; llmVeto?: boolean; llmMinEdge?: number; llmMaxPerPass?: number; llmRefreshHours?: number; bookRefreshMinutes?: number };
       track?: { enabled?: boolean; telegramBuys?: boolean; minEdgeLeft?: number; maxOpen?: number; reopenHours?: number; walletExitPct?: number; takeProfit?: boolean } };
     sharp: { enabled: boolean; maxChecked: number; sampleSize: number; minClosed: number; minEdge: number; minZ: number; minWinRate: number; maxAvgEntry: number; maxWallets: number };
     pinnedWallets: Array<{ wallet: string; name?: string }>; blockedWallets: string[];

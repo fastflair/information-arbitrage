@@ -28,6 +28,8 @@ import { serveCappz } from './cappz/server.ts';
 import { loadMarket, paperLoop, snapshot } from './mm/paper.ts';
 import { loadWatchlist, refreshWatchlist } from './bots/whales.ts';
 import { refreshCopyClv } from './bots/clv.ts';
+import { researchItem, researchPass } from './bots/research.ts';
+import { researchLines } from './bots/polyBets.ts';
 import { backfillForm4, backfillHouse } from './backfill.ts';
 import { runBacktest } from './backtest.ts';
 import { runStrategyBacktest } from './strategy.ts';
@@ -99,10 +101,23 @@ switch (cmd) {
         console.log(`${(names.get(w)?.name || w.slice(0, 12)).slice(0, 22).padEnd(22)} ${String(c.n).padStart(4)} bets ${String(c.markets).padStart(4)} markets  ${(c.pts >= 0 ? '+' : '') + c.pts.toFixed(2)} pts  t ${c.t ?? '—'}  ${c.pctPos}% beat the close  settled z ${names.get(w)?.stats?.z ?? '—'}${c.t !== null && c.t >= o.minClvT && c.markets >= o.minClvMarkets && c.pts > 0 ? '  ✓' : ''}`);
       break;
     }
+    if (args[0] === 'research') {
+      // whales research            → one background pass over Best trades and Potential bets
+      // whales research <bet id>   → (re)research one tracked bet now, analyst included
+      if (args[1]) {
+        const b = ctx.db.raw.prepare('SELECT * FROM poly_bets WHERE id = ?').get(Number(args[1])) as any;
+        if (!b) throw new Error(`No tracked bet ${args[1]}`);
+        const r = await researchItem(ctx, { tokenId: b.token_id, conditionId: b.condition_id, title: b.title, outcome: b.outcome, slug: b.event_slug, price: b.last_price ?? b.entry, endDate: null }, { llm: true, force: true });
+        console.log(`${b.title} — ${b.outcome} @ ${(b.last_price ?? b.entry).toFixed(3)}${r.error ? `  (error: ${r.error})` : ''}`);
+        for (const l of researchLines(r, b.last_price ?? b.entry)) console.log(l);
+        for (const s of r.sources) console.log(`  source: ${s.title} ${s.url}`);
+      } else console.log(await researchPass(ctx));
+      break;
+    }
     if (args[0] === 'refresh') await refreshWatchlist(ctx, true);
     const list = loadWatchlist(ctx.db);
     if (args[0] === 'list' || args[0] === 'refresh') for (const w of list) console.log(`${String(w.rank).padStart(3)}  ${w.wallet}  ${(w.name ?? '').slice(0, 24).padEnd(24)}  ${w.tags.join(',').padEnd(18)}  pnl $${Math.round(w.pnl).toLocaleString()}${w.stats ? `  win ${Math.round(w.stats.winRate * 100)}% (exp ${Math.round((w.stats.expectedWinRate ?? w.stats.avgEntry) * 100)}%) z ${w.stats.z ?? '?'} edge ${w.stats.edge >= 0 ? '+' : ''}${Math.round(w.stats.edge * 100)}pts avg entry ${w.stats.avgEntry.toFixed(2)} (${w.stats.closed} resolved)` : ''}`);
-    else console.log('Usage: whales refresh | whales list | whales clv');
+    else console.log('Usage: whales refresh | whales list | whales clv | whales research [bet id]');
     break;
   }
   case 'backfill': {

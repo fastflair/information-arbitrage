@@ -45,6 +45,9 @@ CREATE TABLE IF NOT EXISTS poly_bets (id INTEGER PRIMARY KEY AUTOINCREMENT, toke
   opened_at TEXT NOT NULL, entry REAL NOT NULL, target REAL, edge_left REAL, wallets TEXT NOT NULL DEFAULT '[]', status TEXT NOT NULL DEFAULT 'open',
   closed_at TEXT, exit_price REAL, exit_reason TEXT, ret REAL, last_price REAL, last_at TEXT, peak REAL, held_pct INTEGER);
 CREATE INDEX IF NOT EXISTS poly_bets_status ON poly_bets (status, token_id);
+CREATE TABLE IF NOT EXISTS poly_research (token_id TEXT PRIMARY KEY, condition_id TEXT NOT NULL, title TEXT, outcome TEXT, slug TEXT, kind TEXT,
+  at TEXT NOT NULL, price REAL, book_prob REAL, book_src TEXT, book_market TEXT, book_at TEXT, llm_prob REAL, llm_conf TEXT, llm_summary TEXT,
+  llm_factors TEXT, llm_risks TEXT, llm_model TEXT, llm_at TEXT, sources TEXT, error TEXT, won INTEGER);
 CREATE TABLE IF NOT EXISTS mm_fills (id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT, market TEXT, token_id TEXT, outcome TEXT, side TEXT, price REAL, size REAL);
 `;
 
