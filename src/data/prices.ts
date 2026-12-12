@@ -43,6 +43,20 @@ async function alpacaDaily(ticker: string, startIso: string): Promise<Bar[] | nu
   } catch { return null; }
 }
 
+/** Today's session so far: open, high and low (Alpaca's daily bar, 15+ minutes old on the free plan) widened by the
+ * latest price. Without Alpaca, the latest price stands in for all three. Not cached. */
+export async function todayBar(ticker: string, today: string): Promise<{ open: number; high: number; low: number } | null> {
+  const px = await currentPrice(ticker);
+  let bar: { open: number; high: number; low: number } | null = null;
+  try {
+    const j = await alpacaGet(`/${sym(ticker)}/bars?timeframe=1Day&start=${today}T00:00:00Z&end=${new Date(Date.now() - 16 * 60_000).toISOString()}&adjustment=split&limit=5`);
+    const b = (j?.bars ?? []).find((x: { t: string }) => String(x.t).slice(0, 10) === today);
+    if (b) bar = { open: b.o, high: b.h, low: b.l };
+  } catch { /* fall back to the latest price */ }
+  if (!bar) return px ? { open: px, high: px, low: px } : null;
+  return px ? { open: bar.open, high: Math.max(bar.high, px), low: Math.min(bar.low, px) } : bar;
+}
+
 const cache = new Map<string, { at: number; v: number | null }>();
 
 export async function currentPrice(ticker: string): Promise<number | null> {

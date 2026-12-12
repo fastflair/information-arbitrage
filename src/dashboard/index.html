@@ -1116,6 +1116,7 @@ function explainEntry(e, P) {
   if (e.maxVolPct != null) out.push(`Skip it if its volatility is over ${e.maxVolPct}% a year (EWMA, the size of its recent daily moves). In tests, the jumpiest stocks did worst after insider buys.`);
   if (e.maxChasePct != null) out.push(e.maxChasePct === 0 ? 'Skip it if the price is already above where it was the day it appeared (no chasing a jump).' : `Skip it if the price is more than ${e.maxChasePct}% above where it was the day it appeared.`);
   if (e.pullbackPct) out.push(`Wait for a ${e.pullbackPct}% pullback from that price.`);
+  if (e.sma3h) out.push(`Only buy once the day\u2019s high is above its SMA3H (the 3-day average of daily highs), or the previous close was above the previous SMA3H${e.sma3h === 'aboveRising' ? ', and both SMA3H and SMA3L (the 3-day average of lows) are rising that day' : ''}. Checked every 30 minutes, so a stock can qualify later in the day.`);
   if (e.topN) out.push(`Only the top ${e.topN} of the day.`);
   out.push({ close: 'Buy at that session’s close.', nextOpen: 'Buy at the next market open.', nextClose: 'Buy at the next session’s close.' }[e.timing ?? 'close']);
   if (P.rules.cooldownDays) out.push(`After a sale, don't buy the same stock again for ${P.rules.cooldownDays} sessions.`);

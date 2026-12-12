@@ -63,13 +63,19 @@ export interface EntryRule {
   topN?: number | null;
   /** Skip stocks whose annualised volatility (EWMA, λ 0.94) on the decision session is above this % (e.g. 60). */
   maxVolPct?: number | null;
+  /** SMA3H gate on the session of the buy: 'above' = that session's high above its 3-day average of highs (SMA3H), or the
+   * previous close above the previous SMA3H; 'aboveRising' = also SMA3H and SMA3L (3-day average of lows) rising. See sma3hTrigger. */
+  sma3h?: Sma3hMode | null;
 }
+export type Sma3hMode = 'above' | 'aboveRising';
 export interface Rules { maxPositions: number; positionPct: number; costBps: number; cooldownDays: number; entry: EntryRule; exit: ExitRule }
 /** Indicators for one session (null until enough history). `p*` = the previous session's value. */
 export interface Ind { sma5: number | null; sma10: number | null; sma20: number | null; sma50: number | null; pclose: number | null; psma5: number | null; psma10: number | null; psma20: number | null; psma50: number | null;
   hist: number | null; int5: number | null; int10: number | null; rsi: number | null; prsi: number | null; atr: number | null;
   /** RSI(2), stochastic %K(14), annualised EWMA volatility (fraction, 0.6 = 60%), the close two sessions back. */
-  rsi2?: number | null; stoch?: number | null; vol?: number | null; pclose2?: number | null; sma3?: number | null }
+  rsi2?: number | null; stoch?: number | null; vol?: number | null; pclose2?: number | null; sma3?: number | null;
+  /** 3-day averages of the highs and of the lows (SMA3H, SMA3L). */
+  sma3h?: number | null; sma3l?: number | null }
 export interface Quote { close: number; ma20: number | null; ma50: number | null; ind?: Ind }
 export interface Position { ticker: string; entryDate: string; entryPrice: number; shares: number; cost: number; peak: number; score: number; setup: string; why?: string }
 export interface Closed extends Position { exitDate: string; exitPrice: number; reason: string; ret: number; days: number }
@@ -85,7 +91,7 @@ const TREND_N: Record<Trend, string> = { none: '', sma5: '5', sma10: '10', ma20:
 export const describeEntry = (e: EntryRule) => [
   e.minScore ? `score ≥ ${e.minScore}` : '', e.topN ? `top ${e.topN} only` : '', e.maxAge != null ? `filing ≤ ${e.maxAge} sessions old` : '',
   e.delay ? `wait ${e.delay} session${e.delay > 1 ? 's' : ''}` : '', e.window != null ? `within ${e.window} session${e.window === 1 ? '' : 's'}` : '',
-  e.maxVolPct != null ? `volatility ≤ ${e.maxVolPct}%` : '', e.pullbackPct ? `after a ${e.pullbackPct}% pullback` : '', e.maxChasePct != null ? `skip if ${e.maxChasePct}%+ above day-0 price` : '',
+  e.maxVolPct != null ? `volatility ≤ ${e.maxVolPct}%` : '', e.sma3h ? (e.sma3h === 'aboveRising' ? 'high above SMA3H (or prior close above it) · SMA3H & SMA3L rising' : 'high above SMA3H (or prior close above it)') : '', e.pullbackPct ? `after a ${e.pullbackPct}% pullback` : '', e.maxChasePct != null ? `skip if ${e.maxChasePct}%+ above day-0 price` : '',
   e.confirm && e.confirm !== 'none' ? ({ upDay: 'on an up day', downDay: 'on a down day', aboveSma5: 'close above 5-day avg', belowSma5: 'close below 5-day avg', aboveSma20: 'close above 20-day avg', rsiUnder50: 'RSI < 50', rsiOver50: 'RSI > 50', macdUp: 'MACD histogram > 0' } as const)[e.confirm] : '',
   ({ close: 'buy at that close', nextOpen: 'buy at next open', nextClose: 'buy at next close' } as const)[e.timing ?? 'close'],
 ].filter(Boolean).join(' · ');
@@ -105,7 +111,9 @@ export const describeExit = (r: ExitRule) => [
 export function computeIndicators(bars: Bar[]): Ind[] {
   const n = bars.length, out: Ind[] = [], c = bars.map((b) => b.close);
   const sma = (len: number) => { const v: (number | null)[] = []; let sum = 0; for (let i = 0; i < n; i++) { sum += c[i]; if (i >= len) sum -= c[i - len]; v.push(i + 1 >= len ? sum / len : null); } return v; };
-  const s3 = sma(3), s5 = sma(5), s10 = sma(10), s20 = sma(20), s50 = sma(50);
+  const s3 = sma(3), avg3 = (xs: number[]) => xs.map((_, i) => (i >= 2 ? (xs[i] + xs[i - 1] + xs[i - 2]) / 3 : null));
+  const s3h = avg3(bars.map((b) => b.high ?? b.close)), s3l = avg3(bars.map((b) => b.low ?? b.close));
+  const s5 = sma(5), s10 = sma(10), s20 = sma(20), s50 = sma(50);
   const k12 = 2 / 13, k26 = 2 / 27, k9 = 2 / 10;
   let e12 = c[0] ?? 0, e26 = c[0] ?? 0, sig = 0;
   const hist: (number | null)[] = [];
@@ -147,7 +155,7 @@ export function computeIndicators(bars: Bar[]): Ind[] {
     ev = 0.94 * ev + 0.06 * lr[i] ** 2;
     vol.push(i >= 20 ? Math.sqrt(ev * 252) : null);
   }
-  for (let i = 0; i < n; i++) out.push({ sma3: s3[i], rsi2: rsi2[i], stoch: stoch[i], vol: vol[i], pclose2: i >= 2 ? c[i - 2] : null, sma5: s5[i], sma10: s10[i], sma20: s20[i], sma50: s50[i], pclose: i ? c[i - 1] : null, psma5: i ? s5[i - 1] : null, psma10: i ? s10[i - 1] : null, psma20: i ? s20[i - 1] : null, psma50: i ? s50[i - 1] : null,
+  for (let i = 0; i < n; i++) out.push({ sma3: s3[i], sma3h: s3h[i], sma3l: s3l[i], rsi2: rsi2[i], stoch: stoch[i], vol: vol[i], pclose2: i >= 2 ? c[i - 2] : null, sma5: s5[i], sma10: s10[i], sma20: s20[i], sma50: s50[i], pclose: i ? c[i - 1] : null, psma5: i ? s5[i - 1] : null, psma10: i ? s10[i - 1] : null, psma20: i ? s20[i - 1] : null, psma50: i ? s50[i - 1] : null,
     hist: hist[i], int5: i5[i], int10: i10[i], rsi: rsi[i], prsi: i ? rsi[i - 1] : null, atr: atr[i] });
   return out;
 }
@@ -312,6 +320,41 @@ export function entryFilter(day: DayRank, n: number, start: Map<string, number>,
   return out;
 }
 
+/**
+ * Pure: the SMA3H gate for buying on bar i, from the bars before it. "Bar i's high above its SMA3H" (the average of the
+ * highs of bars i-2..i) is the same as the high rising above (H[i-1] + H[i-2]) / 2, a level known before the session
+ * opens. If the previous close was above the previous SMA3H, no level is needed (−Infinity). 'aboveRising' also needs
+ * SMA3H rising (the high above H[i-3]) and SMA3L rising (the low staying above L[i-3]).
+ */
+export function sma3hTrigger(bars: Bar[], i: number, mode: Sma3hMode): { level: number; minLow: number | null } | null {
+  if (i < 4) return null;
+  const H = (k: number) => bars[k].high ?? bars[k].close, L = (k: number) => bars[k].low ?? bars[k].close;
+  const prevSma3h = (H(i - 1) + H(i - 2) + H(i - 3)) / 3;
+  let level = bars[i - 1].close > prevSma3h ? -Infinity : (H(i - 1) + H(i - 2)) / 2;
+  if (mode === 'aboveRising') level = Math.max(level, H(i - 3));
+  return { level, minLow: mode === 'aboveRising' ? L(i - 3) : null };
+}
+/**
+ * Pure: the buy price on bar i under the SMA3H gate, or null when the gate is not met that session. At the next open it
+ * is a stop order: bought at the open if already past the level, else at the level once the high reaches it; the low so
+ * far is taken as the open (daily bars don't say whether the day's low came before or after the buy). At a close: the
+ * whole session must pass, bought at the close.
+ */
+export function sma3hFill(bars: Bar[], i: number, mode: Sma3hMode, timing: EntryRule['timing']): number | null {
+  const g = sma3hTrigger(bars, i, mode);
+  if (!g) return null;
+  const b = bars[i], hi = b.high ?? b.close, lo = b.low ?? b.close, open = b.open ?? b.close;
+  if (!(hi > g.level)) return null;
+  if (timing === 'nextOpen') return g.minLow !== null && !(open > g.minLow) ? null : Math.max(open, g.level);
+  return g.minLow !== null && !(lo > g.minLow) ? null : b.close;
+}
+/** Pure: the SMA3H gate live, during the session: completed bars before today, and today's high and low so far. */
+export function sma3hLiveOk(done: Bar[], today: { high: number; low: number }, mode: Sma3hMode): boolean {
+  const bars = [...done, { date: '', close: today.high, high: today.high, low: today.low }];
+  const g = sma3hTrigger(bars, bars.length - 1, mode);
+  return !!g && today.high > g.level && (g.minLow === null || today.low > g.minLow);
+}
+
 export function simulate(days: DayRank[], ser: Map<string, Series>, r: Rules, calendar: string[]): SimResult {
   const st: PortState = { cash: 100, start: 100, positions: [], closed: [], lastExit: {} };
   const pos = new Map(calendar.map((d, i) => [d, i]));
@@ -333,10 +376,13 @@ export function simulate(days: DayRank[], ser: Map<string, Series>, r: Rules, ca
     prevBuy = buy;
     const today = entryFilter(day, n, start, anchor, e, quote, calendar, pos.get(day.date) ?? 0);
     let res;
-    if (timing === 'close') res = stepDay(st, day.date, quote, today, buy, r, tradingDays);
+    // The SMA3H gate is checked on the session of the buy itself; at the next open it works as a stop order (see sma3hFill).
+    const fill = (t: string) => { const s = ser.get(t), i = s?.idx.get(day.date); if (!s || i === undefined) return null;
+      return e.sma3h ? sma3hFill(s.bars, i, e.sma3h, timing) : timing === 'nextOpen' ? (s.bars[i].open ?? null) : s.close[i]; };
+    const gated = (cs: Candidate[]) => (e.sma3h ? cs.filter((c) => fill(c.ticker) !== null) : cs);
+    if (timing === 'close') res = stepDay(st, day.date, quote, gated(today), buy, r, tradingDays);
     else {
-      const openPx = (t: string) => { const s = ser.get(t), i = s?.idx.get(day.date); return s && i !== undefined ? (s.bars[i].open ?? null) : null; };
-      res = stepDay(st, day.date, quote, pending, buy, r, tradingDays, timing === 'nextOpen' ? { entryPrice: openPx } : {});
+      res = stepDay(st, day.date, quote, gated(pending), buy, r, tradingDays, timing === 'nextOpen' ? { entryPrice: fill } : {});
       pending = today;
     }
     value.push(res.value);

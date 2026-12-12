@@ -309,7 +309,8 @@
       "timing": "nextOpen",
       "delay": 1,
       "maxChasePct": null,
-      "maxVolPct": 80
+      "maxVolPct": 80,
+      "sma3h": "aboveRising"
     },
     "exit": {
       "stopPct": null,

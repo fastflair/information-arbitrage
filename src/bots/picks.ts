@@ -15,9 +15,9 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Ctx } from '../context.ts';
-import { currentPrice, dailyHistory, type Bar } from '../data/prices.ts';
+import { currentPrice, dailyHistory, todayBar, type Bar } from '../data/prices.ts';
 import type { Highlight } from './highlights.ts';
-import { DEFAULT_RULES, computeIndicators, describeEntry, describeExit, entryFilter, stepDay, type Candidate, type PortState, type Position, type Quote, type Rules } from '../strategy.ts';
+import { DEFAULT_RULES, sma3hLiveOk, computeIndicators, describeEntry, describeExit, entryFilter, stepDay, type Candidate, type PortState, type Position, type Quote, type Rules } from '../strategy.ts';
 import { sendTelegram } from '../lib/telegram.ts';
 
 export const picksRules = (ctx: Ctx): Rules => {
@@ -127,6 +127,16 @@ export async function runPicks(ctx: Ctx, highlights: Highlight[], at = new Date(
   if (clock.open) {
     candidates = await allowedEntries(candidates, new Set(buys.map((h) => h.ticker)), watch, r, sessions, today, (t) => quote(t)?.close ?? null);
     if ((r.entry.timing ?? 'close') === 'nextClose' && clock.minutes < 15 * 60 + 30) candidates = []; // 'next close': buy late in the session
+    // SMA3H gate (entry.sma3h): checked on today's session so far; a stock that fails now can pass at a later check today.
+    if (r.entry.sma3h) {
+      const kept: Candidate[] = [];
+      for (const c of candidates.slice(0, r.maxPositions * 3)) {
+        const done = (await dailyHistory(c.ticker, new Date(Date.now() - 30 * 86_400_000).toISOString().slice(0, 10)).catch(() => [])).filter((b) => b.date < today);
+        const tb = await todayBar(c.ticker, today).catch(() => null);
+        if (tb && sma3hLiveOk(done, tb, r.entry.sma3h)) kept.push(c);
+      }
+      candidates = kept;
+    }
     for (const c of candidates.slice(0, r.maxPositions)) if (!quotes.has(c.ticker)) quotes.set(c.ticker, await liveQuote(c.ticker, today, false));
   }
 
