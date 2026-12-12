@@ -310,7 +310,7 @@
       "delay": 1,
       "maxChasePct": null,
       "maxVolPct": 80,
-      "sma3h": "aboveRising"
+      "sma3h": "aboveRising", "skipNewInsiders": true
     },
     "exit": {
       "stopPct": null,

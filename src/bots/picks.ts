@@ -17,6 +17,7 @@ import { join } from 'node:path';
 import type { Ctx } from '../context.ts';
 import { currentPrice, dailyHistory, todayBar, type Bar } from '../data/prices.ts';
 import type { Highlight } from './highlights.ts';
+import { isNewInsider } from '../data/sec.ts';
 import { DEFAULT_RULES, sma3hLiveOk, computeIndicators, describeEntry, describeExit, entryFilter, stepDay, type Candidate, type PortState, type Position, type Quote, type Rules } from '../strategy.ts';
 import { sendTelegram } from '../lib/telegram.ts';
 
@@ -92,6 +93,25 @@ async function allowedEntries(candidates: Candidate[], buyNow: Set<string>, watc
   return entryFilter({ date: decision, candidates: candidates.filter((c) => buyNow.has(c.ticker)), buy: [...buyNow] }, n, start, anchor, e, (t) => quotes.get(t) ?? null, cal, n);
 }
 
+/** Drop buy-list stocks backed only by Form 4 buys from new insiders (see isNewInsider). House / Senate buys keep a stock in. */
+export async function dropNewInsiderOnly(ctx: Ctx, buys: Highlight[]): Promise<Highlight[]> {
+  const out: Highlight[] = [];
+  for (const h of buys) {
+    let keep = false;
+    for (const b of h.buys) {
+      if (b.source !== 'form4') { keep = true; break; }
+      const row = ctx.db.raw.prepare('SELECT data, filed_date FROM signals WHERE id = ?').get(b.id) as { data: string; filed_date: string | null } | undefined;
+      const owners: Array<string | number> = row ? (JSON.parse(row.data ?? '{}').ownerCiks ?? []) : [];
+      const filed = (b.filed ?? row?.filed_date ?? b.date).slice(0, 10);
+      if (!owners.length) { keep = true; break; }
+      for (const o of owners) if (!isNewInsider(await ctx.sec.form4History(o), filed)) { keep = true; break; }
+      if (keep) break;
+    }
+    if (keep) out.push(h); else ctx.log(`picks: skip ${h.ticker}: only new insiders bought (first Form 4 under 3 years ago)`);
+  }
+  return out;
+}
+
 export async function runPicks(ctx: Ctx, highlights: Highlight[], at = new Date()): Promise<void> {
   if (ctx.cfg.picks?.enabled === false) return;
   const { db, log } = ctx, r = picksRules(ctx), clock = etClock(at), today = clock.day, now = at.toISOString();
@@ -104,7 +124,8 @@ export async function runPicks(ctx: Ctx, highlights: Highlight[], at = new Date(
   const rows = db.raw.prepare("SELECT * FROM picks WHERE status = 'open'").all() as unknown as Row[];
   const st: PortState = { cash: kv.cash, start: kv.start, closed: [], lastExit: kv.lastExit,
     positions: rows.map((p) => ({ ticker: p.ticker, entryDate: p.entry_date, entryPrice: p.entry_price, shares: p.shares, cost: p.cost, peak: p.peak, score: p.score, setup: p.setup, why: p.why ?? undefined })) };
-  const buys = highlights.filter((h) => h.assessment === 'buy');
+  let buys = highlights.filter((h) => h.assessment === 'buy');
+  if (r.entry.skipNewInsiders) buys = await dropNewInsiderOnly(ctx, buys);
   let candidates: Candidate[] = buys.slice(0, 40).map((h) => ({ ticker: h.ticker, score: h.score, setup: h.setup, why: h.why, filed: h.buys.map((b) => b.filed ?? b.date).sort().at(-1) }));
   // Day 0 bookkeeping: the session each stock first ranked as a buy (before the open it still belongs to the previous session).
   const sessions = (await dailyHistory('SPY', new Date(Date.now() - 60 * 86_400_000).toISOString().slice(0, 10))).map((b) => b.date).filter((d) => d < today);

@@ -46,6 +46,8 @@ export interface ExitRule {
  */
 export interface EntryRule {
   minScore: number;
+  /** Live only: skip stocks whose only buys are Form 4s by new insiders (first Form 4 under 3 years before the filing). */
+  skipNewInsiders?: boolean;
   /** 'close' = that session's close (optimistic for filings made after the bell); 'nextOpen' / 'nextClose' = the following session. */
   timing?: 'close' | 'nextOpen' | 'nextClose';
   /** Sessions on the buy list before buying. */
@@ -91,7 +93,7 @@ const TREND_N: Record<Trend, string> = { none: '', sma5: '5', sma10: '10', ma20:
 export const describeEntry = (e: EntryRule) => [
   e.minScore ? `score ≥ ${e.minScore}` : '', e.topN ? `top ${e.topN} only` : '', e.maxAge != null ? `filing ≤ ${e.maxAge} sessions old` : '',
   e.delay ? `wait ${e.delay} session${e.delay > 1 ? 's' : ''}` : '', e.window != null ? `within ${e.window} session${e.window === 1 ? '' : 's'}` : '',
-  e.maxVolPct != null ? `volatility ≤ ${e.maxVolPct}%` : '', e.sma3h ? (e.sma3h === 'aboveRising' ? 'high above SMA3H (or prior close above it) · SMA3H & SMA3L rising' : 'high above SMA3H (or prior close above it)') : '', e.pullbackPct ? `after a ${e.pullbackPct}% pullback` : '', e.maxChasePct != null ? `skip if ${e.maxChasePct}%+ above day-0 price` : '',
+  e.maxVolPct != null ? `volatility ≤ ${e.maxVolPct}%` : '', e.skipNewInsiders ? 'no new-insider-only buys' : '', e.sma3h ? (e.sma3h === 'aboveRising' ? 'high above SMA3H (or prior close above it) · SMA3H & SMA3L rising' : 'high above SMA3H (or prior close above it)') : '', e.pullbackPct ? `after a ${e.pullbackPct}% pullback` : '', e.maxChasePct != null ? `skip if ${e.maxChasePct}%+ above day-0 price` : '',
   e.confirm && e.confirm !== 'none' ? ({ upDay: 'on an up day', downDay: 'on a down day', aboveSma5: 'close above 5-day avg', belowSma5: 'close below 5-day avg', aboveSma20: 'close above 20-day avg', rsiUnder50: 'RSI < 50', rsiOver50: 'RSI > 50', macdUp: 'MACD histogram > 0' } as const)[e.confirm] : '',
   ({ close: 'buy at that close', nextOpen: 'buy at next open', nextClose: 'buy at next close' } as const)[e.timing ?? 'close'],
 ].filter(Boolean).join(' · ');
