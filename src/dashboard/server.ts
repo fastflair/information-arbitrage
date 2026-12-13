@@ -6,6 +6,7 @@
  * Local live dashboard: GET / (page), GET /api/state (snapshot), GET /api/wallet?address=0x… (drill-down), GET /api/events (Server-Sent Events tailing the
  * shared event log). Reads SQLite only, so it works beside `run`, `serve` or cron. Binds to 127.0.0.1 by default.
  */
+import { flushTelegramOutbox } from '../lib/telegram.ts';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import type { Ctx } from '../context.ts';
@@ -120,6 +121,9 @@ export function startDashboard(ctx: Ctx, port = ctx.cfg.dashboard?.port ?? 8788,
   let scoring = false;
   const clvPass = async () => { if (scoring) return; scoring = true; try { const r = await refreshCopyClv(ctx); ctx.log(`clv: ${Object.keys(r.wallets).length} wallets scored`); await best(); } catch (e) { ctx.log(`clv: ${(e as Error).message}`); } finally { scoring = false; } };
   setTimeout(clvPass, 2 * 60_000).unref(); setInterval(clvPass, 6 * 3_600_000).unref();
+  // Telegram resend queue (failed BUY / SELL / RESULT messages), every minute.
+  const flush = () => flushTelegramOutbox(ctx).catch(() => undefined);
+  setInterval(flush, 60_000).unref();
   // Bet tracker: BUY alerts for new Best trades, SELL / RESULT alerts for open ones, every minute (game time included).
   let tracking = false;
   const track = async () => { if (tracking) return; tracking = true; try { await trackPolyBets(ctx); } catch (e) { ctx.log(`polybets: ${(e as Error).message}`); } finally { tracking = false; } };

@@ -131,3 +131,76 @@ export async function refreshUsIndex(db: DB): Promise<number> {
   checkedAt = 0;
   return prev.size;
 }
+
+// ── Polymarket US prices ───────────────────────────────────────────────────────────────────────────────────────────
+/** A US market as the gateway returns it (the fields we read). For the 'long' side quote.value is its best ask; the
+ * other side's quote.value is 1 − the long side's best bid, i.e. the ask for buying that side. */
+export interface UsMarket {
+  slug: string; question?: string; marketType?: string; sportsMarketType?: string; line?: number | null; active?: boolean; closed?: boolean;
+  marketSides?: Array<{ description?: string; long?: boolean; price?: string; quote?: { value?: string }; tradable?: boolean }>;
+}
+export type UsQuote = { status: 'ok'; ask: number; market: string; side: string } | { status: 'missing'; why: string } | { status: 'unchecked'; why: string };
+
+const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+/** Pure: does a team label ("TBL Lightning", "Lightning") name the same team as `name`? Last words compared. */
+const sameTeam = (label: string, name: string) => {
+  const a = norm(label), b = norm(name);
+  if (!a || !b) return false;
+  return a === b || a.endsWith(` ${b}`) || b.endsWith(` ${a}`) || a.split(' ').at(-1) === b.split(' ').at(-1);
+};
+const fullGame = (m: UsMarket) => !/period|half|quarter|inning|set_|map/.test(m.sportsMarketType ?? '') && !/-p\d-|-h\d-|-q\d-/.test(m.slug);
+const askOf = (m: UsMarket, long: boolean): number | null => {
+  const s = m.marketSides?.find((x) => !!x.long === long);
+  const v = Number(s?.quote?.value);
+  return s && s.tradable !== false && Number.isFinite(v) && v > 0 && v < 1 ? v : null;
+};
+
+/**
+ * Pure: the polymarket.us ask for a polymarket.com market + outcome, from the US event's markets. Handles full-game
+ * moneylines, totals (O/U line) and spreads; anything else (halves, periods, draws, props, combos) is 'unchecked'.
+ */
+export function usQuoteFor(markets: UsMarket[], title: string, outcome: string): UsQuote {
+  const t = title.trim(), o = outcome.trim();
+  if (/\bAND\b/.test(t) || /\b(1h|2h|1st|2nd|half|q[1-4]|quarter|period|inning|map \d|game \d|set \d|f5)\b/i.test(t) || /draw/i.test(t)) return { status: 'unchecked', why: 'market type not compared' };
+  const live = markets.filter((m) => m.active !== false && !m.closed && fullGame(m));
+  const ok = (m: UsMarket, long: boolean, side: string): UsQuote => {
+    const ask = askOf(m, long);
+    return ask === null ? { status: 'missing', why: `no ask for ${side} on polymarket.us` } : { status: 'ok', ask, market: m.slug, side };
+  };
+  const tot = /\bO\/U\s*(\d+(?:\.\d+)?)/i.exec(t);
+  if (tot && /^(over|under)$/i.test(o)) {
+    const line = Number(tot[1]);
+    const m = live.find((x) => x.marketType === 'totals' && Number(x.line) === line);
+    return m ? ok(m, /^over$/i.test(o), `${o} ${line}`) : { status: 'missing', why: `polymarket.us has no full-game ${line} total` };
+  }
+  const sp = /^spread:?\s*(.+?)\s*\(([+-]?\d+(?:\.\d+)?)\)/i.exec(t);
+  if (sp) {
+    const named = sp[1], L = Number(sp[2]), pickNamed = sameTeam(o, named);
+    for (const m of live.filter((x) => x.marketType === 'spreads')) {
+      const first = /will (?:the )?(.+?) cover/i.exec(m.question ?? '')?.[1] ?? '';
+      const longLine = Number(m.marketSides?.find((s) => s.long)?.description);
+      if (!first || !Number.isFinite(longLine)) continue;
+      if (sameTeam(first, named) && longLine === L) return ok(m, pickNamed, `${o} ${pickNamed ? L : -L}`);
+      if (!sameTeam(first, named) && longLine === -L) return ok(m, !pickNamed, `${o} ${pickNamed ? L : -L}`);
+    }
+    return { status: 'missing', why: `polymarket.us has no full-game ${named} ${L} spread` };
+  }
+  if (/\bvs\.?\b/i.test(t) && !/^(yes|no)$/i.test(o)) {
+    const m = live.find((x) => x.marketType === 'moneyline');
+    if (!m) return { status: 'missing', why: 'polymarket.us has no game-winner market' };
+    const side = m.marketSides?.find((s) => sameTeam(s.description ?? '', o));
+    return side ? ok(m, !!side.long, o) : { status: 'missing', why: `no ${o} side in the polymarket.us game-winner market` };
+  }
+  return { status: 'unchecked', why: 'market type not compared' };
+}
+
+/** Live polymarket.us ask for a polymarket.com market + outcome. */
+export async function usQuote(db: DB, eventSlug: string, title: string, outcome: string): Promise<UsQuote> {
+  const ix = index(db);
+  if (!ix) return { status: 'unchecked', why: 'polymarket.us index not loaded yet' };
+  const e = matchUs(ix.events, eventSlug, title);
+  if (!e) return gameParts(eventSlug) ? { status: 'missing', why: 'game not listed on polymarket.us' } : { status: 'unchecked', why: 'no matching polymarket.us event' };
+  const j = await getJson<{ event?: { markets?: UsMarket[] } }>(`${GATEWAY}/events/slug/${encodeURIComponent(e.s)}`, { retries: 1 }).catch(() => null);
+  if (!j?.event?.markets) return { status: 'unchecked', why: 'polymarket.us did not answer' };
+  return usQuoteFor(j.event.markets, title, outcome);
+}

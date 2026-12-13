@@ -14,10 +14,11 @@
  * Resolves: the market closes; the bet is settled at 1 (won) or 0 (lost) with a RESULT message.
  * Return = exit / entry − 1 per $1 staked, before fees.
  */
+import { usQuote, type UsQuote } from '../data/polyUs.ts';
 import { howToBetLines, howToSellLine } from '../data/betGuide.ts';
 import type { Ctx } from '../context.ts';
 import { getJson } from '../lib/http.ts';
-import { sendTelegram, telegramOn } from '../lib/telegram.ts';
+import { sendTelegramQueued, telegramOn } from '../lib/telegram.ts';
 import { DATA_API } from './whales.ts';
 import type { BestBet } from './bestBets.ts';
 import { cachedStatus, outcomeWon, phaseOf, refreshMarketStatus } from '../data/marketStatus.ts';
@@ -88,49 +89,33 @@ async function netShares(wallet: string, conditionId: string, tokenId: string): 
 const link = (ctx: Ctx, b: Pick<PolyBet, 'eventSlug' | 'title'>) => usLink(ctx.db, b.eventSlug, b.title).url;
 const names = (b: Pick<PolyBet, 'wallets'>) => b.wallets.map((w) => `${w.name} (skill ${w.z.toFixed(1)})`).join(', ');
 
-type Outbox = Array<{ id: string; text: string; tries: number; first: string }>;
-const OUTBOX = 'polybets:outbox';
-
-/** Resend Telegram alerts that failed (network error or refusal), oldest first, for up to ~2 hours. */
-async function flushOutbox(ctx: Ctx) {
-  const box = ctx.db.kvGet<Outbox>(OUTBOX) ?? [];
-  if (!box.length || !telegramOn(ctx)) return;
-  const keep: Outbox = [];
-  for (const m of box) {
-    const ok = await sendTelegram(ctx, m.text).catch(() => false);
-    if (ok) ctx.log(`polybets: resent ${m.id} to Telegram`);
-    else if (m.tries + 1 < 120) keep.push({ ...m, tries: m.tries + 1 });
-    else ctx.log(`polybets: gave up resending ${m.id} after ${m.tries + 1} tries`);
-  }
-  ctx.db.kvSet(OUTBOX, keep);
-}
-
+const SKIPS = 'polybets:skips';
 async function alert(ctx: Ctx, kind: 'buy' | 'sell' | 'result', b: PolyBet, text: string) {
   const tg = b.notify && telegramOn(ctx);
-  const ok = tg ? await sendTelegram(ctx, text).catch((e) => { ctx.log(`telegram: ${(e as Error).message}`); return false; }) : false;
-  if (tg && !ok && kind !== 'buy') { // a missed SELL / RESULT matters: the bet is already closed here, so retry until it goes through
-    const box = ctx.db.kvGet<Outbox>(OUTBOX) ?? [];
-    box.push({ id: `polybet:${b.id}:${kind}`, text, tries: 0, first: new Date().toISOString() });
-    ctx.db.kvSet(OUTBOX, box);
-  }
+  // Failed sends are queued and resent (a missed SELL / RESULT matters: the bet is already closed here).
+  const ok = tg ? await sendTelegramQueued(ctx, `polybet:${b.id}:${kind}`, text) : false;
   const body = b.notify ? text : `[paper · Telegram paused] ${text}`;
   ctx.db.emit('alert', { id: `polybet:${b.id}:${kind}`, source: 'polybet', score: 0, text: body, telegram: tg && ok });
   ctx.log(`polybets: ${kind.toUpperCase()} ${b.title} — ${b.outcome}${tg ? (ok ? ' (Telegram)' : ' (Telegram refused)') : ' (dashboard only)'}`);
 }
 
 /** Open a bet (BUY alert unless quiet). */
-export async function openBet(ctx: Ctx, item: BestBet, at = new Date().toISOString(), quiet = false, notify = opts(ctx).telegramBuys, research: Research | null = null): Promise<PolyBet> {
-  const target = r3(Math.min(0.97, item.price + item.edgeLeft));
+export async function openBet(ctx: Ctx, item: BestBet, at = new Date().toISOString(), quiet = false, notify = opts(ctx).telegramBuys, research: Research | null = null, us: UsQuote | null = null): Promise<PolyBet> {
+  // Entry at the polymarket.us ask when we have it (what a follower pays); else the polymarket.com price.
+  const usAsk = us?.status === 'ok' ? us.ask : null, entry = usAsk ?? item.price, edgeLeft = item.edgeLeft - (entry - item.price);
+  const target = r3(Math.min(0.97, entry + edgeLeft));
   const wallets: BetWallet[] = item.wallets.map((w) => ({ wallet: w.wallet, name: w.name, z: w.z, shares: Math.round(w.usd / w.avgPrice) }));
   const id = Number(ctx.db.raw.prepare(`INSERT INTO poly_bets (token_id, condition_id, title, outcome, event_slug, opened_at, entry, target, edge_left, wallets, status, last_price, last_at, peak, held_pct, notify)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?, ?, 100, ?)`).run(item.tokenId, item.conditionId, item.title, item.outcome, item.slug, at, item.price, target, item.edgeLeft, JSON.stringify(wallets), item.price, at, item.price, notify ? 1 : 0).lastInsertRowid);
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?, ?, 100, ?)`).run(item.tokenId, item.conditionId, item.title, item.outcome, item.slug, at, entry, target, edgeLeft, JSON.stringify(wallets), entry, at, entry, notify ? 1 : 0).lastInsertRowid);
   const b = openBets(ctx).find((x) => x.id === id)!;
   if (!quiet) {
     await alert(ctx, 'buy', b, [
       `🟢 POLYMARKET BUY · ${item.title} — ${item.outcome}`,
-      `Buy ${item.outcome} at ${item.price.toFixed(3)} or better (skilled wallets paid ${item.avgEntry.toFixed(3)}; edge left +${(item.edgeLeft * 100).toFixed(1)} pts)`,
+      usAsk !== null
+        ? `Buy ${item.outcome} at ${(usAsk * 100).toFixed(0)}¢ or better on polymarket.us (polymarket.com ${item.price.toFixed(3)}; skilled wallets paid ${item.avgEntry.toFixed(3)}; edge left +${(edgeLeft * 100).toFixed(1)} pts)`
+        : `Buy ${item.outcome} at ${item.price.toFixed(3)} or better (skilled wallets paid ${item.avgEntry.toFixed(3)}; edge left +${(item.edgeLeft * 100).toFixed(1)} pts; polymarket.us price not checked: ${us?.status === 'unchecked' ? us.why : 'n/a'})`,
       `Held by ${names(b)} · $${Math.round(item.usd).toLocaleString()} in total`,
-      ...howToBetLines(item.title, item.outcome, item.price),
+      ...howToBetLines(item.title, item.outcome, entry),
       ...researchLines(research, item.price),
       sellPlanLine(opts(ctx), target),
       `Polymarket US: ${link(ctx, b)}`,
@@ -165,15 +150,21 @@ export async function trackPolyBets(ctx: Ctx): Promise<{ opened: number; sold: n
   const t = opts(ctx);
   if (!t.enabled) return { opened: 0, sold: 0, resolved: 0 };
   let opened = 0, sold = 0, resolved = 0;
-  await flushOutbox(ctx);
 
   // 1. New recommendations → BUY.
   const best = ctx.db.kvGet<{ at: string; list: BestBet[] }>('polybest', 15 * 60_000);
   if (best) {
-    const open = new Set(openBets(ctx).map((b) => b.tokenId));
+    const open = new Set(openBets(ctx).map((b) => b.tokenId)), games = new Set(openBets(ctx).map((b) => b.eventSlug).filter(Boolean));
+    const skips = ctx.db.kvGet<Record<string, { why: string; at: string }>>(SKIPS) ?? {};
+    const skip = (item: BestBet, why: string) => {
+      if (skips[item.tokenId]?.why !== why) ctx.log(`polybets: no BUY for ${item.title} (${item.outcome}): ${why}`);
+      skips[item.tokenId] = { why, at: new Date().toISOString() };
+    };
     const recent = new Set((ctx.db.raw.prepare("SELECT token_id FROM poly_bets WHERE status = 'closed' AND closed_at >= ?").all(new Date(Date.now() - t.reopenHours * 3_600_000).toISOString()) as Array<{ token_id: string }>).map((r) => r.token_id));
-    for (const item of best.list) {
+    // One bet per game: the strongest (most edge left) first; a game that already has an open bet gets no second one.
+    for (const item of [...best.list].sort((a, b) => b.edgeLeft - a.edgeLeft)) {
       if (!shouldOpen(item, open, recent, open.size, t)) continue;
+      if (item.slug && games.has(item.slug)) { skip(item, 'one bet per game: this game already has an open bet'); continue; }
       const ro = researchOpts(ctx);
       const research = ro.enabled ? await researchItem(ctx, item, { llm: true }).catch(() => null) : null;
       const v = verdict(research, item.price, ro);
@@ -181,8 +172,18 @@ export async function trackPolyBets(ctx: Ctx): Promise<{ opened: number; sold: n
         if (!vetoed.has(item.tokenId)) ctx.log(`polybets: no BUY for ${item.title} (${item.outcome}): ${v.veto}`);
         vetoed.add(item.tokenId); continue;
       }
-      await openBet(ctx, item, undefined, false, undefined, research); open.add(item.tokenId); opened++;
+      // Price check on polymarket.us, where followers bet: its ask (1¢ ticks) must still leave enough edge.
+      const q = await usQuote(ctx.db, item.slug, item.title, item.outcome).catch((): UsQuote => ({ status: 'unchecked', why: 'polymarket.us check failed' }));
+      if (q.status === 'missing') { skip(item, q.why); continue; }
+      if (q.status === 'ok') {
+        const usEdge = item.edgeLeft - (q.ask - item.price);
+        if (usEdge < t.minEdgeLeft) { skip(item, `polymarket.us ask ${(q.ask * 100).toFixed(0)}¢ leaves ${(usEdge * 100).toFixed(1)} pts of edge (needs ${(t.minEdgeLeft * 100).toFixed(1)})`); continue; }
+      }
+      delete skips[item.tokenId];
+      await openBet(ctx, item, undefined, false, undefined, research, q); open.add(item.tokenId); if (item.slug) games.add(item.slug); opened++;
     }
+    for (const k of Object.keys(skips)) if (Date.now() - Date.parse(skips[k].at) > 24 * 3_600_000) delete skips[k];
+    ctx.db.kvSet(SKIPS, skips);
   }
 
   // 2. Open bets → SELL / RESULT.

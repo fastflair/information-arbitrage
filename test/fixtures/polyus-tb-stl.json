@@ -1,0 +1,1025 @@
+[
+{
+"slug": "tsc-nhl-tb-stl-2026-12-13-2pt5",
+"question": "Will the total in TBL vs STL be more than 2.5?",
+"marketType": "totals",
+"sportsMarketType": "hockey_team_full_game_total",
+"line": 2.5,
+"active": true,
+"closed": false,
+"marketSides": [
+{
+"description": "Over",
+"long": true,
+"price": "0.9600",
+"quote": {
+"value": "0.9800",
+"currency": "USD"
+},
+"tradable": true
+},
+{
+"description": "Under",
+"long": false,
+"price": "0.9800",
+"quote": {
+"value": "0.04",
+"currency": "USD"
+},
+"tradable": true
+}
+]
+},
+{
+"slug": "asc-nhl-tb-stl-2026-12-13-p1-pos-1pt5",
+"question": "Will TBL Lightning cover +1.5 vs STL Blues in the first period of TBL vs STL?",
+"marketType": "spreads",
+"sportsMarketType": "hockey_team_first_period_spread",
+"line": 1.5,
+"active": true,
+"closed": false,
+"marketSides": [
+{
+"description": "+1.50",
+"long": true,
+"price": "0.9400",
+"quote": {
+"value": "0.9600",
+"currency": "USD"
+},
+"tradable": true
+},
+{
+"description": "-1.50",
+"long": false,
+"price": "0.9600",
+"quote": {
+"value": "0.06",
+"currency": "USD"
+},
+"tradable": true
+}
+]
+},
+{
+"slug": "tsc-nhl-tb-stl-2026-12-13-p2-0pt5",
+"question": "Will TBL vs STL have more than 0.5 goals in the second period?",
+"marketType": "totals",
+"sportsMarketType": "hockey_team_second_period_total",
+"line": 0.5,
+"active": true,
+"closed": false,
+"marketSides": [
+{
+"description": "Over",
+"long": true,
+"price": "0.8600",
+"quote": {
+"value": "0.9500",
+"currency": "USD"
+},
+"tradable": true
+},
+{
+"description": "Under",
+"long": false,
+"price": "0.9500",
+"quote": {
+"value": "0.14",
+"currency": "USD"
+},
+"tradable": true
+}
+]
+},
+{
+"slug": "asc-nhl-tb-stl-2026-12-13-p2-pos-1pt5",
+"question": "Will TBL Lightning cover +1.5 vs STL Blues in the second period of TBL vs STL?",
+"marketType": "spreads",
+"sportsMarketType": "hockey_team_second_period_spread",
+"line": 1.5,
+"active": true,
+"closed": false,
+"marketSides": [
+{
+"description": "+1.50",
+"long": true,
+"price": "0.9300",
+"quote": {
+"value": "0.9400",
+"currency": "USD"
+},
+"tradable": true
+},
+{
+"description": "-1.50",
+"long": false,
+"price": "0.9400",
+"quote": {
+"value": "0.07",
+"currency": "USD"
+},
+"tradable": true
+}
+]
+},
+{
+"slug": "asc-nhl-tb-stl-2026-12-13-pos-3pt5",
+"question": "Will the TBL Lightning cover 3.5 vs the STL Blues in TBL vs STL?",
+"marketType": "spreads",
+"sportsMarketType": "hockey_team_full_game_spread",
+"line": 3.5,
+"active": true,
+"closed": false,
+"marketSides": [
+{
+"description": "+3.50",
+"long": true,
+"price": "0.9300",
+"quote": {
+"value": "0.9400",
+"currency": "USD"
+},
+"tradable": true
+},
+{
+"description": "-3.50",
+"long": false,
+"price": "0.9400",
+"quote": {
+"value": "0.07",
+"currency": "USD"
+},
+"tradable": true
+}
+]
+},
+{
+"slug": "tsc-nhl-tb-stl-2026-12-13-p3-0pt5",
+"question": "Will TBL vs STL have more than 0.5 goals in the third period?",
+"marketType": "totals",
+"sportsMarketType": "hockey_team_third_period_total",
+"line": 0.5,
+"active": true,
+"closed": false,
+"marketSides": [
+{
+"description": "Over",
+"long": true,
+"price": "0.8900",
+"quote": {
+"value": "0.9400",
+"currency": "USD"
+},
+"tradable": true
+},
+{
+"description": "Under",
+"long": false,
+"price": "0.9400",
+"quote": {
+"value": "0.11",
+"currency": "USD"
+},
+"tradable": true
+}
+]
+},
+{
+"slug": "asc-nhl-tb-stl-2026-12-13-p3-pos-1pt5",
+"question": "Will TBL Lightning cover +1.5 vs STL Blues in the third period of TBL vs STL?",
+"marketType": "spreads",
+"sportsMarketType": "hockey_team_third_period_spread",
+"line": 1.5,
+"active": true,
+"closed": false,
+"marketSides": [
+{
+"description": "+1.50",
+"long": true,
+"price": "0.9000",
+"quote": {
+"value": "0.9100",
+"currency": "USD"
+},
+"tradable": true
+},
+{
+"description": "-1.50",
+"long": false,
+"price": "0.9100",
+"quote": {
+"value": "0.1",
+"currency": "USD"
+},
+"tradable": true
+}
+]
+},
+{
+"slug": "tsc-nhl-tb-stl-2026-12-13-3pt5",
+"question": "Will the total in TBL vs STL be more than 3.5?",
+"marketType": "totals",
+"sportsMarketType": "hockey_team_full_game_total",
+"line": 3.5,
+"active": true,
+"closed": false,
+"marketSides": [
+{
+"description": "Over",
+"long": true,
+"price": "0.8500",
+"quote": {
+"value": "0.8700",
+"currency": "USD"
+},
+"tradable": true
+},
+{
+"description": "Under",
+"long": false,
+"price": "0.8700",
+"quote": {
+"value": "0.15",
+"currency": "USD"
+},
+"tradable": true
+}
+]
+},
+{
+"slug": "tsc-nhl-tb-stl-2026-12-13-p1-0pt5",
+"question": "Will TBL vs STL have more than 0.5 goals in the first period?",
+"marketType": "totals",
+"sportsMarketType": "hockey_team_first_period_total",
+"line": 0.5,
+"active": true,
+"closed": false,
+"marketSides": [
+{
+"description": "Over",
+"long": true,
+"price": "0.8400",
+"quote": {
+"value": "0.8600",
+"currency": "USD"
+},
+"tradable": true
+},
+{
+"description": "Under",
+"long": false,
+"price": "0.8600",
+"quote": {
+"value": "0.16",
+"currency": "USD"
+},
+"tradable": true
+}
+]
+},
+{
+"slug": "asc-nhl-tb-stl-2026-12-13-pos-2pt5",
+"question": "Will the TBL Lightning cover 2.5 vs the STL Blues in TBL vs STL?",
+"marketType": "spreads",
+"sportsMarketType": "hockey_team_full_game_spread",
+"line": 2.5,
+"active": true,
+"closed": false,
+"marketSides": [
+{
+"description": "+2.50",
+"long": true,
+"price": "0.8400",
+"quote": {
+"value": "0.8500",
+"currency": "USD"
+},
+"tradable": true
+},
+{
+"description": "-2.50",
+"long": false,
+"price": "0.8500",
+"quote": {
+"value": "0.16",
+"currency": "USD"
+},
+"tradable": true
+}
+]
+},
+{
+"slug": "tsc-nhl-tb-stl-2026-12-13-4pt5",
+"question": "Will the total in TBL vs STL be more than 4.5?",
+"marketType": "totals",
+"sportsMarketType": "hockey_team_full_game_total",
+"line": 4.5,
+"active": true,
+"closed": false,
+"marketSides": [
+{
+"description": "Over",
+"long": true,
+"price": "0.7800",
+"quote": {
+"value": "0.8000",
+"currency": "USD"
+},
+"tradable": true
+},
+{
+"description": "Under",
+"long": false,
+"price": "0.8000",
+"quote": {
+"value": "0.22",
+"currency": "USD"
+},
+"tradable": true
+}
+]
+},
+{
+"slug": "asc-nhl-tb-stl-2026-12-13-pos-1pt5",
+"question": "Will the TBL Lightning cover 1.5 vs the STL Blues in TBL vs STL?",
+"marketType": "spreads",
+"sportsMarketType": "hockey_team_full_game_spread",
+"line": 1.5,
+"active": true,
+"closed": false,
+"marketSides": [
+{
+"description": "+1.50",
+"long": true,
+"price": "0.7400",
+"quote": {
+"value": "0.7500",
+"currency": "USD"
+},
+"tradable": true
+},
+{
+"description": "-1.50",
+"long": false,
+"price": "0.7500",
+"quote": {
+"value": "0.26",
+"currency": "USD"
+},
+"tradable": true
+}
+]
+},
+{
+"slug": "tsc-nhl-tb-stl-2026-12-13-p3-1pt5",
+"question": "Will TBL vs STL have more than 1.5 goals in the third period?",
+"marketType": "totals",
+"sportsMarketType": "hockey_team_third_period_total",
+"line": 1.5,
+"active": true,
+"closed": false,
+"marketSides": [
+{
+"description": "Over",
+"long": true,
+"price": "0.6200",
+"quote": {
+"value": "0.7000",
+"currency": "USD"
+},
+"tradable": true
+},
+{
+"description": "Under",
+"long": false,
+"price": "0.7000",
+"quote": {
+"value": "0.38",
+"currency": "USD"
+},
+"tradable": true
+}
+]
+},
+{
+"slug": "tsc-nhl-tb-stl-2026-12-13-p2-1pt5",
+"question": "Will TBL vs STL have more than 1.5 goals in the second period?",
+"marketType": "totals",
+"sportsMarketType": "hockey_team_second_period_total",
+"line": 1.5,
+"active": true,
+"closed": false,
+"marketSides": [
+{
+"description": "Over",
+"long": true,
+"price": "0.5600",
+"quote": {
+"value": "0.6400",
+"currency": "USD"
+},
+"tradable": true
+},
+{
+"description": "Under",
+"long": false,
+"price": "0.6400",
+"quote": {
+"value": "0.44",
+"currency": "USD"
+},
+"tradable": true
+}
+]
+},
+{
+"slug": "tsc-nhl-tb-stl-2026-12-13-5pt5",
+"question": "Will the total in TBL vs STL be more than 5.5?",
+"marketType": "totals",
+"sportsMarketType": "hockey_team_full_game_total",
+"line": 5.5,
+"active": true,
+"closed": false,
+"marketSides": [
+{
+"description": "Over",
+"long": true,
+"price": "0.5600",
+"quote": {
+"value": "0.5700",
+"currency": "USD"
+},
+"tradable": true
+},
+{
+"description": "Under",
+"long": false,
+"price": "0.5700",
+"quote": {
+"value": "0.44",
+"currency": "USD"
+},
+"tradable": true
+}
+]
+},
+{
+"slug": "tsc-nhl-tb-stl-2026-12-13-p1-1pt5",
+"question": "Will TBL vs STL have more than 1.5 goals in the first period?",
+"marketType": "totals",
+"sportsMarketType": "hockey_team_first_period_total",
+"line": 1.5,
+"active": true,
+"closed": false,
+"marketSides": [
+{
+"description": "Over",
+"long": true,
+"price": "0.5300",
+"quote": {
+"value": "0.5600",
+"currency": "USD"
+},
+"tradable": true
+},
+{
+"description": "Under",
+"long": false,
+"price": "0.5600",
+"quote": {
+"value": "0.47",
+"currency": "USD"
+},
+"tradable": true
+}
+]
+},
+{
+"slug": "aec-nhl-tb-stl-2026-12-13",
+"question": "Who will win in the upcoming hockey event TBL Lightning vs STL Blues scheduled for December 14, 2026 at 1:00 AM UTC?",
+"marketType": "moneyline",
+"sportsMarketType": "hockey_team_full_game_winner",
+"line": null,
+"active": true,
+"closed": false,
+"marketSides": [
+{
+"description": "Lightning",
+"long": true,
+"price": "0.5300",
+"quote": {
+"value": "0.5400",
+"currency": "USD"
+},
+"tradable": true
+},
+{
+"description": "Blues",
+"long": false,
+"price": "0.5400",
+"quote": {
+"value": "0.47",
+"currency": "USD"
+},
+"tradable": true
+}
+]
+},
+{
+"slug": "tsc-nhl-tb-stl-2026-12-13-6pt5",
+"question": "Will the total in TBL vs STL be more than 6.5?",
+"marketType": "totals",
+"sportsMarketType": "hockey_team_full_game_total",
+"line": 6.5,
+"active": true,
+"closed": false,
+"marketSides": [
+{
+"description": "Over",
+"long": true,
+"price": "0.4500",
+"quote": {
+"value": "0.4600",
+"currency": "USD"
+},
+"tradable": true
+},
+{
+"description": "Under",
+"long": false,
+"price": "0.4600",
+"quote": {
+"value": "0.55",
+"currency": "USD"
+},
+"tradable": true
+}
+]
+},
+{
+"slug": "tsc-nhl-tb-stl-2026-12-13-p3-2pt5",
+"question": "Will TBL vs STL have more than 2.5 goals in the third period?",
+"marketType": "totals",
+"sportsMarketType": "hockey_team_third_period_total",
+"line": 2.5,
+"active": true,
+"closed": false,
+"marketSides": [
+{
+"description": "Over",
+"long": true,
+"price": "0.3400",
+"quote": {
+"value": "0.4200",
+"currency": "USD"
+},
+"tradable": true
+},
+{
+"description": "Under",
+"long": false,
+"price": "0.4200",
+"quote": {
+"value": "0.66",
+"currency": "USD"
+},
+"tradable": true
+}
+]
+},
+{
+"slug": "tsc-nhl-tb-stl-2026-12-13-p2-2pt5",
+"question": "Will TBL vs STL have more than 2.5 goals in the second period?",
+"marketType": "totals",
+"sportsMarketType": "hockey_team_second_period_total",
+"line": 2.5,
+"active": true,
+"closed": false,
+"marketSides": [
+{
+"description": "Over",
+"long": true,
+"price": "0.2900",
+"quote": {
+"value": "0.3700",
+"currency": "USD"
+},
+"tradable": true
+},
+{
+"description": "Under",
+"long": false,
+"price": "0.3700",
+"quote": {
+"value": "0.71",
+"currency": "USD"
+},
+"tradable": true
+}
+]
+},
+{
+"slug": "asc-nhl-tb-stl-2026-12-13-neg-1pt5",
+"question": "Will the TBL Lightning cover -1.5 vs the STL Blues in TBL vs STL?",
+"marketType": "spreads",
+"sportsMarketType": "hockey_team_full_game_spread",
+"line": -1.5,
+"active": true,
+"closed": false,
+"marketSides": [
+{
+"description": "-1.50",
+"long": true,
+"price": "0.3200",
+"quote": {
+"value": "0.3300",
+"currency": "USD"
+},
+"tradable": true
+},
+{
+"description": "+1.50",
+"long": false,
+"price": "0.3300",
+"quote": {
+"value": "0.68",
+"currency": "USD"
+},
+"tradable": true
+}
+]
+},
+{
+"slug": "tsc-nhl-tb-stl-2026-12-13-p3-3pt5",
+"question": "Will TBL vs STL have more than 3.5 goals in the third period?",
+"marketType": "totals",
+"sportsMarketType": "hockey_team_third_period_total",
+"line": 3.5,
+"active": true,
+"closed": false,
+"marketSides": [
+{
+"description": "Over",
+"long": true,
+"price": "0.0400",
+"quote": {
+"value": "0.3000",
+"currency": "USD"
+},
+"tradable": true
+},
+{
+"description": "Under",
+"long": false,
+"price": "0.3000",
+"quote": {
+"value": "0.96",
+"currency": "USD"
+},
+"tradable": true
+}
+]
+},
+{
+"slug": "tsc-nhl-tb-stl-2026-12-13-p1-2pt5",
+"question": "Will TBL vs STL have more than 2.5 goals in the first period?",
+"marketType": "totals",
+"sportsMarketType": "hockey_team_first_period_total",
+"line": 2.5,
+"active": true,
+"closed": false,
+"marketSides": [
+{
+"description": "Over",
+"long": true,
+"price": "0.2500",
+"quote": {
+"value": "0.2800",
+"currency": "USD"
+},
+"tradable": true
+},
+{
+"description": "Under",
+"long": false,
+"price": "0.2800",
+"quote": {
+"value": "0.75",
+"currency": "USD"
+},
+"tradable": true
+}
+]
+},
+{
+"slug": "tsc-nhl-tb-stl-2026-12-13-7pt5",
+"question": "Will the total in TBL vs STL be more than 7.5?",
+"marketType": "totals",
+"sportsMarketType": "hockey_team_full_game_total",
+"line": 7.5,
+"active": true,
+"closed": false,
+"marketSides": [
+{
+"description": "Over",
+"long": true,
+"price": "0.2500",
+"quote": {
+"value": "0.2600",
+"currency": "USD"
+},
+"tradable": true
+},
+{
+"description": "Under",
+"long": false,
+"price": "0.2600",
+"quote": {
+"value": "0.75",
+"currency": "USD"
+},
+"tradable": true
+}
+]
+},
+{
+"slug": "tsc-nhl-tb-stl-2026-12-13-p2-3pt5",
+"question": "Will TBL vs STL have more than 3.5 goals in the second period?",
+"marketType": "totals",
+"sportsMarketType": "hockey_team_second_period_total",
+"line": 3.5,
+"active": true,
+"closed": false,
+"marketSides": [
+{
+"description": "Over",
+"long": true,
+"price": "0.0100",
+"quote": {
+"value": "0.2600",
+"currency": "USD"
+},
+"tradable": true
+},
+{
+"description": "Under",
+"long": false,
+"price": "0.2600",
+"quote": {
+"value": "0.99",
+"currency": "USD"
+},
+"tradable": true
+}
+]
+},
+{
+"slug": "asc-nhl-tb-stl-2026-12-13-neg-2pt5",
+"question": "Will the TBL Lightning cover -2.5 vs the STL Blues in TBL vs STL?",
+"marketType": "spreads",
+"sportsMarketType": "hockey_team_full_game_spread",
+"line": -2.5,
+"active": true,
+"closed": false,
+"marketSides": [
+{
+"description": "-2.50",
+"long": true,
+"price": "0.2200",
+"quote": {
+"value": "0.2300",
+"currency": "USD"
+},
+"tradable": true
+},
+{
+"description": "+2.50",
+"long": false,
+"price": "0.2300",
+"quote": {
+"value": "0.78",
+"currency": "USD"
+},
+"tradable": true
+}
+]
+},
+{
+"slug": "asc-nhl-tb-stl-2026-12-13-p3-neg-1pt5",
+"question": "Will TBL Lightning cover -1.5 vs STL Blues in the third period of TBL vs STL?",
+"marketType": "spreads",
+"sportsMarketType": "hockey_team_third_period_spread",
+"line": -1.5,
+"active": true,
+"closed": false,
+"marketSides": [
+{
+"description": "-1.50",
+"long": true,
+"price": "0.2000",
+"quote": {
+"value": "0.2100",
+"currency": "USD"
+},
+"tradable": true
+},
+{
+"description": "+1.50",
+"long": false,
+"price": "0.2100",
+"quote": {
+"value": "0.8",
+"currency": "USD"
+},
+"tradable": true
+}
+]
+},
+{
+"slug": "tsc-nhl-tb-stl-2026-12-13-8pt5",
+"question": "Will the total in TBL vs STL be more than 8.5?",
+"marketType": "totals",
+"sportsMarketType": "hockey_team_full_game_total",
+"line": 8.5,
+"active": true,
+"closed": false,
+"marketSides": [
+{
+"description": "Over",
+"long": true,
+"price": "0.1700",
+"quote": {
+"value": "0.1800",
+"currency": "USD"
+},
+"tradable": true
+},
+{
+"description": "Under",
+"long": false,
+"price": "0.1800",
+"quote": {
+"value": "0.83",
+"currency": "USD"
+},
+"tradable": true
+}
+]
+},
+{
+"slug": "asc-nhl-tb-stl-2026-12-13-p2-neg-1pt5",
+"question": "Will TBL Lightning cover -1.5 vs STL Blues in the second period of TBL vs STL?",
+"marketType": "spreads",
+"sportsMarketType": "hockey_team_second_period_spread",
+"line": -1.5,
+"active": true,
+"closed": false,
+"marketSides": [
+{
+"description": "-1.50",
+"long": true,
+"price": "0.1000",
+"quote": {
+"value": "0.1700",
+"currency": "USD"
+},
+"tradable": true
+},
+{
+"description": "+1.50",
+"long": false,
+"price": "0.1700",
+"quote": {
+"value": "0.9",
+"currency": "USD"
+},
+"tradable": true
+}
+]
+},
+{
+"slug": "asc-nhl-tb-stl-2026-12-13-p1-neg-1pt5",
+"question": "Will TBL Lightning cover -1.5 vs STL Blues in the first period of TBL vs STL?",
+"marketType": "spreads",
+"sportsMarketType": "hockey_team_first_period_spread",
+"line": -1.5,
+"active": true,
+"closed": false,
+"marketSides": [
+{
+"description": "-1.50",
+"long": true,
+"price": "0.0600",
+"quote": {
+"value": "0.1300",
+"currency": "USD"
+},
+"tradable": true
+},
+{
+"description": "+1.50",
+"long": false,
+"price": "0.1300",
+"quote": {
+"value": "0.94",
+"currency": "USD"
+},
+"tradable": true
+}
+]
+},
+{
+"slug": "tsc-nhl-tb-stl-2026-12-13-p1-3pt5",
+"question": "Will TBL vs STL have more than 3.5 goals in the first period?",
+"marketType": "totals",
+"sportsMarketType": "hockey_team_first_period_total",
+"line": 3.5,
+"active": true,
+"closed": false,
+"marketSides": [
+{
+"description": "Over",
+"long": true,
+"price": "0.1000",
+"quote": {
+"value": "0.1300",
+"currency": "USD"
+},
+"tradable": true
+},
+{
+"description": "Under",
+"long": false,
+"price": "0.1300",
+"quote": {
+"value": "0.9",
+"currency": "USD"
+},
+"tradable": true
+}
+]
+},
+{
+"slug": "asc-nhl-tb-stl-2026-12-13-neg-3pt5",
+"question": "Will the TBL Lightning cover -3.5 vs the STL Blues in TBL vs STL?",
+"marketType": "spreads",
+"sportsMarketType": "hockey_team_full_game_spread",
+"line": -3.5,
+"active": true,
+"closed": false,
+"marketSides": [
+{
+"description": "-3.50",
+"long": true,
+"price": "0.1100",
+"quote": {
+"value": "0.1200",
+"currency": "USD"
+},
+"tradable": true
+},
+{
+"description": "+3.50",
+"long": false,
+"price": "0.1200",
+"quote": {
+"value": "0.89",
+"currency": "USD"
+},
+"tradable": true
+}
+]
+},
+{
+"slug": "tsc-nhl-tb-stl-2026-12-13-9pt5",
+"question": "Will the total in TBL vs STL be more than 9.5?",
+"marketType": "totals",
+"sportsMarketType": "hockey_team_full_game_total",
+"line": 9.5,
+"active": true,
+"closed": false,
+"marketSides": [
+{
+"description": "Over",
+"long": true,
+"price": "0.0600",
+"quote": {
+"value": "0.0800",
+"currency": "USD"
+},
+"tradable": true
+},
+{
+"description": "Under",
+"long": false,
+"price": "0.0800",
+"quote": {
+"value": "0.94",
+"currency": "USD"
+},
+"tradable": true
+}
+]
+}
+]

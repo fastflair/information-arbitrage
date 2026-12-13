@@ -132,6 +132,7 @@ export function buildState(ctx: Ctx) {
       const open = (db.raw.prepare("SELECT token_id, entry FROM poly_bets WHERE status = 'open'").all() as Array<{ token_id: string; entry: number }>).map((r) => ({ tokenId: r.token_id, price: r.entry }));
       try { return researchView(ctx, [...(b?.list ?? []), ...(b?.watch?.list ?? []), ...open]); } catch { return null; }
     })(),
+    polyBetSkips: db.kvGet<Record<string, { why: string; at: string }>>('polybets:skips') ?? {},
     polyBest: (() => { const b = db.kvGet<{ list: Array<{ slug: string; title: string }>; watch?: { list: Array<{ slug: string; title: string }> } }>('polybest'); const u = <T extends { slug: string; title: string }>(x: T) => ({ ...x, url: usLink(db, x.slug, x.title).url });
       return b ? { ...b, list: b.list.map(u), watch: b.watch ? { ...b.watch, list: b.watch.list.map(u) } : null } : null; })(),
     whales: { signals: liveSignals.filter((s) => s.source === 'whale').slice(0, 10), trades: whaleTrades, watchlist: watchlist.slice(0, 40).map((w) => ({ wallet: w.wallet, name: w.name, rank: w.rank, tags: w.tags, pnl: w.pnl, winRate: w.stats?.winRate ?? null, edge: w.stats?.edge ?? null, resolved: w.stats?.closed ?? null, expected: w.stats?.expectedWinRate ?? w.stats?.avgEntry ?? null, z: w.stats?.z ?? null, qualified: (w.stats as { qualified?: boolean } | null)?.qualified ?? false, edgeLow: w.stats?.edgeLow ?? null, recentTrades: w.recentTrades ?? null })) },

@@ -19,7 +19,7 @@ import { currentPrice, dailyHistory, todayBar, type Bar } from '../data/prices.t
 import type { Highlight } from './highlights.ts';
 import { isNewInsider } from '../data/sec.ts';
 import { DEFAULT_RULES, sma3hLiveOk, computeIndicators, describeEntry, describeExit, entryFilter, stepDay, type Candidate, type PortState, type Position, type Quote, type Rules } from '../strategy.ts';
-import { sendTelegram } from '../lib/telegram.ts';
+import { sendTelegramQueued } from '../lib/telegram.ts';
 
 export const picksRules = (ctx: Ctx): Rules => {
   const p = ctx.cfg.picks ?? {};
@@ -204,15 +204,17 @@ export async function runPicks(ctx: Ctx, highlights: Highlight[], at = new Date(
   for (const c of fresh)
     db.raw.prepare('INSERT INTO buy_signals (ticker, day0, session, at, price, score, setup, why, bought) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
       .run(c.ticker, watch[c.ticker]?.day0 ?? session, session, now, quote(c.ticker)?.close ?? null, c.score, c.setup, c.why ?? null, boughtSet.has(c.ticker) ? 1 : 0);
-  if (fresh.length || closed.length) {
+  // Telegram: only what the paper portfolio does (its buys and sells); signals it skips (slots full, cooldown) stay on the dashboard.
+  if (opened.length || closed.length) {
     const spyRet = kv.startSpy && spy ? ` (SPY ${pct(spy / kv.startSpy - 1)})` : '';
     const byT = new Map(buys.map((h) => [h.ticker, h])), boughtNow = new Map(opened.map((p) => [p.ticker, p]));
     const usdTxt = (b: Highlight['buys'][number]) => (b.usdMin ? ` $${b.usdMin >= 1e6 ? `${(b.usdMin / 1e6).toFixed(1)}M` : `${Math.round(b.usdMin / 1e3)}K`}${b.usdMax && b.usdMax !== b.usdMin ? `–${b.usdMax >= 1e6 ? `${(b.usdMax / 1e6).toFixed(1)}M` : `${Math.round(b.usdMax / 1e3)}K`}` : ''}` : '');
-    const shown = fresh.slice(0, 12), lines: string[] = [];
-    if (fresh.length) {
-      lines.push(`🟢 BUY SIGNAL · ${fresh.length} stock${fresh.length > 1 ? 's' : ''} met the entry rule (${describeEntry(r.entry)})`);
+    const byC = new Map(candidates.map((c) => [c.ticker, c]));
+    const shown = opened.map((p) => byC.get(p.ticker) ?? { ticker: p.ticker, score: p.score, setup: p.setup, why: p.why }), lines: string[] = [];
+    if (opened.length) {
+      lines.push(`🟢 BUY · ${opened.length} stock${opened.length > 1 ? 's' : ''} bought by the paper portfolio (${describeEntry(r.entry)})`);
       for (const c of shown) {
-        const h = byT.get(c.ticker), p = boughtNow.get(c.ticker), px = quote(c.ticker)?.close ?? h?.shape.last;
+        const h = byT.get(c.ticker), p = boughtNow.get(c.ticker), px = p?.entryPrice ?? quote(c.ticker)?.close ?? h?.shape.last;
         lines.push('', `$${c.ticker}${h ? ` ${h.company}` : ''} · ${px ? `$${px.toFixed(2)}` : ''} · rank ${c.score} ${c.setup}${watch[c.ticker] ? ` · a buy candidate since ${watch[c.ticker].day0}` : ''}`);
         if (h) {
           const who = (x: Highlight['buys'][number]) => { const names = x.actor.split(' & '), role = (x.role ?? '').split(' / ')[0];
@@ -220,13 +222,12 @@ export async function runPicks(ctx: Ctx, highlights: Highlight[], at = new Date(
           const b = h.buys.slice(0, 2).map((x) => x.source === 'fda' ? `FDA clearance${x.role ? ` (${x.role})` : ''} ${x.date}` : `${who(x)} bought${usdTxt(x)} ${x.date}${x.filed ? `, filed ${x.filed}` : ''}`);
           lines.push(`  Why: ${b.join(' · ')}${h.buys.length > 2 ? ` · +${h.buys.length - 2} more` : ''}`);
         }
-        lines.push(`  Paper portfolio: ${p ? `BOUGHT at $${p.entryPrice.toFixed(2)} (${Math.round((p.cost / value) * 100)}%)` : st.positions.length >= r.maxPositions ? `not bought (${r.maxPositions}/${r.maxPositions} slots full)` : 'not bought (re-buy cooldown or no cash)'}`);
+        if (p) lines.push(`  Paper portfolio: BOUGHT at $${p.entryPrice.toFixed(2)} (${Math.round((p.cost / value) * 100)}% of the portfolio)`);
       }
-      if (fresh.length > shown.length) lines.push('', `…and ${fresh.length - shown.length} more: ${fresh.slice(shown.length).map((c) => c.ticker).join(',')}`);
     }
     if (closed.length) lines.push(...(lines.length ? [''] : []), ...closed.map((c) => `🔴 SELL $${c.ticker} at $${c.exitPrice.toFixed(2)} · ${pct(c.ret)} in ${c.days} trading days · ${c.reason}`));
     lines.push('', `📈 Paper portfolio ${pct(value / kv.start - 1)} since ${kv.startDay}${spyRet} · open (${st.positions.length}/${r.maxPositions}): ${st.positions.map((p) => p.ticker).join(',') || '—'}`);
-    await sendTelegram(ctx, lines.join('\n'));
+    await sendTelegramQueued(ctx, `picks:${now}`, lines.join('\n'));
     db.emit('picks', { opened: opened.map((p) => p.ticker), closed: closed.map((c) => c.ticker), signals: fresh.map((c) => c.ticker) });
   }
   log(`picks: ${st.positions.length}/${r.maxPositions} open, ${opened.length} bought, ${closed.length} sold, value ${pct(value / kv.start - 1)}${clock.open ? '' : ' (market closed: marks only)'}`);
@@ -242,7 +243,7 @@ export async function notePickSale(ctx: Ctx, ticker: string, note: { date: strin
   ctx.db.raw.prepare('UPDATE picks SET notes = ? WHERE id = ?').run(JSON.stringify(notes), row.id);
   if (note.plan) return; // pre-scheduled 10b5-1 sales are routine: noted on the pick (dashboard), not pushed
   const usd = note.usd >= 1e6 ? `$${(note.usd / 1e6).toFixed(2)}M` : `$${Math.round(note.usd / 1e3)}K`;
-  await sendTelegram(ctx, `⚠️ INSIDER SALE in open pick $${ticker}: ${note.who} sold ${usd} on ${note.date}\nPick ${pct((row.last_price ?? row.entry_price) / row.entry_price - 1)} since entry. Not an automatic sell.\nFiling: ${note.link}`);
+  await sendTelegramQueued(ctx, `picks:sale:${ticker}:${note.date}`, `⚠️ INSIDER SALE in open pick $${ticker}: ${note.who} sold ${usd} on ${note.date}\nPick ${pct((row.last_price ?? row.entry_price) / row.entry_price - 1)} since entry. Not an automatic sell.\nFiling: ${note.link}`);
 }
 
 export const openPickTickers = (ctx: Ctx): Set<string> =>

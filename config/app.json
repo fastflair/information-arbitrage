@@ -301,8 +301,8 @@
   },
   "picks": {
     "enabled": true,
-    "maxPositions": 10,
-    "positionPct": 10,
+    "maxPositions": 20,
+    "positionPct": 5,
     "costBps": 10,
     "cooldownDays": 10,
     "entry": {

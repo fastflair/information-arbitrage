@@ -336,7 +336,7 @@
 
   <!-- Recommended buys: paper portfolio -->
   <section class="card span-12">
-    <h2>Recommended buys · paper portfolio <span class="sub" id="pkSub">top buy candidates, bought into 10 slots and sold by a backtested rule</span><span id="pkTools"></span></h2>
+    <h2>Recommended buys · paper portfolio <span class="sub" id="pkSub">top buy candidates, bought into 20 slots and sold by a backtested rule</span><span id="pkTools"></span></h2>
     <div class="pk-warn" id="pkWarn"></div>
     <div class="pk-top">
       <div><div class="pk-kpis" id="pkKpis"></div><div class="pk-charts" id="pkCharts"></div></div>
@@ -1439,7 +1439,7 @@ function renderPolyBest(s) {
   if (!b.list.length) return $('polyBest').replaceChildren(el('div', { class: 'empty' }, `No open, unhedged bet of $1,000+ on a market that hasn’t started or ended, at a price still near their entry (${fmt(b.checked)} positions checked).`));
   const pts = (v) => `${v >= 0 ? '+' : '−'}${(Math.abs(v * 100) < 10 ? Math.abs(v * 100).toFixed(1) : Math.abs(Math.round(v * 100)))}`;
   const ends = (d) => { if (!d) return '—'; const ms = Date.parse(d) - Date.now(); return ms <= 0 ? 'today' : ms < 86_400_000 ? 'within 24 h' : `in ${Math.round(ms / 86_400_000)} d`; };
-  const RS = s.polyResearch?.byToken ?? {}, vetoOf = (x) => RS[x.tokenId]?.verdict?.veto;
+  const RS = s.polyResearch?.byToken ?? {}, SK = s.polyBetSkips ?? {}, vetoOf = (x) => RS[x.tokenId]?.verdict?.veto ?? SK[x.tokenId]?.why;
   const minEdge = b.minEdgeLeft ?? 0, buys = b.list.filter((x) => x.edgeLeft >= minEdge && !vetoOf(x)), late = b.list.filter((x) => x.edgeLeft < minEdge), vetoed = b.list.filter((x) => x.edgeLeft >= minEdge && vetoOf(x));
   const [top, ...rest] = buys;
   const wallets = (x) => x.wallets.map((w, i) => [i ? ', ' : '', el('span', { class: 'wname', role: 'button', tabindex: 0, onclick: (e) => { e.stopPropagation(); openWallet(w.wallet); } }, w.name.slice(0, 18)), clvGate ? ` (copy CLV +${(w.clvPts ?? 0).toFixed(2)} pts, ${usd(w.usd)})` : ` (skill ${w.z.toFixed(1)}, ${usd(w.usd)})`]);
@@ -1450,7 +1450,7 @@ function renderPolyBest(s) {
         el('td', { class: 'num' }, x.price.toFixed(3)), el('td', { class: 'num' }, x.avgEntry.toFixed(3)), el('td', { class: 'num' }, usd(x.usd)),
         el('td', { class: `num ${x.edgeLeft >= 0 ? 'pnl-pos' : 'pnl-neg'}` }, pts(x.edgeLeft)), el('td', {}, researchCell(RS[x.tokenId])),
         el('td', { class: 'mute' }, ends(x.endDate)), el('td', {}, ...wallets(x)))))));
-  const vetoBlock = vetoed.length ? [el('div', { class: 'mute', style: 'font-size:12px;margin-top:6px' }, `Skipped by the research check (no BUY): ${vetoed.map((x) => `${x.title} — ${x.outcome}: ${vetoOf(x)}`).join('; ')}.`), table(vetoed, true)] : [];
+  const vetoBlock = vetoed.length ? [el('div', { class: 'mute', style: 'font-size:12px;margin-top:6px' }, `Skipped (no BUY): ${vetoed.map((x) => `${x.title} — ${x.outcome}: ${vetoOf(x)}`).join('; ')}.`), table(vetoed, true)] : [];
   const lateBlock = [...vetoBlock, ...(late.length ? [el('div', { class: 'mute', style: 'font-size:12px;margin-top:6px' }, `${late.length} more bet${late.length > 1 ? 's' : ''} held by qualifying wallets ${late.length > 1 ? 'are' : 'is'} too late to copy (the price is already past the edge): see Potential Polymarket bets below.`)] : [])];
   if (!top) return $('polyBest').replaceChildren(
     el('div', { class: 'empty' }, `Nothing to buy right now. A bet needs ${pts(minEdge)} pts of edge left (no BUY alert below that); ${fmt(b.checked)} positions checked.`), ...lateBlock);
