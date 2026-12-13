@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { sellReason, shouldOpen, TRACK_DEFAULTS } from '../src/bots/polyBets.ts';
+import { sellPlanLine, sellReason, shouldOpen, TRACK_DEFAULTS } from '../src/bots/polyBets.ts';
 
 const bet = { target: 0.52, wallets: [{ wallet: 'w', name: 'w', z: 4.5, shares: 76_000 }] };
 
@@ -24,4 +24,10 @@ test('open: enough edge left, not already open, not just closed, under the cap',
   assert.equal(shouldOpen(item, new Set(['t']), new Set(), 1, TRACK_DEFAULTS), false);
   assert.equal(shouldOpen(item, new Set(), new Set(['t']), 0, TRACK_DEFAULTS), false);
   assert.equal(shouldOpen(item, new Set(), new Set(), 10, TRACK_DEFAULTS), false);
+});
+
+test('sell plan text matches the sell rules in force', () => {
+  assert.match(sellPlanLine({ ...TRACK_DEFAULTS, takeProfit: false }, 0.602), /^Sell plan: SELL alert if the skilled wallet sells 50%\+ .*hold to the result/);
+  assert.doesNotMatch(sellPlanLine({ ...TRACK_DEFAULTS, takeProfit: false }, 0.602), /0\.602/);
+  assert.match(sellPlanLine(TRACK_DEFAULTS, 0.602), /reaches 0\.602 \(take profit\)/);
 });

@@ -57,6 +57,14 @@ export function sellReason(b: Pick<PolyBet, 'target' | 'wallets'>, price: number
   return null;
 }
 
+/** Pure: the BUY message's sell plan, matching the rules sellReason applies. */
+export function sellPlanLine(t: Pick<Track, 'walletExitPct' | 'takeProfit'>, target: number): string {
+  const exit = `the skilled wallet${''} sells ${Math.round(t.walletExitPct * 100)}%+ of its shares`;
+  return t.takeProfit
+    ? `Sell plan: SELL alert when the price reaches ${target.toFixed(3)} (take profit) or ${exit}; otherwise hold to the result.`
+    : `Sell plan: SELL alert if ${exit}; otherwise hold to the result (a RESULT alert follows when it settles).`;
+}
+
 /** Pure: should a Best-trade item open a bet? */
 export function shouldOpen(item: Pick<BestBet, 'edgeLeft' | 'tokenId'>, open: Set<string>, recentlyClosed: Set<string>, openCount: number, t: Pick<Track, 'minEdgeLeft' | 'maxOpen'>): boolean {
   return item.edgeLeft >= t.minEdgeLeft && !open.has(item.tokenId) && !recentlyClosed.has(item.tokenId) && openCount < t.maxOpen;
@@ -80,9 +88,31 @@ async function netShares(wallet: string, conditionId: string, tokenId: string): 
 const link = (ctx: Ctx, b: Pick<PolyBet, 'eventSlug' | 'title'>) => usLink(ctx.db, b.eventSlug, b.title).url;
 const names = (b: Pick<PolyBet, 'wallets'>) => b.wallets.map((w) => `${w.name} (skill ${w.z.toFixed(1)})`).join(', ');
 
+type Outbox = Array<{ id: string; text: string; tries: number; first: string }>;
+const OUTBOX = 'polybets:outbox';
+
+/** Resend Telegram alerts that failed (network error or refusal), oldest first, for up to ~2 hours. */
+async function flushOutbox(ctx: Ctx) {
+  const box = ctx.db.kvGet<Outbox>(OUTBOX) ?? [];
+  if (!box.length || !telegramOn(ctx)) return;
+  const keep: Outbox = [];
+  for (const m of box) {
+    const ok = await sendTelegram(ctx, m.text).catch(() => false);
+    if (ok) ctx.log(`polybets: resent ${m.id} to Telegram`);
+    else if (m.tries + 1 < 120) keep.push({ ...m, tries: m.tries + 1 });
+    else ctx.log(`polybets: gave up resending ${m.id} after ${m.tries + 1} tries`);
+  }
+  ctx.db.kvSet(OUTBOX, keep);
+}
+
 async function alert(ctx: Ctx, kind: 'buy' | 'sell' | 'result', b: PolyBet, text: string) {
   const tg = b.notify && telegramOn(ctx);
-  const ok = tg ? await sendTelegram(ctx, text) : false;
+  const ok = tg ? await sendTelegram(ctx, text).catch((e) => { ctx.log(`telegram: ${(e as Error).message}`); return false; }) : false;
+  if (tg && !ok && kind !== 'buy') { // a missed SELL / RESULT matters: the bet is already closed here, so retry until it goes through
+    const box = ctx.db.kvGet<Outbox>(OUTBOX) ?? [];
+    box.push({ id: `polybet:${b.id}:${kind}`, text, tries: 0, first: new Date().toISOString() });
+    ctx.db.kvSet(OUTBOX, box);
+  }
   const body = b.notify ? text : `[paper · Telegram paused] ${text}`;
   ctx.db.emit('alert', { id: `polybet:${b.id}:${kind}`, source: 'polybet', score: 0, text: body, telegram: tg && ok });
   ctx.log(`polybets: ${kind.toUpperCase()} ${b.title} — ${b.outcome}${tg ? (ok ? ' (Telegram)' : ' (Telegram refused)') : ' (dashboard only)'}`);
@@ -102,7 +132,7 @@ export async function openBet(ctx: Ctx, item: BestBet, at = new Date().toISOStri
       `Held by ${names(b)} · $${Math.round(item.usd).toLocaleString()} in total`,
       ...howToBetLines(item.title, item.outcome, item.price),
       ...researchLines(research, item.price),
-      `Sell plan: take profit at ${target.toFixed(3)}, or when the wallet sells half its shares; else hold to the result.`,
+      sellPlanLine(opts(ctx), target),
       `Polymarket US: ${link(ctx, b)}`,
     ].join('\n'));
   }
@@ -135,6 +165,7 @@ export async function trackPolyBets(ctx: Ctx): Promise<{ opened: number; sold: n
   const t = opts(ctx);
   if (!t.enabled) return { opened: 0, sold: 0, resolved: 0 };
   let opened = 0, sold = 0, resolved = 0;
+  await flushOutbox(ctx);
 
   // 1. New recommendations → BUY.
   const best = ctx.db.kvGet<{ at: string; list: BestBet[] }>('polybest', 15 * 60_000);
@@ -175,12 +206,13 @@ export async function trackPolyBets(ctx: Ctx): Promise<{ opened: number; sold: n
     ctx.db.raw.prepare('UPDATE poly_bets SET last_price = COALESCE(?, last_price), last_at = ?, peak = MAX(COALESCE(peak, 0), COALESCE(?, 0)), held_pct = COALESCE(?, held_pct) WHERE id = ?')
       .run(price, now, price, heldShares === null || !opened0 ? null : Math.round((heldShares / opened0) * 100), b.id);
     const why = sellReason(b, price, heldShares, t);
-    if (!why || price === null) continue;
-    const c = close(ctx, b, price, why, now);
-    const live = phaseOf(st) !== 'live' ? ' (game / event under way)' : '';
+    const px = price ?? b.lastPrice;
+    if (!why || px === null) continue;
+    const c = close(ctx, b, px, why + (price === null ? ' (live price unavailable: last known price used)' : ''), now);
+    const live = phaseOf(st) === 'ended' ? ' (event over, result pending)' : '';
     await alert(ctx, 'sell', c, [`🔴 POLYMARKET SELL · ${b.title} — ${b.outcome}${live}`,
-      `Sell ${b.outcome} at about ${price.toFixed(3)} · entry ${b.entry.toFixed(3)} → ${pct(c.ret!)} per $1`,
-      `Why: ${why}`, howToSellLine(b.title, b.outcome, price), `Polymarket US: ${link(ctx, b)}`].join('\n'));
+      `Sell ${b.outcome} at about ${px.toFixed(3)} · entry ${b.entry.toFixed(3)} → ${pct(c.ret!)} per $1`,
+      `Why: ${c.exitReason}`, howToSellLine(b.title, b.outcome, px), `Polymarket US: ${link(ctx, b)}`].join('\n'));
     sold++;
   }
   return { opened, sold, resolved };
