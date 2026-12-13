@@ -14,6 +14,7 @@
  * Resolves: the market closes; the bet is settled at 1 (won) or 0 (lost) with a RESULT message.
  * Return = exit / entry − 1 per $1 staked, before fees.
  */
+import { howToBetLines, howToSellLine } from '../data/betGuide.ts';
 import type { Ctx } from '../context.ts';
 import { getJson } from '../lib/http.ts';
 import { sendTelegram, telegramOn } from '../lib/telegram.ts';
@@ -99,6 +100,7 @@ export async function openBet(ctx: Ctx, item: BestBet, at = new Date().toISOStri
       `🟢 POLYMARKET BUY · ${item.title} — ${item.outcome}`,
       `Buy ${item.outcome} at ${item.price.toFixed(3)} or better (skilled wallets paid ${item.avgEntry.toFixed(3)}; edge left +${(item.edgeLeft * 100).toFixed(1)} pts)`,
       `Held by ${names(b)} · $${Math.round(item.usd).toLocaleString()} in total`,
+      ...howToBetLines(item.title, item.outcome, item.price),
       ...researchLines(research, item.price),
       `Sell plan: take profit at ${target.toFixed(3)}, or when the wallet sells half its shares; else hold to the result.`,
       `Polymarket US: ${link(ctx, b)}`,
@@ -178,7 +180,7 @@ export async function trackPolyBets(ctx: Ctx): Promise<{ opened: number; sold: n
     const live = phaseOf(st) !== 'live' ? ' (game / event under way)' : '';
     await alert(ctx, 'sell', c, [`🔴 POLYMARKET SELL · ${b.title} — ${b.outcome}${live}`,
       `Sell ${b.outcome} at about ${price.toFixed(3)} · entry ${b.entry.toFixed(3)} → ${pct(c.ret!)} per $1`,
-      `Why: ${why}`, `Polymarket US: ${link(ctx, b)}`].join('\n'));
+      `Why: ${why}`, howToSellLine(b.title, b.outcome, price), `Polymarket US: ${link(ctx, b)}`].join('\n'));
     sold++;
   }
   return { opened, sold, resolved };
