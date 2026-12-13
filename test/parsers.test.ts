@@ -95,3 +95,10 @@ test('local LLM: PDF parts become text, scans return null, JSON replies are unwr
   assert.deepEqual(parseJsonReply('```json\n{"a":1}\n```'), { a: 1 });
   assert.deepEqual(parseJsonReply('Sure! {"transactions":[]} Hope this helps.'), { transactions: [] });
 });
+
+import { modelLabel } from '../src/lib/llm.ts';
+test('modelLabel: short names for local model ids', () => {
+  assert.equal(modelLabel('H:\\models\\Qwen4-abliterated-UD\\UD-IQ4_XS\\Qwen4-35B-A3B-abliterated-UD-IQ4_XS-00001-of-00002.gguf'), 'QWEN 4 35B');
+  assert.equal(modelLabel('/models/llama-3.1-8b-instruct.Q4_K_M.gguf'), 'LLAMA 3.1 8B');
+  assert.equal(modelLabel('mistral-small'), 'mistral-small');
+});

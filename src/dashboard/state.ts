@@ -116,7 +116,7 @@ export function buildState(ctx: Ctx) {
     header: {
       scanned24: (counters['form4:scanned'] ?? 0) + (counters['house:transactions'] ?? 0),
       signals24: last24.length, scored80: last24.filter((s) => !s.reasons.some((r: string) => r.startsWith('+0 not alerted')) && s.score >= (s.source === 'whale' ? cfg.whales.minScore ?? cfg.minScore : cfg.minScore)).length, alerts24: last24.filter((s) => s.alerted).length,
-      polyTrades: noise.poly.trades, watched: watchlist.length, llmTokens: db.tokensToday(), llmModel: ctx.llm.model,
+      polyTrades: noise.poly.trades, watched: watchlist.length, llmTokens: ctx.llm.local ? db.localTokensToday() : db.tokensToday(), llmOpenaiTokens: ctx.llm.local ? db.tokensToday() : 0, llmModel: ctx.llm.model,
       stream, telegram: !!(ctx.secrets.telegramToken && ctx.secrets.telegramChatId), sec: !!ctx.secrets.secUserAgent,
     },
     funnel: liveSignals, timeline, heat, noise, bots,

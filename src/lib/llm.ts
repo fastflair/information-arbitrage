@@ -88,13 +88,16 @@ export function createLlm(opts: { apiKey: string; model: string; db: DB; dailyTo
     if (!res.ok) throw new Error(`local LLM ${res.status}: ${body?.error?.message ?? body?.error ?? 'error'}`);
     const content = body?.choices?.[0]?.message?.content;
     if (!content) throw new Error(`local LLM returned no content (finish_reason ${body?.choices?.[0]?.finish_reason}).`);
+    const u = body.usage ?? {};
+    opts.db.addLocalTokens(u.total_tokens ?? ((u.prompt_tokens ?? 0) + (u.completion_tokens ?? 0)));
     if (body.choices[0].finish_reason === 'length') throw new Error(`local LLM reply cut off at ${maxTokens} tokens (input too long for one call)`);
     return parseJsonReply<T>(content);
   };
-  return {
+  const named = !!opts.localModel && opts.localModel.toLowerCase() !== 'local';
+  const api: Llm = {
     available: !!local || !!opts.apiKey,
     local: !!local,
-    model: local ? `${opts.localModel || 'local'} (local)` : opts.model,
+    model: local ? `local (${named ? modelLabel(opts.localModel!) : 'local'})` : opts.model,
     async json<T>(system: string, user: string | Part[], maxTokens = 4000, effort: 'none' | 'low' | 'medium' = 'low'): Promise<T> {
       if (!local) return openai<T>(system, user, maxTokens, effort);
       const text = pdfPartsToText(user);
@@ -105,6 +108,20 @@ export function createLlm(opts: { apiKey: string; model: string; db: DB; dailyTo
       return localCall<T>(system, text, maxTokens);
     },
   };
+  // No LLM_MODEL set: name the model from what the server has loaded (llama.cpp serves the GGUF path as its id).
+  if (local && !named) {
+    httpFetch(`${local}/models`, { timeoutMs: 10_000, retries: 1, headers: opts.localKey ? { authorization: `Bearer ${opts.localKey}` } : {} })
+      .then((r) => r.json()).then((j: any) => { const id = j?.data?.[0]?.id ?? j?.models?.[0]?.name; if (id) api.model = `local (${modelLabel(String(id))})`; })
+      .catch(() => { /* keep 'local' */ });
+  }
+  return api;
+}
+
+/** Pure: a short display name for a model id or GGUF path, e.g. '...\\Qwen4-35B-A3B-abliterated-UD-IQ4_XS-00001-of-00002.gguf' → 'QWEN 4 35B'. */
+export function modelLabel(id: string): string {
+  const base = id.split(/[\\/]/).pop()!.replace(/\.gguf$/i, '').replace(/-\d{5}-of-\d{5}$/i, '');
+  const m = /^([a-z]+)[-_ ]?(\d+(?:\.\d+)?)[-_ ]+(\d+(?:\.\d+)?)b\b/i.exec(base);
+  return m ? `${m[1].toUpperCase()} ${m[2]} ${m[3]}B` : base;
 }
 
 /** A PDF as a Chat Completions file part. */

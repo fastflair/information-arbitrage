@@ -1257,8 +1257,9 @@ function renderBacktest(s) {
 }
 function renderCosts(s) {
   $('costs').replaceChildren(el('table', {}, el('tbody', {}, s.costs.map((c) => el('tr', {}, el('td', {}, c.feed), el('td', { class: 'num' }, '$0'))),
-    el('tr', {}, el('td', {}, `LLM (${s.header.llmModel}) tokens today`), el('td', { class: 'num' }, fmt(s.header.llmTokens))))),
-    el('div', { style: 'color:var(--ink-3);font-size:11px;margin-top:8px' }, 'Only House PDFs and digest summaries use the LLM; scoring is rule-based.'));
+    el('tr', {}, el('td', {}, `LLM (${s.header.llmModel}) tokens today`), el('td', { class: 'num' }, fmt(s.header.llmTokens))),
+    s.header.llmOpenaiTokens ? el('tr', {}, el('td', {}, 'OpenAI fallback (scanned PDFs) tokens today'), el('td', { class: 'num' }, fmt(s.header.llmOpenaiTokens))) : null)),
+    el('div', { style: 'color:var(--ink-3);font-size:11px;margin-top:8px' }, 'All LLM calls are counted: House PDFs, digest and Telegram brief summaries, Polymarket research, FDA and stock research. Scoring is rule-based.'));
 }
 
 // ── wallet drawer: positions + trade history (Polymarket public Data API via /api/wallet) ─────────

@@ -65,6 +65,7 @@ export function openDb(dataDir: string, file = 'monitor.db') {
   for (const col of ['tags TEXT', 'stats TEXT', 'recent_trades INTEGER']) { try { db.exec(`ALTER TABLE watchlist ADD COLUMN ${col}`); } catch { /* exists */ } }
   // poly_bets.notify: 1 = this bet's alerts go to Telegram (its BUY did), 0 = dashboard only (opened while BUY alerts were paused).
   try { db.exec('ALTER TABLE poly_bets ADD COLUMN notify INTEGER NOT NULL DEFAULT 1'); } catch { /* exists */ }
+  try { db.exec('ALTER TABLE llm_usage ADD COLUMN local_tokens INTEGER NOT NULL DEFAULT 0'); } catch { /* exists */ }
   const now = () => new Date().toISOString();
 
   return {
@@ -125,7 +126,11 @@ export function openDb(dataDir: string, file = 'monitor.db') {
     bump(key: string, n = 1) { if (n) db.prepare('INSERT INTO counters (day, key, n) VALUES (?, ?, ?) ON CONFLICT(day, key) DO UPDATE SET n = n + excluded.n').run(now().slice(0, 10), key, n); },
     counters(sinceDay: string) { return db.prepare('SELECT key, SUM(n) n FROM counters WHERE day >= ? GROUP BY key').all(sinceDay) as Array<{ key: string; n: number }>; },
 
+    /** OpenAI tokens (count against the daily budget). */
     addTokens(tokens: number) { db.prepare('INSERT INTO llm_usage (day, tokens) VALUES (?, ?) ON CONFLICT(day) DO UPDATE SET tokens = tokens + excluded.tokens').run(now().slice(0, 10), tokens); },
     tokensToday: () => (db.prepare('SELECT tokens FROM llm_usage WHERE day = ?').get(now().slice(0, 10)) as { tokens: number } | undefined)?.tokens ?? 0,
+    /** Local-model tokens (free; tracked for the dashboard, no budget). */
+    addLocalTokens(tokens: number) { db.prepare('INSERT INTO llm_usage (day, tokens, local_tokens) VALUES (?, 0, ?) ON CONFLICT(day) DO UPDATE SET local_tokens = local_tokens + excluded.local_tokens').run(now().slice(0, 10), tokens); },
+    localTokensToday: () => (db.prepare('SELECT local_tokens FROM llm_usage WHERE day = ?').get(now().slice(0, 10)) as { local_tokens: number } | undefined)?.local_tokens ?? 0,
   };
 }
