@@ -25,7 +25,18 @@ import { cachedStatus, outcomeWon, phaseOf, refreshMarketStatus } from '../data/
 import { usLink } from '../data/polyUs.ts';
 import { researchItem, researchOpts, verdict, type Research } from './research.ts';
 
-export const TRACK_DEFAULTS = { enabled: true, telegramBuys: false, minEdgeLeft: 0.05, maxOpen: 10, reopenHours: 12, walletExitPct: 0.5, takeProfit: true };
+export const TRACK_DEFAULTS = { enabled: true, telegramBuys: false, minEdgeLeft: 0.05, maxOpen: 10, reopenHours: 12, walletExitPct: 0.5, takeProfit: true,
+  /** Polymarket US taker fee per share = feeCoef · p · (1 − p) (0.11 for accounts under $10K a month), plus half a 1¢ tick. */
+  feeCoef: 0.11, tickCost: 0.005,
+  /** true: bets with no edge left after the fee are tracked on paper only (no Telegram). Off: skilled-wallet BUYs alert as before, with the after-fee figure shown. */
+  feeGate: false,
+  /** true: all-or-nothing bets held to the result: no SELL alerts, only the WON/LOST RESULT. */
+  holdToResult: false };
+
+/** Pure: edge left after buying at `ask` on polymarket.us and paying its taker fee and tick cost. */
+export function netEdge(edgeLeft: number, comPrice: number, ask: number, t: Pick<Track, 'feeCoef' | 'tickCost'>): number {
+  return edgeLeft - (ask - comPrice) - t.feeCoef * ask * (1 - ask) - (ask === comPrice ? t.tickCost : 0);
+}
 type Track = typeof TRACK_DEFAULTS;
 
 export interface BetWallet { wallet: string; name: string; z: number; shares: number }
@@ -59,7 +70,8 @@ export function sellReason(b: Pick<PolyBet, 'target' | 'wallets'>, price: number
 }
 
 /** Pure: the BUY message's sell plan, matching the rules sellReason applies. */
-export function sellPlanLine(t: Pick<Track, 'walletExitPct' | 'takeProfit'>, target: number): string {
+export function sellPlanLine(t: Pick<Track, 'walletExitPct' | 'takeProfit' | 'holdToResult'>, target: number): string {
+  if (t.holdToResult) return 'Hold to the result: no early sell. A WON / LOST message follows when it settles.';
   const exit = `the skilled wallet${''} sells ${Math.round(t.walletExitPct * 100)}%+ of its shares`;
   return t.takeProfit
     ? `Sell plan: SELL alert when the price reaches ${target.toFixed(3)} (take profit) or ${exit}; otherwise hold to the result.`
@@ -175,12 +187,14 @@ export async function trackPolyBets(ctx: Ctx): Promise<{ opened: number; sold: n
       // Price check on polymarket.us, where followers bet: its ask (1¢ ticks) must still leave enough edge.
       const q = await usQuote(ctx.db, item.slug, item.title, item.outcome).catch((): UsQuote => ({ status: 'unchecked', why: 'polymarket.us check failed' }));
       if (q.status === 'missing') { skip(item, q.why); continue; }
-      if (q.status === 'ok') {
-        const usEdge = item.edgeLeft - (q.ask - item.price);
-        if (usEdge < t.minEdgeLeft) { skip(item, `polymarket.us ask ${(q.ask * 100).toFixed(0)}¢ leaves ${(usEdge * 100).toFixed(1)} pts of edge (needs ${(t.minEdgeLeft * 100).toFixed(1)})`); continue; }
-      }
-      delete skips[item.tokenId];
-      await openBet(ctx, item, undefined, false, undefined, research, q); open.add(item.tokenId); if (item.slug) games.add(item.slug); opened++;
+      // The polymarket.us ask must still leave the wallet's edge (before fees), as before.
+      if (q.status === 'ok' && item.edgeLeft - (q.ask - item.price) < t.minEdgeLeft) { skip(item, `polymarket.us ask ${(q.ask * 100).toFixed(0)}¢ leaves ${((item.edgeLeft - (q.ask - item.price)) * 100).toFixed(1)} pts of edge (needs ${(t.minEdgeLeft * 100).toFixed(1)})`); continue; }
+      // Optional fee gate (track.feeGate): edge after the polymarket.us taker fee; below it the bet is tracked on paper only.
+      const ask = q.status === 'ok' ? q.ask : item.price, net = netEdge(item.edgeLeft, item.price, ask, t);
+      const telegram = !t.feeGate || net >= t.minEdgeLeft;
+      if (telegram) delete skips[item.tokenId];
+      else skip(item, `paper only: ${(net * 100).toFixed(1)} pts after the polymarket.us price and fee at ${(ask * 100).toFixed(0)}¢ (needs ${(t.minEdgeLeft * 100).toFixed(1)})`);
+      await openBet(ctx, item, undefined, false, telegram ? undefined : false, research, q); open.add(item.tokenId); if (item.slug) games.add(item.slug); opened++;
     }
     for (const k of Object.keys(skips)) if (Date.now() - Date.parse(skips[k].at) > 24 * 3_600_000) delete skips[k];
     ctx.db.kvSet(SKIPS, skips);
@@ -206,7 +220,7 @@ export async function trackPolyBets(ctx: Ctx): Promise<{ opened: number; sold: n
     const now = new Date().toISOString();
     ctx.db.raw.prepare('UPDATE poly_bets SET last_price = COALESCE(?, last_price), last_at = ?, peak = MAX(COALESCE(peak, 0), COALESCE(?, 0)), held_pct = COALESCE(?, held_pct) WHERE id = ?')
       .run(price, now, price, heldShares === null || !opened0 ? null : Math.round((heldShares / opened0) * 100), b.id);
-    const why = sellReason(b, price, heldShares, t);
+    const why = t.holdToResult ? null : sellReason(b, price, heldShares, t);
     const px = price ?? b.lastPrice;
     if (!why || px === null) continue;
     const c = close(ctx, b, px, why + (price === null ? ' (live price unavailable: last known price used)' : ''), now);
@@ -228,7 +242,7 @@ export function polyBetsView(ctx: Ctx) {
   const closed = closedBets(ctx).map((b) => ({ ...b, url: link(ctx, b) }));
   const rets = closed.map((b) => b.ret ?? 0);
   return {
-    enabled: opts(ctx).enabled, telegramBuys: opts(ctx).telegramBuys, open, closed,
+    enabled: opts(ctx).enabled, telegramBuys: opts(ctx).telegramBuys, holdToResult: opts(ctx).holdToResult, open, closed,
     summary: { closed: closed.length, wins: rets.filter((r) => r > 0).length, avgRet: rets.length ? r3(rets.reduce((a, b) => a + b, 0) / rets.length) : null, totalRet: r3(rets.reduce((a, b) => a + b, 0)),
       openPnl: open.length ? r3(open.reduce((a, b) => a + (b.pnl ?? 0), 0)) : null },
   };

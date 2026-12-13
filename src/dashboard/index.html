@@ -1471,7 +1471,7 @@ function renderPolyBets(s) {
   if (!t) return;
   const sm = t.summary, pct = (v) => v == null ? '—' : `${v >= 0 ? '+' : '−'}${Math.abs(Math.round(v * 100))}%`, tone = (v) => v == null ? '' : v >= 0 ? 'pnl-pos' : 'pnl-neg';
   const kpi = (label, v, sub) => el('div', { class: 'pk-kpi' }, el('div', { class: 'l' }, label), el('div', { class: 'v' }, v), sub ? el('div', { class: 's' }, sub) : null);
-  $('ptSub').textContent = t.enabled ? `opened at each BUY alert · closed at the SELL alert or the result · ${s.header.telegram ? 'alerts go to Telegram' : 'Telegram not set up: alerts print to the log'} · per $1 staked, before fees` : 'tracker off (whales.best.track.enabled)';
+  $('ptSub').textContent = t.enabled ? `opened at each BUY alert · ${t.holdToResult ? 'held to the result (all or nothing, no early sell)' : 'closed at the SELL alert or the result'} · ${s.header.telegram ? 'alerts go to Telegram' : 'Telegram not set up: alerts print to the log'} · per $1 staked, before fees` : 'tracker off (whales.best.track.enabled)';
   $('ptKpis').replaceChildren(
     kpi('Open', String(t.open.length), t.open.length ? `avg ${pct(sm.openPnl / t.open.length)} now` : ''),
     kpi('Closed', String(sm.closed), sm.closed ? `${sm.wins} won · ${sm.closed - sm.wins} lost` : ''),

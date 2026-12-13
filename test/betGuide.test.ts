@@ -30,6 +30,6 @@ test('draw, map, moneyline, combo', () => {
 
 test('order and sell lines', () => {
   const l = howToBetLines('Oilers vs. Senators: O/U 6.5', 'Under', 0.595);
-  assert.match(l[2], /59\.5¢ or lower.*168 shares/);
+  assert.match(l[2], /up to 59\.5¢.*168 shares/);
   assert.match(howToSellLine('Oilers vs. Senators: O/U 6.5', 'Under', 0.62), /Under 6\.5 position.*62¢/);
 });

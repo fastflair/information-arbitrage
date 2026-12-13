@@ -101,7 +101,7 @@ export function howToBetLines(title: string, outcome: string, price: number): st
   return [
     `How to bet: ${g.find}`,
     `${g.wins} Each share pays $1 if it wins, $0 if not.`,
-    `Order: limit buy at ${c}¢ or lower (e.g. $100 ≈ ${shares} shares → $${shares} if it wins).`,
+    `Price: buy at up to ${c}¢ (e.g. $100 ≈ ${shares} shares → $${shares} if it wins, $0 if it loses).`,
   ];
 }
 
