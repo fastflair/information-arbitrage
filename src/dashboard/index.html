@@ -202,7 +202,7 @@
   <header class="top">
     <div class="brand"><span class="mark" aria-hidden="true"></span>FILINGS DESK <span style="color:var(--ink-3);font-weight:400;letter-spacing:0">insider &amp; whale monitor</span></div>
     <div class="chips" id="chips"></div>
-    <button class="copyt" id="copyTickers" disabled title="Copy the top 10 buy candidates as comma-separated tickers"><span class="l">Copy top 10 buys</span><span class="n" id="copyTickersPreview">loading…</span></button>
+    <button class="copyt" id="copyTickers" disabled title="Copy up to 10 stocks that pass the buy rule, as comma-separated tickers"><span class="l">Copy buys</span><span class="n" id="copyTickersPreview">loading…</span></button>
     <div class="clock" id="clock">--:--:--</div>
     <div class="kpis" id="kpis"></div>
   </header>
@@ -420,14 +420,13 @@ let STATE = null, SELECTED = null;
 const seenIds = new Map(); // id -> first-seen time, for fly-in animation
 
 // ── header ─────────────────────────────────────────────────────────────────────────────────────
-// Copy button: top 10 unique 'Buy candidate' tickers from Candidate rankings, in rank order, as UPBD,KOD,ETRA.
+// Copy button: up to 10 stocks that passed the whole picks buy rule at the last market-hours check, in rank order, as UPBD,KOD,ETRA.
 // Class shares use the dash form most apps expect (BRK.B → BRK-B).
 let COPY_TICKERS = '';
 function topBuyTickers(s, n = 10) {
   const out = [];
-  for (const h of s.highlights?.list ?? []) {
-    if (h.assessment !== 'buy' || !h.ticker) continue;
-    const t = String(h.ticker).trim().toUpperCase().replace(/\.(?=[A-Z]$)/, '-');
+  for (const raw of s.picks?.passing?.tickers ?? []) {
+    const t = String(raw).trim().toUpperCase().replace(/\.(?=[A-Z]$)/, '-');
     if (!out.includes(t)) out.push(t);
     if (out.length >= n) break;
   }
@@ -437,8 +436,10 @@ function renderCopyTickers(s) {
   const list = topBuyTickers(s), btn = $('copyTickers');
   COPY_TICKERS = list.join(',');
   btn.disabled = !list.length;
-  $('copyTickersPreview').textContent = list.length ? COPY_TICKERS : 'no buy candidates yet';
-  btn.title = list.length ? `Copy ${list.length} buy candidate${list.length === 1 ? '' : 's'}: ${COPY_TICKERS}` : 'No buy candidates ranked yet';
+  const P = s.picks?.passing, asOf = P ? `as of ${new Date(P.at).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}` : '';
+  btn.querySelector('.l').textContent = list.length ? `Copy ${list.length} buy${list.length === 1 ? '' : 's'}` : 'Copy buys';
+  $('copyTickersPreview').textContent = list.length ? COPY_TICKERS : P ? 'none pass the buy rule' : 'fills at the next market-hours check';
+  btn.title = list.length ? `${list.length} stock${list.length === 1 ? '' : 's'} passing the whole buy rule (${asOf}): ${COPY_TICKERS}` : P ? `No stock passed the buy rule at the last check (${asOf})` : 'The list fills at the next market-hours check';
 }
 async function copyText(text) {
   try { await navigator.clipboard.writeText(text); return true; } catch {}
@@ -450,7 +451,7 @@ $('copyTickers').addEventListener('click', async () => {
   const btn = $('copyTickers'), label = btn.querySelector('.l'), ok = await copyText(COPY_TICKERS);
   label.textContent = ok ? '✓ Copied' : 'Copy failed: select the text'; btn.classList.toggle('ok', ok);
   if (!ok) { const r = document.createRange(); r.selectNodeContents($('copyTickersPreview')); getSelection().removeAllRanges(); getSelection().addRange(r); }
-  clearTimeout(btn._t); btn._t = setTimeout(() => { label.textContent = 'Copy top 10 buys'; btn.classList.remove('ok'); }, 1800);
+  clearTimeout(btn._t); btn._t = setTimeout(() => { label.textContent = `Copy ${COPY_TICKERS.split(',').length} buy${COPY_TICKERS.includes(',') ? 's' : ''}`; btn.classList.remove('ok'); }, 1800);
 });
 function renderHeader(s) {
   renderCopyTickers(s);

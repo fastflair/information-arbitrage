@@ -93,6 +93,22 @@ async function allowedEntries(candidates: Candidate[], buyNow: Set<string>, watc
   return entryFilter({ date: decision, candidates: candidates.filter((c) => buyNow.has(c.ticker)), buy: [...buyNow] }, n, start, anchor, e, (t) => quotes.get(t) ?? null, cal, n);
 }
 
+/** The buy-rule gates in order: entry rule (score, wait, volatility, ...), next-close timing, SMA3H. Rank order is kept. */
+export async function passingEntries(candidates: Candidate[], buys: Highlight[], watch: Watch, r: Rules, sessions: string[], today: string, quote: (t: string) => Quote | null, clockMinutes = Infinity): Promise<Candidate[]> {
+  candidates = await allowedEntries(candidates, new Set(buys.map((h) => h.ticker)), watch, r, sessions, today, (t) => quote(t)?.close ?? null);
+  if ((r.entry.timing ?? 'close') === 'nextClose' && clockMinutes < 15 * 60 + 30) return []; // 'next close': buy late in the session
+  if (r.entry.sma3h) {
+    const kept: Candidate[] = [];
+    for (const c of candidates.slice(0, r.maxPositions * 3)) {
+      const done = (await dailyHistory(c.ticker, new Date(Date.now() - 30 * 86_400_000).toISOString().slice(0, 10)).catch(() => [])).filter((b) => b.date < today);
+      const tb = await todayBar(c.ticker, today).catch(() => null);
+      if (tb && sma3hLiveOk(done, tb, r.entry.sma3h)) kept.push(c);
+    }
+    candidates = kept;
+  }
+  return candidates;
+}
+
 /** Drop buy-list stocks backed only by Form 4 buys from new insiders (see isNewInsider). House / Senate buys keep a stock in. */
 export async function dropNewInsiderOnly(ctx: Ctx, buys: Highlight[]): Promise<Highlight[]> {
   const out: Highlight[] = [];
@@ -146,18 +162,9 @@ export async function runPicks(ctx: Ctx, highlights: Highlight[], at = new Date(
   if (clock.open) for (const c of candidates.slice(0, r.maxPositions * 3)) if (!quotes.has(c.ticker)) quotes.set(c.ticker, await liveQuote(c.ticker, today, false));
   const quote = (t: string) => quotes.get(t) ?? null;
   if (clock.open) {
-    candidates = await allowedEntries(candidates, new Set(buys.map((h) => h.ticker)), watch, r, sessions, today, (t) => quote(t)?.close ?? null);
-    if ((r.entry.timing ?? 'close') === 'nextClose' && clock.minutes < 15 * 60 + 30) candidates = []; // 'next close': buy late in the session
-    // SMA3H gate (entry.sma3h): checked on today's session so far; a stock that fails now can pass at a later check today.
-    if (r.entry.sma3h) {
-      const kept: Candidate[] = [];
-      for (const c of candidates.slice(0, r.maxPositions * 3)) {
-        const done = (await dailyHistory(c.ticker, new Date(Date.now() - 30 * 86_400_000).toISOString().slice(0, 10)).catch(() => [])).filter((b) => b.date < today);
-        const tb = await todayBar(c.ticker, today).catch(() => null);
-        if (tb && sma3hLiveOk(done, tb, r.entry.sma3h)) kept.push(c);
-      }
-      candidates = kept;
-    }
+    candidates = await passingEntries(candidates, buys, watch, r, sessions, today, quote, clock.minutes);
+    // What the copy-tickers button offers: stocks that pass the whole buy rule at this check, in rank order.
+    db.kvSet('picks:passing', { at: now, session: today, tickers: candidates.map((c) => c.ticker) });
     for (const c of candidates.slice(0, r.maxPositions)) if (!quotes.has(c.ticker)) quotes.set(c.ticker, await liveQuote(c.ticker, today, false));
   }
 
@@ -261,6 +268,7 @@ export function picksView(ctx: Ctx) {
       open: open.length, maxPositions: r.maxPositions, closed: closed.length, winRate: closed.length ? wins / closed.length : null,
       avgClosed: closed.length ? avg(closed.map((p) => p.ret ?? 0)) : null, avgOpen: open.length ? avg(open.map((p) => p.gain)) : null,
     },
+    passing: db.kvGet<{ at: string; session: string; tickers: string[] }>('picks:passing') ?? null,
     signals: db.raw.prepare('SELECT ticker, day0, session, at, price, score, setup, bought FROM buy_signals ORDER BY at DESC LIMIT 100').all(),
     open, closed, nav: nav.map((n) => ({ d: n.day, v: n.value, spy: kv?.startSpy && n.spy ? (n.spy / kv.startSpy) * 100 : null })),
     backtest: bt ? { at: bt.generatedAt, start: bt.start, end: bt.end, chosen: bt.chosen, baselines: bt.baselines, curve: bt.curve, families: bt.families, cleanByHold: bt.cleanByHold, walkForward: bt.walkForward, top: (bt.top ?? []).slice(0, 5), combos: bt.combos, qualifying: bt.qualifying, exitReasons: bt.exitReasons } : null,
