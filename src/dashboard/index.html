@@ -1441,7 +1441,7 @@ function renderPolyBest(s) {
   const ends = (d) => { if (!d) return '—'; const ms = Date.parse(d) - Date.now(); return ms <= 0 ? 'today' : ms < 86_400_000 ? 'within 24 h' : `in ${Math.round(ms / 86_400_000)} d`; };
   const RS = s.polyResearch?.byToken ?? {}, SK = s.polyBetSkips ?? {}, vetoOf = (x) => RS[x.tokenId]?.verdict?.veto ?? SK[x.tokenId]?.why;
   const minEdge = b.minEdgeLeft ?? 0, buys = b.list.filter((x) => x.edgeLeft >= minEdge && !vetoOf(x)), late = b.list.filter((x) => x.edgeLeft < minEdge), vetoed = b.list.filter((x) => x.edgeLeft >= minEdge && vetoOf(x));
-  const [top, ...rest] = buys;
+  const [top, ...rest] = buys, ign = minEdge <= -1; // ignoreEntryPrice: the wallet's record is the edge, not the price it paid
   const wallets = (x) => x.wallets.map((w, i) => [i ? ', ' : '', el('span', { class: 'wname', role: 'button', tabindex: 0, onclick: (e) => { e.stopPropagation(); openWallet(w.wallet); } }, w.name.slice(0, 18)), clvGate ? ` (copy CLV +${(w.clvPts ?? 0).toFixed(2)} pts, ${usd(w.usd)})` : ` (skill ${w.z.toFixed(1)}, ${usd(w.usd)})`]);
   const table = (xs, muted) => el('div', { class: 'scroll', style: `max-height:220px${muted ? ';opacity:.7' : ''}` }, el('table', {},
       el('thead', {}, el('tr', {}, ['Market · outcome', 'Now', 'Their entry', 'Held', 'Edge left', 'Research', 'Ends', 'Wallets'].map((h, i) => el('th', { class: i >= 1 && i <= 4 ? 'num' : '' }, h)))),
@@ -1453,10 +1453,10 @@ function renderPolyBest(s) {
   const vetoBlock = vetoed.length ? [el('div', { class: 'mute', style: 'font-size:12px;margin-top:6px' }, `Skipped (no BUY): ${vetoed.map((x) => `${x.title} — ${x.outcome}: ${vetoOf(x)}`).join('; ')}.`), table(vetoed, true)] : [];
   const lateBlock = [...vetoBlock, ...(late.length ? [el('div', { class: 'mute', style: 'font-size:12px;margin-top:6px' }, `${late.length} more bet${late.length > 1 ? 's' : ''} held by qualifying wallets ${late.length > 1 ? 'are' : 'is'} too late to copy (the price is already past the edge): see Potential Polymarket bets below.`)] : [])];
   if (!top) return $('polyBest').replaceChildren(
-    el('div', { class: 'empty' }, `Nothing to buy right now. A bet needs ${pts(minEdge)} pts of edge left (no BUY alert below that); ${fmt(b.checked)} positions checked.`), ...lateBlock);
+    el('div', { class: 'empty' }, ign ? `Nothing to buy right now: no qualifying wallet holds a pre-game bet that passes the checks; ${fmt(b.checked)} positions checked.` : `Nothing to buy right now. A bet needs ${pts(minEdge)} pts of edge left (no BUY alert below that); ${fmt(b.checked)} positions checked.`), ...lateBlock);
   $('polyBest').replaceChildren(
     el('div', { style: 'display:flex;gap:18px;align-items:baseline;flex-wrap:wrap;margin-bottom:8px' },
-      el('div', { class: 'hero', style: 'color:var(--whale)' }, `${pts(top.edgeLeft)} pts`),
+      el('div', { class: 'hero', style: 'color:var(--whale)' }, ign ? `${Math.round(top.price * 100)}¢` : `${pts(top.edgeLeft)} pts`),
       el('div', {}, el('div', { style: 'font-weight:650;font-size:15px' }, marketLink(top.title, top.url, 90), ' — ', el('b', {}, top.outcome)),
         el('div', { style: 'margin:4px 0' }, el('a', { class: 'tog', style: 'text-decoration:none;display:inline-block', href: top.url, target: '_blank', rel: 'noopener noreferrer' }, 'Open on Polymarket US ↗')),
         el('div', { style: 'color:var(--ink-2);font-size:12px' }, `Buy ${top.outcome} at ${top.price.toFixed(3)} (they paid ${top.avgEntry.toFixed(3)}) · ${usd(top.usd)} held · ends ${ends(top.endDate)} · `, ...wallets(top)),

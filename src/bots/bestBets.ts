@@ -37,6 +37,14 @@ export interface Held { wallet: string; name: string; z: number; edge: number; c
 export const BEST_DEFAULTS = { minSkill: 2, minUsd: 1000, minPrice: 0.05, maxPrice: 0.92, maxDrift: 0.15, gate: 'clv' as 'clv' | 'settled', minClvT: 2.5, minClvMarkets: 30, clvMinSkill: 0, watchMinClvT: 1.5, watchMinClvMarkets: 10 };
 type Opts = typeof BEST_DEFAULTS;
 
+/** Pure: the team a position backs (lower-cased), or null when it backs no team (Over / Under, Draw, No, other Yes/No). */
+export function teamSide(title: string, outcome: string): string | null {
+  const o = outcome.trim().toLowerCase();
+  if (/^(over|under|draw|tie|no)$/.test(o)) return null;
+  if (o === 'yes') { const m = /^will (.+?) win\b/i.exec(title.trim()); return m ? m[1].toLowerCase() : null; }
+  return o;
+}
+
 /** Pure: drop hedged holdings, group the rest by outcome token, and rank. */
 export function rankBestBets(held: Held[], o: Opts, isLive: (p: Pos) => boolean): BestBet[] {
   // Hedge 1: a wallet holding more than one outcome of the same market.
@@ -68,6 +76,14 @@ export function rankBestBets(held: Held[], o: Opts, isLive: (p: Pos) => boolean)
   }
   // Skilled wallets on opposite sides of one market: no clear trade.
   for (const [tokenId, g] of groups) if (sidesByMarket.get(g.p.condition_id)!.size > 1) groups.delete(tokenId);
+  // Skilled wallets backing opposite teams anywhere in one game (e.g. one on Flyers to win, another on Panthers −1.5):
+  // no clear trade either, so every team-side bet on that game is dropped (totals are not a team side and stay).
+  const teamsByGame = new Map<string, Set<string>>();
+  for (const g of groups.values()) {
+    const team = teamSide(g.p.title, g.p.outcome), game = g.p.event_slug;
+    if (team && game) teamsByGame.set(game, (teamsByGame.get(game) ?? new Set()).add(team));
+  }
+  for (const [tokenId, g] of groups) if (g.p.event_slug && teamSide(g.p.title, g.p.outcome) && teamsByGame.get(g.p.event_slug)!.size > 1) groups.delete(tokenId);
   const r3 = (x: number) => Math.round(x * 1000) / 1000;
   return [...groups.values()].map(({ p, wallets }) => {
     const usd = wallets.reduce((s, w) => s + w.usd, 0);
@@ -132,7 +148,7 @@ export async function refreshBestBets(ctx: Ctx): Promise<BestBets> {
     const st = cachedStatus(ctx, p.condition_id);
     return st ? phaseOf(st) === 'live' : !p.end_date || p.end_date.slice(0, 10) >= today;
   };
-  const out: BestBets = { at: new Date().toISOString(), minSkill: o.gate === 'clv' ? o.clvMinSkill : o.minSkill, gate: o.gate, minEdgeLeft: (ctx.cfg.whales as { best?: { track?: { minEdgeLeft?: number } } }).best?.track?.minEdgeLeft ?? 0.05, minClvT: o.minClvT, minClvMarkets: o.minClvMarkets, clvAt: clv?.at ?? null,
+  const out: BestBets = { at: new Date().toISOString(), minSkill: o.gate === 'clv' ? o.clvMinSkill : o.minSkill, gate: o.gate, minEdgeLeft: (() => { const tr = (ctx.cfg.whales as { best?: { track?: { minEdgeLeft?: number; ignoreEntryPrice?: boolean } } }).best?.track; return tr?.ignoreEntryPrice ? -1 : tr?.minEdgeLeft ?? 0.05; })(), minClvT: o.minClvT, minClvMarkets: o.minClvMarkets, clvAt: clv?.at ?? null,
     skilled: skilled.map(({ wallet, name, z, clvT, clvPts, clvMarkets }) => ({ wallet, name, z, clvT, clvPts, clvMarkets })), list: rankBestBets(held, o, isLive).slice(0, 25), checked: held.length };
   const minEdge = out.minEdgeLeft ?? 0;
   out.watch = { minClvT: o.watchMinClvT, minClvMarkets: o.watchMinClvMarkets, wallets: near.map(({ wallet, name, z, clvT, clvPts, clvMarkets }) => ({ wallet, name, z, clvT, clvPts, clvMarkets })),

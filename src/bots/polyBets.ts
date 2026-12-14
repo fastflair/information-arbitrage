@@ -31,7 +31,9 @@ export const TRACK_DEFAULTS = { enabled: true, telegramBuys: false, minEdgeLeft:
   /** true: bets with no edge left after the fee are tracked on paper only (no Telegram). Off: skilled-wallet BUYs alert as before, with the after-fee figure shown. */
   feeGate: false,
   /** true: all-or-nothing bets held to the result: no SELL alerts, only the WON/LOST RESULT. */
-  holdToResult: false };
+  holdToResult: false,
+  /** true: the wallet's track record is the edge; a BUY is not blocked because the price rose since the wallet bought. */
+  ignoreEntryPrice: false };
 
 /** Pure: edge left after buying at `ask` on polymarket.us and paying its taker fee and tick cost. */
 export function netEdge(edgeLeft: number, comPrice: number, ask: number, t: Pick<Track, 'feeCoef' | 'tickCost'>): number {
@@ -124,8 +126,8 @@ export async function openBet(ctx: Ctx, item: BestBet, at = new Date().toISOStri
     await alert(ctx, 'buy', b, [
       `🟢 POLYMARKET BUY · ${item.title} — ${item.outcome}`,
       usAsk !== null
-        ? `Buy ${item.outcome} at ${(usAsk * 100).toFixed(0)}¢ or better on polymarket.us (polymarket.com ${item.price.toFixed(3)}; skilled wallets paid ${item.avgEntry.toFixed(3)}; edge left +${(edgeLeft * 100).toFixed(1)} pts)`
-        : `Buy ${item.outcome} at ${item.price.toFixed(3)} or better (skilled wallets paid ${item.avgEntry.toFixed(3)}; edge left +${(item.edgeLeft * 100).toFixed(1)} pts; polymarket.us price not checked: ${us?.status === 'unchecked' ? us.why : 'n/a'})`,
+        ? `Buy ${item.outcome} at ${(usAsk * 100).toFixed(0)}¢ or better on polymarket.us (polymarket.com ${item.price.toFixed(3)}; skilled wallets paid ${item.avgEntry.toFixed(3)}${edgeNote(opts(ctx), edgeLeft)})`
+        : `Buy ${item.outcome} at ${item.price.toFixed(3)} or better (skilled wallets paid ${item.avgEntry.toFixed(3)}${edgeNote(opts(ctx), item.edgeLeft)}; polymarket.us price not checked: ${us?.status === 'unchecked' ? us.why : 'n/a'})`,
       `Held by ${names(b)} · $${Math.round(item.usd).toLocaleString()} in total`,
       ...howToBetLines(item.title, item.outcome, entry),
       ...researchLines(research, item.price),
@@ -134,6 +136,11 @@ export async function openBet(ctx: Ctx, item: BestBet, at = new Date().toISOStri
     ].join('\n'));
   }
   return b;
+}
+
+/** Pure: the edge-left note in a BUY message (none when the entry price is ignored). */
+export function edgeNote(t: Pick<Track, 'ignoreEntryPrice'>, edgeLeft: number): string {
+  return t.ignoreEntryPrice ? '' : `; edge left ${edgeLeft >= 0 ? '+' : ''}${(edgeLeft * 100).toFixed(1)} pts`;
 }
 
 /** Pure: the research check as BUY-message lines. */
@@ -173,9 +180,14 @@ export async function trackPolyBets(ctx: Ctx): Promise<{ opened: number; sold: n
       skips[item.tokenId] = { why, at: new Date().toISOString() };
     };
     const recent = new Set((ctx.db.raw.prepare("SELECT token_id FROM poly_bets WHERE status = 'closed' AND closed_at >= ?").all(new Date(Date.now() - t.reopenHours * 3_600_000).toISOString()) as Array<{ token_id: string }>).map((r) => r.token_id));
-    // One bet per game: the strongest (most edge left) first; a game that already has an open bet gets no second one.
-    for (const item of [...best.list].sort((a, b) => b.edgeLeft - a.edgeLeft)) {
-      if (!shouldOpen(item, open, recent, open.size, t)) continue;
+    // ignoreEntryPrice: the wallet's track record is the edge; the price it paid vs now does not gate the BUY
+    // (the Best-trades list still drops bets that rose more than maxDrift since the wallet bought).
+    const gate = t.ignoreEntryPrice ? { ...t, minEdgeLeft: -Infinity } : t;
+    // One bet per game: the strongest first (best track record when the entry price is ignored, else most edge left);
+    // a game that already has an open bet gets no second one.
+    const order = t.ignoreEntryPrice ? (a: BestBet, b: BestBet) => b.skill - a.skill || b.usd - a.usd : (a: BestBet, b: BestBet) => b.edgeLeft - a.edgeLeft;
+    for (const item of [...best.list].sort(order)) {
+      if (!shouldOpen(item, open, recent, open.size, gate)) continue;
       if (item.slug && games.has(item.slug)) { skip(item, 'one bet per game: this game already has an open bet'); continue; }
       const ro = researchOpts(ctx);
       const research = ro.enabled ? await researchItem(ctx, item, { llm: true }).catch(() => null) : null;
@@ -188,7 +200,7 @@ export async function trackPolyBets(ctx: Ctx): Promise<{ opened: number; sold: n
       const q = await usQuote(ctx.db, item.slug, item.title, item.outcome).catch((): UsQuote => ({ status: 'unchecked', why: 'polymarket.us check failed' }));
       if (q.status === 'missing') { skip(item, q.why); continue; }
       // The polymarket.us ask must still leave the wallet's edge (before fees), as before.
-      if (q.status === 'ok' && item.edgeLeft - (q.ask - item.price) < t.minEdgeLeft) { skip(item, `polymarket.us ask ${(q.ask * 100).toFixed(0)}¢ leaves ${((item.edgeLeft - (q.ask - item.price)) * 100).toFixed(1)} pts of edge (needs ${(t.minEdgeLeft * 100).toFixed(1)})`); continue; }
+      if (q.status === 'ok' && !t.ignoreEntryPrice && item.edgeLeft - (q.ask - item.price) < t.minEdgeLeft) { skip(item, `polymarket.us ask ${(q.ask * 100).toFixed(0)}¢ leaves ${((item.edgeLeft - (q.ask - item.price)) * 100).toFixed(1)} pts of edge (needs ${(t.minEdgeLeft * 100).toFixed(1)})`); continue; }
       // Optional fee gate (track.feeGate): edge after the polymarket.us taker fee; below it the bet is tracked on paper only.
       const ask = q.status === 'ok' ? q.ask : item.price, net = netEdge(item.edgeLeft, item.price, ask, t);
       const telegram = !t.feeGate || net >= t.minEdgeLeft;

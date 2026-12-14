@@ -32,7 +32,7 @@ test('sell plan text matches the sell rules in force', () => {
   assert.match(sellPlanLine(TRACK_DEFAULTS, 0.602), /reaches 0\.602 \(take profit\)/);
 });
 
-import { netEdge } from '../src/bots/polyBets.ts';
+import { edgeNote, netEdge } from '../src/bots/polyBets.ts';
 test('net edge after the polymarket.us price and taker fee', () => {
   // 0.7 pts edge, US ask 1¢ above polymarket.com, fee 0.11·0.54·0.46 ≈ 2.73¢ → about −3.0 pts.
   assert.ok(Math.abs(netEdge(0.007, 0.53, 0.54, TRACK_DEFAULTS) - (0.007 - 0.01 - 0.11 * 0.54 * 0.46)) < 1e-9);
@@ -42,4 +42,9 @@ test('net edge after the polymarket.us price and taker fee', () => {
 
 test('hold to result: plan text says no early sell', () => {
   assert.match(sellPlanLine({ ...TRACK_DEFAULTS, holdToResult: true }, 0.6), /Hold to the result: no early sell/);
+});
+
+test('edgeNote: no edge-left text when the entry price is ignored', () => {
+  assert.equal(edgeNote({ ignoreEntryPrice: true }, -0.007), '');
+  assert.equal(edgeNote({ ignoreEntryPrice: false }, 0.007), '; edge left +0.7 pts');
 });
