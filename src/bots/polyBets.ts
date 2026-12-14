@@ -14,7 +14,7 @@
  * Resolves: the market closes; the bet is settled at 1 (won) or 0 (lost) with a RESULT message.
  * Return = exit / entry − 1 per $1 staked, before fees.
  */
-import { breakEven, walletRecordFor } from './walletRecord.ts';
+import { breakEven, walletEdge, walletRecordFor } from './walletRecord.ts';
 import { usQuote, type UsQuote } from '../data/polyUs.ts';
 import { howToBetLines, howToSellLine } from '../data/betGuide.ts';
 import type { Ctx } from '../context.ts';
@@ -134,7 +134,7 @@ export async function openBet(ctx: Ctx, item: BestBet, at = new Date().toISOStri
         ? `Buy ${item.outcome} at ${(usAsk * 100).toFixed(0)}¢ or better on polymarket.us (polymarket.com ${item.price.toFixed(3)}; skilled wallets paid ${item.avgEntry.toFixed(3)}${edgeNote(opts(ctx), edgeLeft)})`
         : `Buy ${item.outcome} at ${item.price.toFixed(3)} or better (skilled wallets paid ${item.avgEntry.toFixed(3)}${edgeNote(opts(ctx), item.edgeLeft)}; polymarket.us price not checked: ${us?.status === 'unchecked' ? us.why : 'n/a'})`,
       `Held by ${names(b)} · $${Math.round(item.usd).toLocaleString()} in total`,
-      ...(win ? [`Estimated win chance ${pc1(win.est)} (market ${pc1(item.price)} + wallet record ${pts1(win.record)}) vs break-even ${pc1(win.breakEven)} at this price`] : []),
+      ...(win ? [`Estimated win chance ${pc1(win.est)} (market ${pc1(item.price)} + skilled-wallet edge ${pts1(win.record)}) vs break-even ${pc1(win.breakEven)} at this price`] : []),
       ...howToBetLines(item.title, item.outcome, entry),
       ...researchLines(research, item.price),
       sellPlanLine(opts(ctx), target),
@@ -146,9 +146,9 @@ export async function openBet(ctx: Ctx, item: BestBet, at = new Date().toISOStri
 
 export interface WinCheck { est: number; breakEven: number; record: number; ask: number }
 const pc1 = (p: number) => `${(p * 100).toFixed(1)}%`, pts1 = (e: number) => `${e >= 0 ? '+' : '−'}${Math.abs(e * 100).toFixed(1)} pts`;
-/** Estimated win chance (price + the backing wallets' shrunk records, summed) vs break-even at `ask`. */
+/** Estimated win chance (price + each backing wallet's edge from its win record and copy CLV, summed) vs break-even at `ask`. */
 export function winCheck(ctx: Ctx, item: Pick<BestBet, 'price' | 'wallets'>, ask: number, t: Pick<Track, 'feeCoef' | 'recordPrior'>): WinCheck {
-  const record = item.wallets.reduce((s, w) => s + walletRecordFor(ctx, w.wallet, t.recordPrior).shrunk, 0);
+  const record = item.wallets.reduce((s, w) => s + walletEdge(walletRecordFor(ctx, w.wallet, t.recordPrior), w.clvPts, w.clvT, t.recordPrior), 0);
   return { est: Math.min(0.99, item.price + record), breakEven: breakEven(ask, t.feeCoef), record, ask };
 }
 
@@ -219,7 +219,7 @@ export async function trackPolyBets(ctx: Ctx): Promise<{ opened: number; sold: n
       let win: WinCheck | null = null;
       if (t.winCheck) {
         win = winCheck(ctx, item, q.status === 'ok' ? q.ask : item.price, t);
-        if (win.est <= win.breakEven) { skip(item, `estimated win chance ${pc1(win.est)} (market ${pc1(item.price)} + wallet record ${pts1(win.record)}) is below break-even ${pc1(win.breakEven)} at ${(win.ask * 100).toFixed(0)}¢`); continue; }
+        if (win.est <= win.breakEven) { skip(item, `estimated win chance ${pc1(win.est)} (market ${pc1(item.price)} + skilled-wallet edge ${pts1(win.record)}) is below break-even ${pc1(win.breakEven)} at ${(win.ask * 100).toFixed(0)}¢`); continue; }
       }
       // Optional fee gate (track.feeGate): edge after the polymarket.us taker fee; below it the bet is tracked on paper only.
       const ask = q.status === 'ok' ? q.ask : item.price, net = netEdge(item.edgeLeft, item.price, ask, t);

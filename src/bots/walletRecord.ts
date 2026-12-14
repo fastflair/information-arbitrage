@@ -22,6 +22,18 @@ export function walletRecord(bets: Array<{ price: number; won: boolean }>, prior
   return { n, wins, implied: r(implied / n), excess: r(excess), se: r(se), shrunk: r(shrunk) };
 }
 
+/**
+ * Pure: the wallet's edge from both measures of the same skill, each weighted by its precision (normal prior
+ * N(0, prior²); win record excess ± se; copy CLV clvPts ± clvPts / clvT, in points):
+ * edge = (excess / se² + clv / seClv²) / (1 / prior² + 1 / se² + 1 / seClv²). Either measure may be missing.
+ */
+export function walletEdge(rec: Pick<WalletRecord, 'n' | 'excess' | 'se'>, clvPts: number | null | undefined, clvT: number | null | undefined, prior = 0.03): number {
+  let num = 0, den = 1 / prior ** 2;
+  if (rec.n > 0 && rec.se > 0) { num += rec.excess / rec.se ** 2; den += 1 / rec.se ** 2; }
+  if (clvPts != null && clvT != null && clvT > 0 && clvPts > 0) { const x = clvPts / 100, se = x / clvT; num += x / se ** 2; den += 1 / se ** 2; }
+  return Math.round((num / den) * 10_000) / 10_000;
+}
+
 /** Pure: break-even win chance when buying at `ask` with the taker fee feeCoef · p · (1 − p) per share. */
 export function breakEven(ask: number, feeCoef: number): number {
   return ask + feeCoef * ask * (1 - ask);
