@@ -105,35 +105,43 @@ export function startDashboard(ctx: Ctx, port = ctx.cfg.dashboard?.port ?? 8788,
     }
   }).listen(port, host, () => ctx.log(`dashboard${publicOnly ? ' (public, read-only)' : ''}: http://${host === '0.0.0.0' ? 'localhost' : host}:${port}`));
   if (publicOnly) return; // the main instance does the background work
-  // Topic tags for the stocks/crypto panel: a few free Gamma lookups per minute, only for events not seen before.
-  let tagging = false;
-  // Then market status (open / ended / resolved), so finished Polymarket events leave the live panels.
-  const tag = async () => { if (tagging) return; tagging = true; try { await tagRecentMarkets(ctx); await refreshDashboardMarkets(ctx); } catch { /* next pass */ } finally { tagging = false; } };
+  // Each background loop skips a pass while its last one is still running. A request that never settles must not
+  // stop a loop for good (Dec 13: Best trades, the bet tracker and research all froze), so a pass is abandoned
+  // after `limitMs` and the next one runs.
+  const guarded = (name: string, limitMs: number, fn: () => Promise<unknown>, quiet = false) => {
+    let busy = false;
+    return async () => {
+      if (busy) return;
+      busy = true;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      try {
+        await Promise.race([fn(), new Promise<never>((_, rej) => { timer = setTimeout(() => rej(new Error(`pass still running after ${Math.round(limitMs / 60_000)} min: abandoned`)), limitMs); })]);
+      } catch (e) { if (!quiet || /abandoned/.test((e as Error).message)) ctx.log(`${name}: ${(e as Error).message}`); }
+      finally { clearTimeout(timer); busy = false; }
+    };
+  };
+  // Topic tags for the stocks/crypto panel, then market status (open / ended / resolved), so finished Polymarket events leave the live panels.
+  const tag = guarded('tags', 15 * 60_000, async () => { await tagRecentMarkets(ctx); await refreshDashboardMarkets(ctx); }, true);
   void tag(); setInterval(tag, 60_000).unref();
   // Polymarket US event index (links go to polymarket.us), every 30 minutes.
-  const usIndex = () => refreshUsIndex(ctx.db).catch(() => 0);
+  const usIndex = guarded('polyus index', 20 * 60_000, () => refreshUsIndex(ctx.db), true);
   void usIndex(); setInterval(usIndex, 30 * 60_000).unref();
   // Best Polymarket trades: skilled wallets' open positions, every 5 minutes.
-  let ranking = false;
-  const best = async () => { if (ranking) return; ranking = true; try { await refreshBestBets(ctx); } catch { /* next pass */ } finally { ranking = false; } };
+  const best = guarded('best trades', 10 * 60_000, () => refreshBestBets(ctx), true);
   setTimeout(best, 10_000).unref(); setInterval(best, 5 * 60_000).unref();
   // Copy closing-line value of every watched wallet (the Best trades gate), every 6 hours.
-  let scoring = false;
-  const clvPass = async () => { if (scoring) return; scoring = true; try { const r = await refreshCopyClv(ctx); ctx.log(`clv: ${Object.keys(r.wallets).length} wallets scored`); await best(); } catch (e) { ctx.log(`clv: ${(e as Error).message}`); } finally { scoring = false; } };
+  const clvPass = guarded('clv', 2 * 3_600_000, async () => { const r = await refreshCopyClv(ctx); ctx.log(`clv: ${Object.keys(r.wallets).length} wallets scored`); await best(); });
   setTimeout(clvPass, 2 * 60_000).unref(); setInterval(clvPass, 6 * 3_600_000).unref();
   // Telegram resend queue (failed BUY / SELL / RESULT messages), every minute.
-  const flush = () => flushTelegramOutbox(ctx).catch(() => undefined);
+  const flush = guarded('telegram outbox', 10 * 60_000, () => flushTelegramOutbox(ctx), true);
   setInterval(flush, 60_000).unref();
-  // Bet tracker: BUY alerts for new Best trades, SELL / RESULT alerts for open ones, every minute (game time included).
-  let tracking = false;
-  const track = async () => { if (tracking) return; tracking = true; try { await trackPolyBets(ctx); } catch (e) { ctx.log(`polybets: ${(e as Error).message}`); } finally { tracking = false; } };
+  // Bet tracker: BUY alerts for new Best trades, RESULT (and SELL) alerts for open ones, every minute (game time included).
+  const track = guarded('polybets', 15 * 60_000, () => trackPolyBets(ctx));
   setTimeout(track, 20_000).unref(); setInterval(track, 60_000).unref();
   // Research check (sportsbook odds + analyst) for Best trades, Potential bets and open bets, every 5 minutes.
-  let checking = false;
-  const check = async () => { if (checking) return; checking = true; try { const r = await researchPass(ctx); if (r.analyst || r.settled) ctx.log(`research: ${r.books} book checks, ${r.analyst} analyst reports, ${r.settled} settled`); } catch (e) { ctx.log(`research: ${(e as Error).message}`); } finally { checking = false; } };
+  const check = guarded('research', 30 * 60_000, async () => { const r = await researchPass(ctx); if (r.analyst || r.settled) ctx.log(`research: ${r.books} book checks, ${r.analyst} analyst reports, ${r.settled} settled`); });
   setTimeout(check, 45_000).unref(); setInterval(check, 5 * 60_000).unref();
   // FDA candidates: match stored clearances to listed companies and research two a minute in the background.
-  let researching = false;
-  const research = async () => { if (researching || !ctx.cfg.fda?.enabled) return; researching = true; try { await researchSome(ctx, 2); } catch { /* next pass */ } finally { researching = false; } };
+  const research = guarded('fda research', 30 * 60_000, async () => { if (ctx.cfg.fda?.enabled) await researchSome(ctx, 2); }, true);
   setTimeout(research, 5_000).unref(); setInterval(research, 60_000).unref();
 }

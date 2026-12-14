@@ -77,7 +77,7 @@ export function webSearch(q: string, n = 6, timelimit: 'd' | 'w' | 'm' = 'w'): P
   const py = findPython();
   if (!py) return Promise.resolve([]);
   return new Promise((resolve) => {
-    execFile(py, ['-I', SCRIPT, q, String(n), timelimit], { timeout: 60_000, maxBuffer: 2_000_000 }, (err, out) => {
+    execFile(py, ['-I', SCRIPT, q, String(n), timelimit], { timeout: 60_000, killSignal: 'SIGKILL', maxBuffer: 2_000_000 }, (err, out) => {
       if (err) return resolve([]);
       try { resolve(JSON.parse(String(out))); } catch { resolve([]); }
     });
