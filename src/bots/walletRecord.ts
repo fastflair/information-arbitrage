@@ -56,3 +56,24 @@ export function walletRecordFor(ctx: Ctx, wallet: string, prior = 0.03): WalletR
   cache.set(w, { at: Date.now(), rec });
   return rec;
 }
+
+/**
+ * Pure: the wallets' edge updated with our own BUYs' settled record (since the last rules change). The wallet edge is the
+ * prior mean (sd `prior`); the record's wins-above-the-prices-paid (± its binomial se) pulls it by precision:
+ * edge = (walletEdge / prior² + excess / se²) / (1 / prior² + 1 / se²). Our bets come from the same wallets' skill,
+ * so this combines the two measures rather than adding them.
+ */
+export function withOurRecord(walletEdgeSum: number, rec: Pick<WalletRecord, 'n' | 'excess' | 'se'> | null, prior = 0.03): number {
+  if (!rec || rec.n === 0 || rec.se <= 0) return walletEdgeSum;
+  const e = (walletEdgeSum / prior ** 2 + rec.excess / rec.se ** 2) / (1 / prior ** 2 + 1 / rec.se ** 2);
+  return Math.round(e * 10_000) / 10_000;
+}
+
+/** Our tracked BUYs opened since `since` and held to the result: win record against the entry prices. */
+export function ourRecordFor(ctx: Ctx, since: string, prior = 0.03): WalletRecord | null {
+  const t = Date.parse(since);
+  if (!since || Number.isNaN(t)) return null;
+  const rows = ctx.db.raw.prepare(`SELECT entry, exit_price FROM poly_bets WHERE status = 'closed' AND exit_reason LIKE 'resolved:%' AND opened_at >= ?`)
+    .all(new Date(t).toISOString()) as Array<{ entry: number; exit_price: number }>;
+  return walletRecord(rows.filter((r) => r.entry > 0 && r.entry < 1).map((r) => ({ price: r.entry, won: r.exit_price >= 0.5 })), prior);
+}
