@@ -278,3 +278,27 @@ export function picksView(ctx: Ctx) {
       greedy: { rule: lab.greedy?.rule, total: lab.greedy?.total, thirds: lab.greedy?.thirds }, holdout: lab.holdout ? { from: lab.holdout.from, to: lab.holdout.to, chosenOnTrain: lab.holdout.chosenOnTrain, chosen: lab.holdout.chosen, configured: lab.holdout.configured, never: lab.holdout.never, spy: lab.holdout.spy } : null } : null,
   };
 }
+
+/**
+ * GET /api/open-picks: the paper portfolio's open positions, for a trading platform to mirror (via stocksignal.cc's
+ * get-open-positions API). `weight` is the position's share of the portfolio's latest value, so a follower can size
+ * the same way; `tickers` is the plain list.
+ */
+export function openPicksApi(ctx: Ctx) {
+  const rows = ctx.db.raw.prepare("SELECT ticker, found_at, entry_date, entry_price, shares, last_price, last_at, setup FROM picks WHERE status = 'open' ORDER BY ticker").all() as unknown as Row[];
+  const nav = ctx.db.raw.prepare('SELECT value, cash, at FROM pick_nav ORDER BY day DESC LIMIT 1').get() as { value: number; cash: number; at: string } | undefined;
+  const values = rows.map((p) => p.shares * (p.last_price ?? p.entry_price));
+  const total = values.reduce((a, b) => a + b, 0) + (nav?.cash ?? 0);
+  const round = (x: number, d: number) => Number(x.toFixed(d));
+  const lastAt = rows.map((p) => p.last_at ?? '').sort().at(-1) || nav?.at || null;
+  return {
+    as_of: lastAt,
+    count: rows.length,
+    tickers: rows.map((p) => p.ticker),
+    positions: rows.map((p, i) => ({
+      ticker: p.ticker, bought_at: p.found_at, entry_date: p.entry_date, entry_price: p.entry_price,
+      last_price: p.last_price, last_at: p.last_at, gain_pct: round(((p.last_price ?? p.entry_price) / p.entry_price - 1) * 100, 2),
+      weight: total > 0 ? round(values[i] / total, 4) : null, setup: p.setup,
+    })),
+  };
+}
