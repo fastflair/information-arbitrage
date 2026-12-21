@@ -39,6 +39,7 @@ export function startWhaleStream(ctx: Ctx, onSignals: (s: Signal[]) => Promise<v
   const pending = new Set<string>();
   let flushTimer: NodeJS.Timeout | null = null;
   let ws: WebSocket | null = null, stopped = false, backoff = 1000, pingTimer: NodeJS.Timeout | null = null, received = 0;
+  let lastMsgAt = 0, connectStartedAt = 0;
   let connected = false, since = '', minuteSeen = 0, minuteWatched = 0, tradesPerMin = 0, unflushedSeen = 0, unflushedWatched = 0;
   const label = new Map<string, string>();
   const reloadLabels = () => { for (const w of loadWatchlist(db)) label.set(w.wallet, w.name || w.wallet.slice(0, 10)); };
@@ -81,16 +82,41 @@ export function startWhaleStream(ctx: Ctx, onSignals: (s: Signal[]) => Promise<v
     await onSignals([whaleSignal('fresh', `${id}:${t.ts}`, g, (w) => ({ name: w.slice(0, 10), rank: null }), { priorTrades: prior })]);
   }
 
+  // Watchdog: Node's WebSocket has no handshake timeout, so a connect attempt made while the network is down (e.g. at
+  // boot) can sit in CONNECTING forever without firing onclose — and reconnects only happen from onclose. Likewise a
+  // half-open socket can stay OPEN while delivering nothing. Either way, abandon the socket and reconnect.
+  const CONNECT_TIMEOUT = 120_000, SILENCE_TIMEOUT = 300_000;
+  const watchdog = setInterval(() => {
+    if (stopped || !ws) return;
+    const now = Date.now();
+    const stuck = ws.readyState === WebSocket.CONNECTING && now - connectStartedAt > CONNECT_TIMEOUT;
+    const silent = ws.readyState === WebSocket.OPEN && now - lastMsgAt > SILENCE_TIMEOUT;
+    if (!stuck && !silent) return;
+    log(`whales(stream): ${stuck ? `no connection after ${CONNECT_TIMEOUT / 1000}s` : `no data for ${SILENCE_TIMEOUT / 1000}s`}, reconnecting`);
+    abandon();
+    connect();
+  }, 10_000);
+
+  function abandon() {
+    const old = ws; ws = null; connected = false;
+    if (pingTimer) { clearInterval(pingTimer); pingTimer = null; }
+    if (!old) return;
+    old.onopen = old.onmessage = old.onclose = old.onerror = null;
+    try { old.close(); } catch { /* already closing */ }
+  }
+
   function connect() {
     if (stopped) return;
+    connectStartedAt = Date.now();
     ws = new WebSocket(RTDS);
     ws.onopen = () => {
-      backoff = 1000; connected = true; since = new Date().toISOString();
+      backoff = 1000; connected = true; since = new Date().toISOString(); lastMsgAt = Date.now();
       ws!.send(JSON.stringify({ action: 'subscribe', subscriptions: [{ topic: 'activity', type: 'trades' }] }));
       pingTimer = setInterval(() => { if (ws?.readyState === WebSocket.OPEN) ws.send('PING'); }, 5000);
       log(`whales(stream): connected, watching ${watched.size} wallets + fresh-wallet bets ≥ $${cfg.whales.fresh.minUsd.toLocaleString()}`);
     };
     ws.onmessage = (e) => {
+      lastMsgAt = Date.now();
       const s = String(e.data);
       if (!s.startsWith('{')) return;
       let m: { topic?: string; payload?: StreamTrade };
@@ -105,8 +131,8 @@ export function startWhaleStream(ctx: Ctx, onSignals: (s: Signal[]) => Promise<v
       } else if (freshCandidate(t, cfg.whales.fresh, cfg.whales.excludeSlugPrefixes)) void checkFresh(t);
     };
     ws.onclose = () => {
-      connected = false;
-      if (pingTimer) clearInterval(pingTimer);
+      connected = false; ws = null;
+      if (pingTimer) { clearInterval(pingTimer); pingTimer = null; }
       if (stopped) return;
       log(`whales(stream): disconnected after ${received} trades, reconnecting in ${backoff / 1000}s`);
       setTimeout(connect, backoff);
@@ -115,5 +141,5 @@ export function startWhaleStream(ctx: Ctx, onSignals: (s: Signal[]) => Promise<v
     ws.onerror = () => { /* onclose follows */ };
   }
   connect();
-  return { stop: () => { stopped = true; clearInterval(watchTimer); clearInterval(statusTimer); clearInterval(minuteTimer); if (pingTimer) clearInterval(pingTimer); ws?.close(); } };
+  return { stop: () => { stopped = true; clearInterval(watchdog); clearInterval(watchTimer); clearInterval(statusTimer); clearInterval(minuteTimer); if (pingTimer) clearInterval(pingTimer); ws?.close(); } };
 }
