@@ -72,6 +72,27 @@ test('health: a source with no successful poll in 3× its interval (min 60 min) 
   assert.equal(healthIssues(ctx, bots, t0 - 3_600_000, t0 + 61 * 60_000).length, 1);
 });
 
+test('health: the whale stream is flagged only after an hour-long outage, not a brief reconnect', () => {
+  const db = openDb(':memory:');
+  const ctx = { db, cfg: { whales: { enabled: true, realtime: true } } } as any;
+  const t0 = Date.parse('2026-12-08T12:00:00Z'), started = t0 - 5 * 3_600_000, iso = (t: number) => new Date(t).toISOString();
+  const status = (connected: boolean, at: number, downSince: string) => db.kvSet('stream:status', { connected, since: '', downSince, at: iso(at) });
+  status(false, t0, iso(t0 - 2_000)); // caught mid-reconnect
+  assert.equal(healthIssues(ctx, [], started, t0).length, 0);
+  status(false, t0, iso(t0 - 59 * 60_000));
+  assert.equal(healthIssues(ctx, [], started, t0).length, 0);
+  status(false, t0, iso(t0 - 61 * 60_000));
+  assert.equal(healthIssues(ctx, [], started, t0).length, 1);
+  status(true, t0, '');
+  assert.equal(healthIssues(ctx, [], started, t0).length, 0);
+  status(true, t0 - 30 * 60_000, ''); // stopped reporting 30 min ago
+  assert.equal(healthIssues(ctx, [], started, t0).length, 0);
+  status(true, t0 - 61 * 60_000, '');
+  assert.equal(healthIssues(ctx, [], started, t0).length, 1);
+  status(false, t0, iso(started - 3_600_000)); // outage stamped before this process started counts from start
+  assert.equal(healthIssues(ctx, [], t0 - 30 * 60_000, t0).length, 0);
+});
+
 test('market clock: regular hours in New York only, weekdays', () => {
   assert.equal(etClock(new Date('2026-12-08T15:00:00Z')).open, true);  // 10:00 ET Tue
   assert.equal(etClock(new Date('2026-12-08T14:00:00Z')).open, false); // 09:00 ET

@@ -40,6 +40,7 @@ export function startWhaleStream(ctx: Ctx, onSignals: (s: Signal[]) => Promise<v
   let flushTimer: NodeJS.Timeout | null = null;
   let ws: WebSocket | null = null, stopped = false, backoff = 1000, pingTimer: NodeJS.Timeout | null = null, received = 0;
   let lastMsgAt = 0, connectStartedAt = 0;
+  let downSince = new Date().toISOString(); // when the current outage began ('' while connected)
   let connected = false, since = '', minuteSeen = 0, minuteWatched = 0, tradesPerMin = 0, unflushedSeen = 0, unflushedWatched = 0;
   const label = new Map<string, string>();
   const reloadLabels = () => { for (const w of loadWatchlist(db)) label.set(w.wallet, w.name || w.wallet.slice(0, 10)); };
@@ -47,7 +48,7 @@ export function startWhaleStream(ctx: Ctx, onSignals: (s: Signal[]) => Promise<v
   // Heartbeat for the dashboard: status + trades/min, and counters flushed to SQLite every 10 s.
   const statusTimer = setInterval(() => {
     db.bump('poly:trades', unflushedSeen); db.bump('poly:watched', unflushedWatched); unflushedSeen = unflushedWatched = 0;
-    db.kvSet('stream:status', { connected, since, tradesPerMin, watched: watched.size, received, at: new Date().toISOString() });
+    db.kvSet('stream:status', { connected, since, downSince, tradesPerMin, watched: watched.size, received, at: new Date().toISOString() });
   }, 10_000);
   const minuteTimer = setInterval(() => { tradesPerMin = minuteSeen; minuteSeen = minuteWatched = 0; reloadLabels(); }, 60_000);
 
@@ -98,7 +99,7 @@ export function startWhaleStream(ctx: Ctx, onSignals: (s: Signal[]) => Promise<v
   }, 10_000);
 
   function abandon() {
-    const old = ws; ws = null; connected = false;
+    const old = ws; ws = null; connected = false; downSince ||= new Date().toISOString();
     if (pingTimer) { clearInterval(pingTimer); pingTimer = null; }
     if (!old) return;
     old.onopen = old.onmessage = old.onclose = old.onerror = null;
@@ -110,7 +111,7 @@ export function startWhaleStream(ctx: Ctx, onSignals: (s: Signal[]) => Promise<v
     connectStartedAt = Date.now();
     ws = new WebSocket(RTDS);
     ws.onopen = () => {
-      backoff = 1000; connected = true; since = new Date().toISOString(); lastMsgAt = Date.now();
+      backoff = 1000; connected = true; since = new Date().toISOString(); downSince = ''; lastMsgAt = Date.now();
       ws!.send(JSON.stringify({ action: 'subscribe', subscriptions: [{ topic: 'activity', type: 'trades' }] }));
       pingTimer = setInterval(() => { if (ws?.readyState === WebSocket.OPEN) ws.send('PING'); }, 5000);
       log(`whales(stream): connected, watching ${watched.size} wallets + fresh-wallet bets ≥ $${cfg.whales.fresh.minUsd.toLocaleString()}`);
@@ -131,7 +132,7 @@ export function startWhaleStream(ctx: Ctx, onSignals: (s: Signal[]) => Promise<v
       } else if (freshCandidate(t, cfg.whales.fresh, cfg.whales.excludeSlugPrefixes)) void checkFresh(t);
     };
     ws.onclose = () => {
-      connected = false; ws = null;
+      connected = false; ws = null; downSince ||= new Date().toISOString();
       if (pingTimer) { clearInterval(pingTimer); pingTimer = null; }
       if (stopped) return;
       log(`whales(stream): disconnected after ${received} trades, reconnecting in ${backoff / 1000}s`);

@@ -4,7 +4,8 @@
  *           buys and sells, the top 10 buy candidates as a copy-ready line and what changed in it, the last day's
  *           alerts (plus any held back for the digest), the alert track record, and open health problems.
  *   health  every 10 min: a source that has not completed a poll in max(3 × its interval, 60 min), or a whale stream
- *           down for 15+ min, gets one Telegram notice; another when it recovers.
+ *           down for 60+ min, gets one Telegram notice; another when it recovers. Brief stream reconnects (the
+ *           server drops it every couple of hours) never reach the hour, so they send nothing.
  */
 import type { Ctx } from '../context.ts';
 import { sendTelegram } from '../lib/telegram.ts';
@@ -17,6 +18,8 @@ const pp = (x: number | null | undefined) => (x === null || x === undefined ? 'n
 const localDay = () => new Date().toLocaleDateString('en-CA');
 
 // ── health ─────────────────────────────────────────────────────────────────────────────────────────────────────
+const STREAM_OUTAGE_MS = 60 * 60_000;
+
 export interface HealthIssue { key: string; text: string }
 
 export function healthIssues(ctx: Ctx, bots: Array<{ name: string; everyMs: number }>, startedAt: number, now = Date.now()): HealthIssue[] {
@@ -27,9 +30,13 @@ export function healthIssues(ctx: Ctx, bots: Array<{ name: string; everyMs: numb
     if (now - since > limit) out.push({ key: b.name, text: `${b.name} has not completed a poll since ${new Date(since).toLocaleString()}${last?.error ? ` (last error: ${last.error.slice(0, 120)})` : ''}` });
   }
   if (ctx.cfg.whales.enabled && ctx.cfg.whales.realtime) {
-    const s = ctx.db.kvGet<{ connected: boolean; at: string }>('stream:status');
-    if (now - startedAt > 15 * 60_000 && (!s || now - Date.parse(s.at) > 15 * 60_000 || !s.connected))
-      out.push({ key: 'stream', text: `Polymarket trade stream ${!s ? 'has never connected' : !s.connected ? 'is disconnected' : `last reported ${new Date(s.at).toLocaleString()}`} (10-min polling still runs as backup)` });
+    // Down since: the outage start the stream recorded, or its last status write if it stopped reporting (never
+    // earlier than this process's start). Alert only when the outage has lasted an hour.
+    const s = ctx.db.kvGet<{ connected: boolean; at: string; downSince?: string }>('stream:status');
+    const at = s ? Date.parse(s.at) : 0, stale = !s || now - at > 15 * 60_000;
+    const down = stale ? Math.max(at, startedAt) : s.connected ? null : Math.max(s.downSince ? Date.parse(s.downSince) : at, startedAt);
+    if (down !== null && now - down >= STREAM_OUTAGE_MS)
+      out.push({ key: 'stream', text: `Polymarket trade stream has been down since ${new Date(down).toLocaleString()} (10-min polling still runs as backup)` });
   }
   return out;
 }
