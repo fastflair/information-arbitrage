@@ -145,3 +145,17 @@ test('entry timing: next open fills at the following open; delay and pullback ga
   const q = (t: string) => ({ close: 100, ma20: null, ma50: null });
   assert.equal(entryFilter(days[0], 0, new Map([['AAA', 0]]), new Map([['AAA', 100]]), { minScore: 0, topN: 1 }, q, cal, 0).length, 1);
 });
+
+test('3-day average vs slower averages: buy filter (needs the history to exist) and cross-under sell', async () => {
+  const { computeIndicators, sma3AboveOk, exitReason } = await import('../src/strategy.ts');
+  const rising = Array.from({ length: 210 }, (_, i) => ({ date: `d${i}`, close: 100 + i, low: 100 + i }));
+  const x = computeIndicators(rising).at(-1)!;
+  assert.ok(Math.abs(x.sma200! - (100 + 209 - 99.5)) < 1e-9);
+  assert.ok(sma3AboveOk(x, 200) && sma3AboveOk(x, 'all') && sma3AboveOk(x, 10));
+  assert.equal(sma3AboveOk(computeIndicators(rising.slice(0, 150)).at(-1)!, 200), false); // no 200-day average yet
+  const fell = computeIndicators([...rising, ...[250, 240, 230, 220].map((c, i) => ({ date: `e${i}`, close: c, low: c }))]).at(-1)!;
+  assert.equal(sma3AboveOk(fell, 10), false);
+  const r = { stopPct: null, trailPct: null, takePct: null, maxHoldDays: null, trend: 'none' as const, onSignalLoss: false, sma3Under: 10 as const };
+  assert.match(exitReason({ entryPrice: 200, peak: 250 }, { close: 220, ma20: null, ma50: null, ind: fell }, 5, true, r)!, /under the 10-day average/);
+  assert.equal(exitReason({ entryPrice: 200, peak: 300 }, { close: 309, ma20: null, ma50: null, ind: x }, 5, true, r), null);
+});

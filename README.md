@@ -238,17 +238,15 @@ Paper only: nothing is ever traded.
 * **Sell rule** (`picks.exit`): the first of a 15% trailing stop from the highest close since entry, or 20 trading days held. A sold stock
   can be bought again after 10 trading days (`picks.cooldownDays`). An insider *sale* (Form 4 code S) in a held stock is flagged on the pick and on
   Telegram, but does not sell it (untested).
-* **Telegram buy alerts come at entry, not at filing** (`alerts.buyAlertAt: "entry"`). A stock buy filing (Form 4, House, Senate, dip setup,
-  FDA clearance) is not pushed when it arrives: it is recorded, shown on the dashboard and summarised in the morning brief. When stocks meet the
-  entry rule, one consolidated **🟢 BUY SIGNAL** message lists them all: price, rank and setup, the day they became candidates, why (the buyers or
-  the FDA clearance), and whether the paper portfolio bought them. Sales by the portfolio go in the same message.
+* **Telegram buy alerts come at entry, not at filing** (`alerts.buyAlertAt: "entry"`). A stock buy filing (Form 4, House, Senate, dip setup)
+  is not pushed when it arrives: it is recorded, shown on the dashboard and summarised in the morning brief. When stocks meet the
+  entry rule, one consolidated **🟢 BUY SIGNAL** message lists them all: price, rank and setup, the day they became candidates, why (the buyers), and whether the paper portfolio bought them. Sales by the portfolio go in the same message.
 * **No repeats after a restart.** Everything is in the database: day 0 of each candidate (kv `picks:watch`), the sessions the bot ran
   (`picks:checked`), every buy signal sent (table `buy_signals`), and every pick bought and sold (`picks`). A stock leaves the watch list only after
   a whole session in which the bot ran and never saw it, so downtime does not reset it. A stock is not announced again within 10 sessions
   (`picks.cooldownDays`) of its last signal. Only the first run after this feature ships sends one large message: every stock that already
   qualifies. The dashboard lists the signals sent, with the price then and now. Sells, Polymarket and other non-stock alerts are still sent as they arrive. `"filing"` restores alerts on arrival.
-* **FDA clearances are ranked like insider buys** (`dips.sources` includes `fda`), so a cleared company whose stock is falling is passed over,
-  like any other candidate in a downtrend. Polymarket whale flow names no stock: it only adds up to 20 rank points to a company named in the market.
+* Polymarket whale flow names no stock: it only adds up to 20 rank points to a company named in the market.
 
 `node --experimental-strip-types src/main.ts picks` lists the portfolio; the dashboard panel shows it with both equity curves.
 
@@ -335,49 +333,15 @@ Findings (2025-03-03 → 2026-12-08):
   `groupWindowSeconds` holds stock alerts so same-ticker alerts from separate passes share one message (alerts from one pass are always combined).
   As of December 2026 about 1–2 alerts a day are sent, and none of them would have merged under a 5-minute window, so both stay off.
 
-## FDA early signals: device clearances before the market notices (unvalidated)
+## FDA early signals (removed December 2026)
 
-The idea: FDA publishes 510(k) and De Novo clearances in its own database, sometimes before the company announces
-them. A small company with a meaningful new product, no press release yet and a flat share price may be mispriced.
-
-**How it works** (`src/bots/fda.ts`, hourly):
-
-1. Checks FDA's 510(k) download (`pmnlstmn.zip`, last ~2 months of decisions, republished weekly, usually Monday) and
-   downloads it only when it changes. The **first run stores a baseline**: everything already published is ignored, so
-   "first seen" is a real clock that starts now, with no look-ahead.
-2. Each newly published clearance is matched to a listed company with SEC's company list: `fda.applicantMap` in
-   `config/app.json` (verified subsidiaries, e.g. Cepheid → DHR) first, then the exact legal name, then a distinctive
-   first word (flagged **verify**, scored lower).
-3. Research: gpt-6-luna rates commercial significance 0–10 (new product / new indication / modification / line
-   extension), with the product-code name and earlier clearances in the same code from openFDA; SEC full-text search and
-   Google News check for an announcement; Alpaca/Yahoo bars measure the move since the decision **against the IHI
-   medical-device ETF**, compared with the stock's own volatility, plus volume spike and average dollar volume; SEC XBRL
-   facts give market cap and cash runway (under 12 months = dilution risk).
-4. It becomes a signal in one of four setups: **quiet** (no news, no move), **announced · flat**, **announced ·
-   moving**, **moved, no news**, and is scored like every other source (alert at 80+; Special 510(k)s, repeat
-   clearances, mega caps, illiquid names and short cash runway all lose points).
-
-**Paper trading** (`src/bots/fdaPaper.ts`): every candidate trading ≥ $250K a day is paper-traded two ways, side by
-side: **early** (buy at the close when first seen) and **confirm** (buy only after a +3% close on 1.5× volume within 5
-days). Exits: −7% stop, +14% target or 10 trading days; 60 bps round-trip costs; 1/5/10-day returns vs IHI are kept per
-setup. The dashboard shows the signals, a research report per clearance (for/against, evidence, position sizing by
-fixed dollar risk) and the paper results.
-
-Until FDA publishes new records, the panel also lists **recent clearances from listed companies** already in FDA's
-file, researched in the background (two a minute) or on click, ranked by score. They were public before the scanner
-started, so they are for research only: never alerted, never paper-traded. A match on the company name alone must
-also be filed by SEC under a medical-device or diagnostics industry code, and is labelled "verify".
-
-Check any clearance in FDA's current file by hand:
-
-```bash
-node --experimental-strip-types src/main.ts fda check K263888
-```
-
-**Honest limits.** There is no history of when FDA records *first appeared*, so this cannot be backtested honestly;
-only the forward paper results count, and they need 100+ events before they mean anything. Most clearances are routine
-(a Special 510(k) is a change to the company's own device), large companies barely notice one clearance, Google News is
-an unofficial feed, name matching can be wrong, and microcaps gap through stops. Research tool, not trading advice.
+An FDA scanner (new 510(k) / De Novo clearances matched to listed companies, scored, paper-traded and ranked with the picks) ran
+until December 2026. It was removed after a backtest found no edge. Every clearance since January 2023 was replayed from openFDA with a
+14-day publishing lag (1,487 tradable signals from 140 companies) and traded with the picks engine. The rule was re-chosen each quarter
+from 422,787 rules: the existing buy and sell rules, plus "3-day average above the 10/20/50/200-day average" buys and "3-day average
+falls under the slower average" sells. Out of sample (2024-01-04 → 2026-12-22) it returned −11.2% against SPY +55.4% and the medical
+device ETF IHI +7.4%. In hindsight only 50 of the 422,787 rules beat SPY over the whole period, about what chance alone would produce.
+The code is in git history before this removal.
 
 ## Avellaneda–Stoikov market maker (paper only)
 

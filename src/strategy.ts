@@ -39,7 +39,10 @@ export interface ExitRule {
   downDays?: number | null;
   /** Sell when the 3-day average closes under the 5-day average. */
   sma3x5?: boolean;
+  /** Sell when the 3-day average of closes falls under this slower average (10 / 20 / 50 / 200 days). */
+  sma3Under?: SmaLen | null;
 }
+export type SmaLen = 10 | 20 | 50 | 200;
 /**
  * When to buy a Buy candidate. Days count sessions on the buy list (day 0 = the first session it ranks as a buy, which is
  * never before its filing is public). Every option defaults to "buy on day 0".
@@ -68,11 +71,13 @@ export interface EntryRule {
   /** SMA3H gate on the session of the buy: 'above' = that session's high above its 3-day average of highs (SMA3H), or the
    * previous close above the previous SMA3H; 'aboveRising' = also SMA3H and SMA3L (3-day average of lows) rising. See sma3hTrigger. */
   sma3h?: Sma3hMode | null;
+  /** Buy only while the 3-day average of closes is above this slower average; 'all' = above the 10, 20, 50 and 200-day averages. */
+  sma3Above?: SmaLen | 'all' | null;
 }
 export type Sma3hMode = 'above' | 'aboveRising';
 export interface Rules { maxPositions: number; positionPct: number; costBps: number; cooldownDays: number; entry: EntryRule; exit: ExitRule }
 /** Indicators for one session (null until enough history). `p*` = the previous session's value. */
-export interface Ind { sma5: number | null; sma10: number | null; sma20: number | null; sma50: number | null; pclose: number | null; psma5: number | null; psma10: number | null; psma20: number | null; psma50: number | null;
+export interface Ind { sma5: number | null; sma10: number | null; sma20: number | null; sma50: number | null; sma200?: number | null; pclose: number | null; psma5: number | null; psma10: number | null; psma20: number | null; psma50: number | null;
   hist: number | null; int5: number | null; int10: number | null; rsi: number | null; prsi: number | null; atr: number | null;
   /** RSI(2), stochastic %K(14), annualised EWMA volatility (fraction, 0.6 = 60%), the close two sessions back. */
   rsi2?: number | null; stoch?: number | null; vol?: number | null; pclose2?: number | null; sma3?: number | null;
@@ -93,7 +98,7 @@ const TREND_N: Record<Trend, string> = { none: '', sma5: '5', sma10: '10', ma20:
 export const describeEntry = (e: EntryRule) => [
   e.minScore ? `score ≥ ${e.minScore}` : '', e.topN ? `top ${e.topN} only` : '', e.maxAge != null ? `filing ≤ ${e.maxAge} sessions old` : '',
   e.delay ? `wait ${e.delay} session${e.delay > 1 ? 's' : ''}` : '', e.window != null ? `within ${e.window} session${e.window === 1 ? '' : 's'}` : '',
-  e.maxVolPct != null ? `volatility ≤ ${e.maxVolPct}%` : '', e.skipNewInsiders ? 'no new-insider-only buys' : '', e.sma3h ? (e.sma3h === 'aboveRising' ? 'high above SMA3H (or prior close above it) · SMA3H & SMA3L rising' : 'high above SMA3H (or prior close above it)') : '', e.pullbackPct ? `after a ${e.pullbackPct}% pullback` : '', e.maxChasePct != null ? `skip if ${e.maxChasePct}%+ above day-0 price` : '',
+  e.maxVolPct != null ? `volatility ≤ ${e.maxVolPct}%` : '', e.skipNewInsiders ? 'no new-insider-only buys' : '', e.sma3h ? (e.sma3h === 'aboveRising' ? 'high above SMA3H (or prior close above it) · SMA3H & SMA3L rising' : 'high above SMA3H (or prior close above it)') : '', e.sma3Above ? (e.sma3Above === 'all' ? '3-day avg above 10, 20, 50 & 200-day avgs' : `3-day avg above ${e.sma3Above}-day avg`) : '', e.pullbackPct ? `after a ${e.pullbackPct}% pullback` : '', e.maxChasePct != null ? `skip if ${e.maxChasePct}%+ above day-0 price` : '',
   e.confirm && e.confirm !== 'none' ? ({ upDay: 'on an up day', downDay: 'on a down day', aboveSma5: 'close above 5-day avg', belowSma5: 'close below 5-day avg', aboveSma20: 'close above 20-day avg', rsiUnder50: 'RSI < 50', rsiOver50: 'RSI > 50', macdUp: 'MACD histogram > 0' } as const)[e.confirm] : '',
   ({ close: 'buy at that close', nextOpen: 'buy at next open', nextClose: 'buy at next close' } as const)[e.timing ?? 'close'],
 ].filter(Boolean).join(' · ');
@@ -104,7 +109,7 @@ export const describeExit = (r: ExitRule) => [
   r.trend !== 'none' ? `${r.trendConfirm === 2 ? '2 closes' : 'close'} under ${TREND_N[r.trend]}-day avg` : '',
   r.macd && r.macd !== 'none' ? (r.macd === 'hist' ? 'MACD histogram < 0' : `MACD ${r.macd === 'int5' ? '5' : '10'}-day integral < 0`) : '',
   r.rsi && r.rsi !== 'none' ? (r.rsi === 'drop70' ? 'RSI back under 70' : 'RSI ≥ 80') : '', r.rsi2Over ? `RSI(2) ≥ ${r.rsi2Over}` : '',
-  r.downDays ? `${r.downDays} down days in a row` : '', r.sma3x5 ? '3-day avg under 5-day avg' : '', r.notWorkingDays ? `not up after ${r.notWorkingDays} days` : '',
+  r.downDays ? `${r.downDays} down days in a row` : '', r.sma3x5 ? '3-day avg under 5-day avg' : '', r.sma3Under ? `3-day avg under ${r.sma3Under}-day avg` : '', r.notWorkingDays ? `not up after ${r.notWorkingDays} days` : '',
   r.onSignalLoss ? 'leaves buy list' : '', r.maxHoldDays !== null ? `max ${r.maxHoldDays} trading days` : '',
 ].filter(Boolean).join(' · ') || 'hold (no exit)';
 
@@ -115,7 +120,7 @@ export function computeIndicators(bars: Bar[]): Ind[] {
   const sma = (len: number) => { const v: (number | null)[] = []; let sum = 0; for (let i = 0; i < n; i++) { sum += c[i]; if (i >= len) sum -= c[i - len]; v.push(i + 1 >= len ? sum / len : null); } return v; };
   const s3 = sma(3), avg3 = (xs: number[]) => xs.map((_, i) => (i >= 2 ? (xs[i] + xs[i - 1] + xs[i - 2]) / 3 : null));
   const s3h = avg3(bars.map((b) => b.high ?? b.close)), s3l = avg3(bars.map((b) => b.low ?? b.close));
-  const s5 = sma(5), s10 = sma(10), s20 = sma(20), s50 = sma(50);
+  const s5 = sma(5), s10 = sma(10), s20 = sma(20), s50 = sma(50), s200 = sma(200);
   const k12 = 2 / 13, k26 = 2 / 27, k9 = 2 / 10;
   let e12 = c[0] ?? 0, e26 = c[0] ?? 0, sig = 0;
   const hist: (number | null)[] = [];
@@ -157,9 +162,16 @@ export function computeIndicators(bars: Bar[]): Ind[] {
     ev = 0.94 * ev + 0.06 * lr[i] ** 2;
     vol.push(i >= 20 ? Math.sqrt(ev * 252) : null);
   }
-  for (let i = 0; i < n; i++) out.push({ sma3: s3[i], sma3h: s3h[i], sma3l: s3l[i], rsi2: rsi2[i], stoch: stoch[i], vol: vol[i], pclose2: i >= 2 ? c[i - 2] : null, sma5: s5[i], sma10: s10[i], sma20: s20[i], sma50: s50[i], pclose: i ? c[i - 1] : null, psma5: i ? s5[i - 1] : null, psma10: i ? s10[i - 1] : null, psma20: i ? s20[i - 1] : null, psma50: i ? s50[i - 1] : null,
+  for (let i = 0; i < n; i++) out.push({ sma3: s3[i], sma3h: s3h[i], sma3l: s3l[i], rsi2: rsi2[i], stoch: stoch[i], vol: vol[i], pclose2: i >= 2 ? c[i - 2] : null, sma5: s5[i], sma10: s10[i], sma20: s20[i], sma50: s50[i], sma200: s200[i], pclose: i ? c[i - 1] : null, psma5: i ? s5[i - 1] : null, psma10: i ? s10[i - 1] : null, psma20: i ? s20[i - 1] : null, psma50: i ? s50[i - 1] : null,
     hist: hist[i], int5: i5[i], int10: i10[i], rsi: rsi[i], prsi: i ? rsi[i - 1] : null, atr: atr[i] });
   return out;
+}
+
+export const smaOf = (x: Ind, n: SmaLen) => (n === 10 ? x.sma10 : n === 20 ? x.sma20 : n === 50 ? x.sma50 : x.sma200 ?? null);
+/** Pure: is the 3-day average above the slower average(s)? Unknown (too little history) = no. */
+export function sma3AboveOk(x: Ind | undefined, mode: SmaLen | 'all'): boolean {
+  if (!x || x.sma3 == null) return false;
+  return (mode === 'all' ? ([10, 20, 50, 200] as const) : [mode]).every((n) => { const s = smaOf(x, n); return s != null && x.sma3! > s; });
 }
 
 /** Pure: why a position should be sold today, or null to keep it. Checked on the close (live: the latest price). */
@@ -186,6 +198,7 @@ export function exitReason(p: Pick<Position, 'entryPrice' | 'peak'>, q: Quote, d
   if (x && r.rsi2Over && x.rsi2 != null && x.rsi2 >= r.rsi2Over) return `RSI(2) at ${Math.round(x.rsi2)} (short-term pop)`;
   if (x && r.downDays === 2 && x.pclose != null && x.pclose2 != null && q.close < x.pclose && x.pclose < x.pclose2) return '2 down days in a row';
   if (x && r.sma3x5 && x.sma3 != null && x.sma5 != null && x.sma3 < x.sma5) return '3-day average fell under the 5-day average';
+  if (x && r.sma3Under) { const slow = smaOf(x, r.sma3Under); if (x.sma3 != null && slow != null && x.sma3 < slow) return `3-day average fell under the ${r.sma3Under}-day average`; }
   if (r.notWorkingDays && daysHeld >= r.notWorkingDays && q.close <= p.entryPrice) return `not working (not up after ${r.notWorkingDays} sessions)`;
   if (r.onSignalLoss && !stillBuy) return 'dropped off the buy list';
   if (r.maxHoldDays !== null && daysHeld >= r.maxHoldDays) return `time exit (${r.maxHoldDays} trading days)`;
@@ -307,6 +320,7 @@ export function entryFilter(day: DayRank, n: number, start: Map<string, number>,
     const q = quote(c.ticker), a = anchor.get(c.ticker);
     if (!q) continue;
     if (e.maxVolPct != null && !(q.ind?.vol != null && q.ind.vol * 100 <= e.maxVolPct)) continue;
+    if (e.sma3Above && !sma3AboveOk(q.ind, e.sma3Above)) continue;
     if (e.pullbackPct && !(a && q.close <= a * (1 - e.pullbackPct / 100))) continue;
     if (e.maxChasePct != null && a && q.close > a * (1 + e.maxChasePct / 100)) continue;
     const x = q.ind, cf = e.confirm ?? 'none';

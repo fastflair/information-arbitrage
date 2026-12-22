@@ -20,7 +20,6 @@ import { trackPolyBets } from '../bots/polyBets.ts';
 import { researchPass } from '../bots/research.ts';
 import { refreshUsIndex } from '../data/polyUs.ts';
 import { reviewSignal } from '../data/relatedMarkets.ts';
-import { researchOne, researchSome } from '../bots/fdaResearch.ts';
 import { cachedResearch, researchStock } from '../bots/stockResearch.ts';
 import { openPicksApi } from '../bots/picks.ts';
 import type { Highlight } from '../bots/highlights.ts';
@@ -82,15 +81,6 @@ export function startDashboard(ctx: Ctx, port = ctx.cfg.dashboard?.port ?? 8788,
         res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
         return res.end(body);
       }
-      if (url.pathname === '/api/fda') {
-        const k = (url.searchParams.get('k') ?? '').toUpperCase();
-        if (!/^(K|DEN)\d{6}$/.test(k)) { res.writeHead(400, { 'content-type': 'text/plain' }); return res.end('k must be a K or DEN number'); }
-        const view = isPublic ? ctx.db.kvGet<Awaited<ReturnType<typeof researchOne>>>(`fda:research:${k}`, 86_400_000) : await researchOne(ctx, k, url.searchParams.get('refresh') === '1');
-        if (!view && isPublic) return deny(403, 'Not researched yet: new research runs on the private dashboard only.');
-        if (!view) { res.writeHead(404, { 'content-type': 'text/plain' }); return res.end('not a stored clearance from a listed company'); }
-        res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
-        return res.end(JSON.stringify(view));
-      }
       if (url.pathname === '/api/events') {
         if (isPublic && streams >= PUBLIC_STREAMS) return deny(503, 'Too many viewers right now.');
         if (isPublic) { streams++; req.on('close', () => streams--); }
@@ -146,7 +136,4 @@ export function startDashboard(ctx: Ctx, port = ctx.cfg.dashboard?.port ?? 8788,
   // Research check (sportsbook odds + analyst) for Best trades, Potential bets and open bets, every 5 minutes.
   const check = guarded('research', 30 * 60_000, async () => { const r = await researchPass(ctx); if (r.analyst || r.settled) ctx.log(`research: ${r.books} book checks, ${r.analyst} analyst reports, ${r.settled} settled`); });
   setTimeout(check, 45_000).unref(); setInterval(check, 5 * 60_000).unref();
-  // FDA candidates: match stored clearances to listed companies and research two a minute in the background.
-  const research = guarded('fda research', 30 * 60_000, async () => { if (ctx.cfg.fda?.enabled) await researchSome(ctx, 2); }, true);
-  setTimeout(research, 5_000).unref(); setInterval(research, 60_000).unref();
 }

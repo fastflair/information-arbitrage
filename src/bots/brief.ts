@@ -27,7 +27,7 @@ const single = (p: Parts) => [`🔔 ${p.tag} ${p.score}/100 · ${p.line1}`, p.li
 
 async function briefParts(s: Scored, prices: Prices): Promise<Parts> {
   const kind = s.data.kind as string | undefined;
-  const tag = s.source === 'form4' ? 'FORM 4' : s.source === 'whale' ? (kind === 'conviction' ? 'WHALE BET' : kind === 'fresh' ? 'NEW WALLET' : 'WHALES') : s.source === 'dip' ? 'DIP SETUP' : s.source === 'fda' ? 'FDA' : s.source === 'house' ? 'HOUSE' : 'SENATE';
+  const tag = s.source === 'form4' ? 'FORM 4' : s.source === 'whale' ? (kind === 'conviction' ? 'WHALE BET' : kind === 'fresh' ? 'NEW WALLET' : 'WHALES') : s.source === 'dip' ? 'DIP SETUP' : s.source === 'house' ? 'HOUSE' : 'SENATE';
   const signal = s.reasons.filter((r) => !/open-market buy|range|combined|top wallets entered|one big bet|large bet|now trading below/.test(r)).slice(0, 3).join('; ') || s.reasons[0] || '';
   let line1: string, line2: string, line3: string;
   if (s.source === 'whale') {
@@ -35,12 +35,6 @@ async function briefParts(s: Scored, prices: Prices): Promise<Parts> {
     line1 = `${s.actor} (${s.role}) bought ${s.subject}`;
     line2 = kind === 'consensus' || !kind ? `Size: ${usd(s.usdMin)} combined in ${Math.round((Date.now() - Date.parse(s.eventDate)) / 60000)} min` : `Size: ${usd(s.usdMin)} at ${s.price?.toFixed(3)}`;
     line3 = `Entry ${s.price?.toFixed(3)} → now ${mid?.toFixed(3) ?? 'n/a'}${mid && s.price ? ` (${pct(s.price, mid)})` : ''}`;
-  } else if (s.source === 'fda') {
-    const d = s.data as Record<string, any>;
-    const kind = d.clearanceType === 'De Novo' ? 'De Novo' : `${d.clearanceType} 510(k)`;
-    line1 = `$${s.ticker} ${String(s.actor).replace(/ \([A-Z.]+\)$/, '')}: ${kind} ${d.k} for ${d.brand || s.subject.slice(0, 60)} (${d.kind}, ${d.significance}/10)`;
-    line2 = `Decided ${d.decisionDate}, first seen ${String(d.firstSeen).slice(0, 16).replace('T', ' ')} UTC · ${d.disclosed ? 'already announced' : 'no announcement found'} · ${d.movePct === null ? 'price n/a' : `${d.movePct > 0 ? '+' : ''}${d.movePct}% since decision (${d.excessPct > 0 ? '+' : ''}${d.excessPct}% vs ETF, abnormal beyond ±${d.thresholdPct}%)`}`;
-    line3 = `${d.marketCap ? `Cap $${Math.round(d.marketCap / 1e6)}M` : 'Cap n/a'} · ${d.advUsd ? `$${(d.advUsd / 1e6).toFixed(1)}M/day` : 'volume n/a'} · runway ${d.runwayMonths ?? 'n/a'} mo · match: ${d.match}${d.match === 'name' ? ' (verify)' : ''} · UNVALIDATED`;
   } else if (s.source === 'dip') {
     const now = s.ticker ? await prices.now(s.ticker) : null;
     const entry = s.data.entry as number;
@@ -111,7 +105,7 @@ export async function sendBriefs(ctx: Ctx, hits: Scored[]): Promise<number> {
   // alerts.buyAlertAt 'entry' (default): a stock BUY filing is not pushed when it arrives; the consolidated BUY SIGNAL from the
   // picks bot is sent when the entry rule is met, and the filing goes to the morning brief. 'filing' = the old behaviour.
   const atEntry = (a.buyAlertAt ?? 'entry') === 'entry' && ctx.cfg.picks?.enabled !== false;
-  const quiet = (s: Scored) => digestOnly.has(s.source) || (atEntry && !!s.ticker && s.side === 'buy' && ['form4', 'house', 'senate', 'dip', 'fda'].includes(s.source));
+  const quiet = (s: Scored) => digestOnly.has(s.source) || (atEntry && !!s.ticker && s.side === 'buy' && ['form4', 'house', 'senate', 'dip'].includes(s.source));
   const toDigest = hits.filter(quiet);
   if (toDigest.length) {
     const held = ctx.db.kvGet<Array<Record<string, unknown>>>('digest:held') ?? [];

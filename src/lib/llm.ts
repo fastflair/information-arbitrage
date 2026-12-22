@@ -1,6 +1,6 @@
 /**
  * LLM calls with JSON output. Used only where rules can't do the job: reading House PTR PDFs, the CAPPZ digest summaries,
- * stock research notes and FDA significance.
+ * stock research notes.
  *
  * Local first: when LLM_BASE_URL is set (any OpenAI-compatible server: llama.cpp `llama-server`, Ollama, LM Studio, vLLM),
  * every call goes there with LLM_MODEL. Local models do not read PDFs, so PDF parts are turned into text with `pdftotext`

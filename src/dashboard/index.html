@@ -247,7 +247,6 @@
       <span><span class="sw" style="background:var(--congress)"></span>Congress</span>
       <span><span class="sw" style="background:var(--whale)"></span>Polymarket whales</span>
       <span><span class="dia"></span>Dip setup</span>
-      <span><span class="sq" style="width:9px;height:9px;border:1.5px solid var(--ink);display:inline-block;margin-right:6px;vertical-align:-1px"></span>FDA clearance</span>
       <span><span class="ring"></span>Alert sent (pinned + labelled)</span>
       <span><span class="faint"></span>Filing dropped as noise today (1 dot = 1)</span>
     </div>
@@ -264,18 +263,6 @@
       <div class="scroll" style="max-height:330px" id="finance"></div>
     </section>
   </div>
-
-  <!-- FDA row -->
-  <section class="card span-7">
-    <h2>FDA early signals <span class="sub" id="fdaSub">new 510(k) / De Novo clearances for listed companies · unvalidated</span></h2>
-    <div class="scroll" style="max-height:150px" id="fda"></div>
-    <h2 style="margin-top:14px">Recent clearances, listed companies <span class="sub" id="fdaCandSub">already public · ranked by score · click to research</span></h2>
-    <div class="scroll" style="max-height:330px" id="fdaCand"></div>
-  </section>
-  <section class="card span-5">
-    <h2>FDA paper trades <span class="sub" id="fdaPaperSub"></span></h2>
-    <div class="scroll" style="max-height:520px" id="fdaPaper"></div>
-  </section>
 
   <!-- Row 2 -->
   <section class="card span-5">
@@ -396,8 +383,8 @@ const SVGNS = 'http://www.w3.org/2000/svg';
 function sv(tag, attrs = {}, ...kids) { const n = document.createElementNS(SVGNS, tag); for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v); for (const c of kids) n.append(c instanceof Node ? c : document.createTextNode(String(c))); return n; }
 const CSS_CACHE = new Map(); // theme tokens are static; the funnel reads them every frame
 const css = (v) => { let c = CSS_CACHE.get(v); if (c === undefined) { c = getComputedStyle(document.documentElement).getPropertyValue(v).trim(); CSS_CACHE.set(v, c); } return c; };
-const FAM = { form4: '--form4', congress: '--congress', whale: '--whale', dip: '--dip', fda: '--ink-2', polybet: '--whale' };
-const FAM_LABEL = { form4: 'Form 4', congress: 'Congress', whale: 'Whales', dip: 'Dip setup', fda: 'FDA clearance' };
+const FAM = { form4: '--form4', congress: '--congress', whale: '--whale', dip: '--dip', polybet: '--whale' };
+const FAM_LABEL = { form4: 'Form 4', congress: 'Congress', whale: 'Whales', dip: 'Dip setup' };
 const famOf = (s) => (s === 'house' || s === 'senate') ? 'congress' : s;
 const usd = (n) => n == null ? '—' : n >= 1e6 ? `$${(n / 1e6).toFixed(2)}M` : n >= 1e3 ? `$${Math.round(n / 1e3)}K` : `$${Math.round(n)}`;
 const range = (a, b) => a === b ? usd(a) : `${usd(a)}–${usd(b)}`;
@@ -668,7 +655,6 @@ function drawFunnel(t) {
     }
     g.lineWidth = 2;
     if (q.fam === 'dip') { g.save(); g.translate(p.x, p.y); g.rotate(Math.PI / 4); g.strokeStyle = ink; g.strokeRect(-4, -4, 8, 8); g.restore(); }
-    else if (q.fam === 'fda') { g.strokeStyle = ink; g.lineWidth = 1.5; g.strokeRect(p.x - 4.5, p.y - 4.5, 9, 9); }
     else { const s = (q.alerted ? 5 : 4) * (0.85 + 0.15 * df); g.beginPath(); g.arc(p.x, p.y, s, 0, Math.PI * 2); g.fillStyle = color; g.fill(); g.strokeStyle = css('--surface'); g.stroke(); }
     if (q.alerted) {
       const pulse = 7 + (calm ? 0 : 2 * Math.sin(now / 400 + hash(q.id) * 6));
@@ -1119,6 +1105,7 @@ function explainEntry(e, P) {
   if (e.pullbackPct) out.push(`Wait for a ${e.pullbackPct}% pullback from that price.`);
   if (e.skipNewInsiders) out.push('Skip stocks whose only buys are Form 4s from new insiders (their first Form 4 less than 3 years before the filing). Over the past year those buys trailed small caps by 5% after 20 sessions and 12% after 60, in every part of the year. House and Senate buys still count.');
   if (e.sma3h) out.push(`Only buy once the day\u2019s high is above its SMA3H (the 3-day average of daily highs), or the previous close was above the previous SMA3H${e.sma3h === 'aboveRising' ? ', and both SMA3H and SMA3L (the 3-day average of lows) are rising that day' : ''}. Checked every 30 minutes, so a stock can qualify later in the day.`);
+  if (e.sma3Above) out.push(e.sma3Above === 'all' ? 'Only buy while the 3-day average is above the 10, 20, 50 and 200-day averages.' : `Only buy while the 3-day average is above the ${e.sma3Above}-day average.`);
   if (e.topN) out.push(`Only the top ${e.topN} of the day.`);
   out.push({ close: 'Buy at that session’s close.', nextOpen: 'Buy at the next market open.', nextClose: 'Buy at the next session’s close.' }[e.timing ?? 'close']);
   if (P.rules.cooldownDays) out.push(`After a sale, don't buy the same stock again for ${P.rules.cooldownDays} sessions.`);
@@ -1134,6 +1121,7 @@ function explainExit(x) {
   if (x.rsi2Over) out.push(`Short-term pop: RSI(2) reaches ${x.rsi2Over}. That happens after 2–3 strong up days, usually close to a short-term high.`);
   if (x.downDays) out.push(`Momentum turns: ${x.downDays} lower closes in a row.`);
   if (x.sma3x5) out.push('Momentum turns: the 3-day average closes under the 5-day average.');
+  if (x.sma3Under) out.push(`Momentum turns: the 3-day average falls under the ${x.sma3Under}-day average.`);
   if (x.trend && x.trend !== 'none') out.push(`Trend break: a close under the ${{ sma5: 5, sma10: 10, ma20: 20, ma50: 50 }[x.trend]}-day average.`);
   if (x.macd && x.macd !== 'none') out.push('MACD momentum turns negative.');
   if (x.rsi && x.rsi !== 'none') out.push(x.rsi === 'drop70' ? 'RSI(14) falls back under 70.' : 'RSI(14) reaches 80.');
@@ -1259,7 +1247,7 @@ function renderCosts(s) {
   $('costs').replaceChildren(el('table', {}, el('tbody', {}, s.costs.map((c) => el('tr', {}, el('td', {}, c.feed), el('td', { class: 'num' }, '$0'))),
     el('tr', {}, el('td', {}, `LLM (${s.header.llmModel}) tokens today`), el('td', { class: 'num' }, fmt(s.header.llmTokens))),
     s.header.llmOpenaiTokens ? el('tr', {}, el('td', {}, 'OpenAI fallback (scanned PDFs) tokens today'), el('td', { class: 'num' }, fmt(s.header.llmOpenaiTokens))) : null)),
-    el('div', { style: 'color:var(--ink-3);font-size:11px;margin-top:8px' }, 'All LLM calls are counted: House PDFs, digest and Telegram brief summaries, Polymarket research, FDA and stock research. Scoring is rule-based.'));
+    el('div', { style: 'color:var(--ink-3);font-size:11px;margin-top:8px' }, 'All LLM calls are counted: House PDFs, digest and Telegram brief summaries, Polymarket research and stock research. Scoring is rule-based.'));
 }
 
 // ── wallet drawer: positions + trade history (Polymarket public Data API via /api/wallet) ─────────
@@ -1616,126 +1604,6 @@ $('tickerForm').addEventListener('submit', async (ev) => {
     el('div', { style: 'color:var(--ink-3);font-size:11px;margin-top:10px' }, 'Includes the 2025–26 House backfill. Click a trade to review it.'));
 });
 
-// ── FDA early signals: table, research report drawer, paper results ─────────────────────────────
-const FDA_CAT = { quiet: '✓ quiet', 'announced-flat': 'announced · flat', 'announced-breakout': '▲ announced · moving', 'moved-no-news': '! moved, no news' };
-function renderFda(s) {
-  const f = s.fda; if (!f) return;
-  $('fdaSub').textContent = `${fmt(f.seen?.n ?? 0)} clearances tracked · ${fmt((f.seen?.n ?? 0) - (f.seen?.base ?? 0))} new since baseline · FDA file ${f.fileModified ? f.fileModified.slice(5, 16) : 'not fetched yet'}`;
-  if (!f.signals.length) {
-    $('fda').replaceChildren(el('div', { class: 'empty' }, f.enabled
-      ? `No early signals yet. The ${fmt(f.seen?.base ?? 0)} clearances already in FDA's file were public before the scanner started, so they cannot be early. FDA republishes weekly (usually Monday); newly published clearances from listed companies appear here, alert at 80+ and are paper-traded.`
-      : 'FDA scanner is off (fda.enabled in config/app.json).'));
-  } else {
-    $('fda').replaceChildren(el('table', {}, el('thead', {}, el('tr', {}, ['First seen', 'Company', 'Clearance', 'Setup', 'vs ETF', 'Sig.', 'Score', ''].map((h, i) => el('th', { class: [4, 5, 6].includes(i) ? 'num' : '' }, h)))),
-      el('tbody', {}, f.signals.map((x) => el('tr', { class: 'clickable', title: 'Open the research report', onclick: () => openFda(x) },
-        el('td', { class: 'mute', style: 'white-space:nowrap' }, ago(x.firstSeen || x.at)),
-        el('td', {}, el('b', {}, `$${x.ticker}`), el('div', { style: 'color:var(--ink-3);font-size:11px' }, String(x.company || '').replace(/ \([A-Z.]+\)$/, '').slice(0, 30))),
-        el('td', {}, el('div', {}, (x.brand || x.device || '').slice(0, 42)), el('div', { style: 'color:var(--ink-3);font-size:11px' }, `${x.type || '510(k)'} · ${x.kind || ''} · ${x.k}`)),
-        el('td', {}, el('span', { class: 'badge' + (x.category === 'quiet' ? ' pass' : '') }, FDA_CAT[x.category] || x.category)),
-        el('td', { class: 'num' }, x.excessPct == null ? '—' : pctTxt(x.excessPct)),
-        el('td', { class: 'num' }, x.significance ?? '—'), el('td', { class: 'num' }, x.score), el('td', {}, x.alerted ? el('span', { class: 'badge alert' }, '▲') : null))))));
-  }
-  renderFdaCandidates(f);
-  const p = f.paper, rules = f.rules;
-  $('fdaPaperSub').textContent = rules ? `stop −${rules.stopPct}% · target +${rules.targetPct}% · ${rules.maxHoldDays}-day exit · ${rules.costBps} bps costs · vs ${rules.benchmark}` : '';
-  const rows = p.summary.filter((r) => r.category === 'all' || r.signals >= 1);
-  $('fdaPaper').replaceChildren(rows.length
-    ? el('table', {}, el('thead', {}, el('tr', {}, ['Entry · setup', 'n', 'Closed', 'Avg net', 'Win', 'Worst', '5d', '10d', `vs ${rules?.benchmark ?? 'ETF'}`].map((h, i) => el('th', { class: i ? 'num' : '' }, h)))),
-      el('tbody', {}, rows.map((r) => el('tr', {},
-        el('td', {}, el('b', {}, r.strategy), ` · ${r.category === 'all' ? 'all setups' : FDA_CAT[r.category] || r.category}`, r.waiting ? el('div', { style: 'color:var(--ink-3);font-size:11px' }, `${r.waiting} awaiting confirmation · ${r.expired} expired`) : null),
-        el('td', { class: 'num' }, r.signals), el('td', { class: 'num' }, r.closed), el('td', { class: 'num' }, r.avgNet == null ? '—' : pctTxt(r.avgNet)),
-        el('td', { class: 'num' }, r.winRate == null ? '—' : `${r.winRate}%`), el('td', { class: 'num' }, r.worst == null ? '—' : pctTxt(r.worst)),
-        el('td', { class: 'num' }, r.r5 == null ? '—' : pctTxt(r.r5)), el('td', { class: 'num' }, r.r10 == null ? '—' : pctTxt(r.r10)), el('td', { class: 'num' }, r.excess10 == null ? '—' : pctTxt(r.excess10))))))
-    : el('div', { class: 'empty' }, 'No paper trades yet. Every new clearance from a listed company trading ≥ $250K a day is paper-traded two ways: "early" (buy when first seen) and "confirm" (buy only after a +3% close on 1.5× volume within 5 days). Judge the strategy only after 100+ events.'));
-}
-let fdaSort = 'score';
-function renderFdaCandidates(f) {
-  const list = (f.candidates || []).filter((c) => c.baseline);
-  const done = list.filter((c) => c.research).length;
-  $('fdaCandSub').textContent = `${list.length} from listed companies · ${done} researched${done < list.length ? ` (2 a minute in the background)` : ''} · already public: never alerted or paper-traded`;
-  if (!list.length) { $('fdaCand').replaceChildren(el('div', { class: 'empty' }, 'Matching FDA applicants to listed companies… (needs SEC_USER_AGENT in .env)')); return; }
-  const key = (c) => fdaSort === 'date' ? c.decisionDate : (c.research ? c.research.score : -1);
-  const rows = [...list].sort((a, b) => (key(b) > key(a) ? 1 : key(b) < key(a) ? -1 : 0));
-  const sortBtn = (k, label) => el('button', { class: 'tog' + (fdaSort === k ? ' on' : ''), 'aria-pressed': String(fdaSort === k), onclick: () => { fdaSort = k; renderFdaCandidates(f); } }, label);
-  $('fdaCand').replaceChildren(
-    el('div', { style: 'display:flex;gap:6px;margin-bottom:6px' }, el('span', { class: 'mute', style: 'align-self:center' }, 'Sort'), sortBtn('score', 'Score'), sortBtn('date', 'Decision date')),
-    el('table', {}, el('thead', {}, el('tr', {}, ['Decided', 'Company', 'Device', 'Setup', 'vs ETF', 'Sig.', 'Score'].map((h, i) => el('th', { class: i >= 4 ? 'num' : '' }, h)))),
-      el('tbody', {}, rows.map((c) => { const r = c.research; return el('tr', { class: 'clickable', title: r ? 'Open the research report' : 'Research now (10–30 s)', onclick: () => openFdaK(c) },
-        el('td', { class: 'mute', style: 'white-space:nowrap' }, c.decisionDate.slice(5)),
-        el('td', {}, el('b', {}, `$${c.ticker}`), el('div', { style: 'color:var(--ink-3);font-size:11px' }, c.company.slice(0, 28) + (c.match === 'name' ? ' · verify' : ''))),
-        el('td', {}, el('div', {}, (r?.brand || c.device).slice(0, 40)), el('div', { style: 'color:var(--ink-3);font-size:11px' }, `${c.type || '510(k)'}${r ? ` · ${r.kind}` : ''} · ${c.k}`)),
-        el('td', {}, r ? el('span', { class: 'badge' + (r.category === 'quiet' ? ' pass' : '') }, FDA_CAT[r.category] || r.category) : el('span', { class: 'mute' }, 'not yet')),
-        el('td', { class: 'num' }, r && r.excessPct != null ? pctTxt(r.excessPct) : '—'),
-        el('td', { class: 'num' }, r ? (r.significance ?? '—') : '—'), el('td', { class: 'num' }, r ? r.score : '—')); }))));
-}
-async function openFdaK(c) {
-  if (c.research) return openFda(c.research);
-  drawerReturn = document.activeElement;
-  drawer.classList.add('open'); drawerBack.style.display = 'block';
-  drawer.replaceChildren(el('div', { class: 'dw-head' }, el('div', { style: 'flex:1' }, el('div', { class: 'nm', id: 'dwName' }, `$${c.ticker} · ${c.device.slice(0, 60)}`), el('div', { class: 'mute' }, `Researching ${c.k}: FDA, SEC, news, prices and the AI significance check (10–30 s)…`)), el('button', { class: 'tog', onclick: closeWallet, 'aria-label': 'Close' }, '✕ Close')));
-  drawer.focus();
-  try {
-    const r = await fetch(`/api/fda?k=${encodeURIComponent(c.k)}`);
-    if (!r.ok) throw new Error(await r.text());
-    const v = await r.json(); c.research = v;
-    if (drawer.classList.contains('open')) openFda(v);
-  } catch (e) { drawer.append(el('div', { class: 'empty', style: 'margin-top:12px' }, `Research failed: ${e.message}`)); }
-}
-function openFda(x) {
-  drawerReturn = document.activeElement;
-  drawer.classList.add('open'); drawerBack.style.display = 'block';
-  const kpi = (l, v, sub) => el('div', { class: 'kpi' }, el('div', { class: 'l' }, l), el('div', { class: 'v' }, v), el('div', { class: 's' }, sub || ''));
-  const parts = (x.reasons || []).map((r) => { const m = /^([+-]\d+)\s+(.*)$/.exec(r); return m ? { v: Number(m[1]), label: m[2] } : null; }).filter(Boolean);
-  const pros = parts.filter((p) => p.v > 0), cons = parts.filter((p) => p.v < 0);
-  const list = (items, empty) => items.length ? el('ul', { style: 'margin:4px 0 0;padding-left:18px' }, items.map((p) => el('li', {}, `${p.label} (${p.v > 0 ? '+' : ''}${p.v})`))) : el('div', { class: 'empty' }, empty);
-  // Position sizing, as in the plan: risk a fixed dollar amount between entry and stop.
-  const rules = STATE?.fda?.rules || { stopPct: 7, targetPct: 14 };
-  const sizeOut = el('div', { style: 'margin-top:6px' });
-  const riskIn = el('input', { type: 'number', min: '10', step: '10', value: '100', 'aria-label': 'Maximum planned loss in dollars', style: 'width:90px;background:var(--surface-2);color:var(--ink);border:1px solid var(--hair);border-radius:6px;padding:3px 6px;font:12px var(--sans)' });
-  const priceIn = el('input', { type: 'number', min: '0.01', step: '0.01', value: x.lastPrice ?? '', placeholder: 'entry $', 'aria-label': 'Entry price', style: 'width:90px;background:var(--surface-2);color:var(--ink);border:1px solid var(--hair);border-radius:6px;padding:3px 6px;font:12px var(--sans)' });
-  const calc = () => {
-    const risk = Number(riskIn.value), px = Number(priceIn.value);
-    if (!(risk > 0 && px > 0)) { sizeOut.replaceChildren(el('span', { class: 'empty' }, 'Enter an entry price.')); return; }
-    const stop = px * (1 - rules.stopPct / 100), target = px * (1 + rules.targetPct / 100), shares = Math.floor(risk / (px - stop));
-    sizeOut.replaceChildren(el('table', {}, el('tbody', {},
-      [['Shares', fmt(shares)], ['Invested', `$${(shares * px).toFixed(0)}`], [`Stop (−${rules.stopPct}%)`, `$${stop.toFixed(2)} → −$${(shares * (px - stop)).toFixed(0)}`], [`Target (+${rules.targetPct}%)`, `$${target.toFixed(2)} → +$${(shares * (target - px)).toFixed(0)}`], ['Reward / risk', `${(rules.targetPct / rules.stopPct).toFixed(1)} : 1 before costs`]]
-        .map(([a, b]) => el('tr', {}, el('td', { class: 'mute' }, a), el('td', { class: 'num' }, b))))),
-      el('div', { style: 'color:var(--ink-3);font-size:11px;margin-top:4px' }, `${x.advUsd ? `Your order is ${((shares * px) / x.advUsd * 100).toFixed(2)}% of a typical day's dollar volume. ` : ''}Gaps and thin trading can lose far more than the planned stop.`));
-  };
-  riskIn.addEventListener('input', calc); priceIn.addEventListener('input', calc);
-  drawer.replaceChildren(
-    el('div', { class: 'dw-head' },
-      el('div', { style: 'flex:1;min-width:0' },
-        el('div', { class: 'nm', id: 'dwName' }, `$${x.ticker} · ${x.brand || x.device}`),
-        el('div', { style: 'color:var(--ink-2)' }, `${String(x.company || '').replace(/ \([A-Z.]+\)$/, '')} · applicant ${x.applicant}`),
-        el('div', { style: 'color:var(--ink-3);font-size:12px;margin-top:4px' }, `${x.type || ''} ${String(x.k).startsWith('DEN') ? 'De Novo' : '510(k)'} ${x.k} · decided ${x.decisionDate} · first seen by the scanner ${String(x.firstSeen || '').slice(0, 16).replace('T', ' ')} UTC`),
-        el('div', { style: 'margin-top:6px' }, el('span', { class: 'tag' }, x.specialty || 'device'), el('span', { class: 'tag' }, x.productName ? x.productName.slice(0, 60) : ''), ' ',
-          el('a', { href: x.link, target: '_blank', rel: 'noopener noreferrer', style: 'font-size:12px' }, 'FDA record ↗'))),
-      el('button', { class: 'tog', onclick: closeWallet, 'aria-label': 'Close' }, '✕ Close')),
-    ...(x.baseline ? [el('div', { class: 'brief', style: 'margin-top:12px' }, 'ℹ Already public when the scanner started: shown for research only. It has no first-seen edge, so it is never alerted or paper-traded.')] : []),
-    ...(x.match === 'name' ? [el('div', { class: 'brief', style: 'border-left-color:var(--warning);margin-top:12px' }, `⚠ Matched by name only: confirm "${x.applicant}" belongs to ${x.company} (investor-relations site or 10-K subsidiaries list), then add it to fda.applicantMap.`)] : []),
-    el('div', { class: 'dw-stats' },
-      kpi('Score', `${x.score}/100`, x.alerted ? '▲ alert sent' : `alert bar ${STATE?.minScore ?? 80}`),
-      kpi('Significance', `${x.significance ?? '—'}/10`, x.kind || ''),
-      kpi('Setup', FDA_CAT[x.category] || x.category, x.disclosed ? 'announcement found' : 'no announcement found'),
-      kpi('Move vs ETF', pctTxt(x.excessPct), `abnormal beyond ±${x.thresholdPct ?? '—'}% · volume ${x.volumeSpike ?? '—'}×`),
-      kpi('Market cap', x.marketCap ? usd(x.marketCap) : '—', x.advUsd ? `${usd(x.advUsd)} traded a day` : 'volume n/a'),
-      kpi('Cash runway', x.runwayMonths == null ? 'n/a' : `${x.runwayMonths} mo`, x.runwayMonths != null && x.runwayMonths < 12 ? 'dilution risk' : 'from last 10-K burn')),
-    el('h3', {}, 'Why it matters (or not)'),
-    el('div', { style: 'color:var(--ink-2)' }, x.significanceReason || '—', x.priorSameCode ? ` · ${x.priorSameCode} earlier clearance(s) in the same product code in 3 years.` : ''),
-    el('div', { class: 'split', style: 'margin-top:8px' }, el('div', {}, el('b', {}, 'For'), list(pros, 'Nothing in favour.')), el('div', {}, el('b', {}, 'Against'), list(cons, 'No red flags found.'))),
-    el('h3', {}, 'Disclosure evidence'),
-    (x.edgar.length || x.news.length) ? el('table', {}, el('tbody', {},
-      x.edgar.map((e) => el('tr', {}, el('td', { class: 'mute' }, e.date), el('td', {}, `SEC ${e.form}`), el('td', {}, el('a', { href: e.url, target: '_blank', rel: 'noopener noreferrer' }, 'filing ↗')))),
-      x.news.map((n) => el('tr', {}, el('td', { class: 'mute' }, n.date), el('td', {}, 'news'), el('td', {}, el('a', { href: n.link, target: '_blank', rel: 'noopener noreferrer' }, n.title.slice(0, 90)))))))
-      : el('div', { class: 'empty' }, 'No SEC filing naming the product and no clearance headline naming the company since the decision. Check the company’s investor-relations page before acting: press releases do not always reach these sources.'),
-    el('h3', {}, 'Position sizing (plan: fixed risk per trade)'),
-    el('div', { style: 'display:flex;gap:10px;align-items:center;flex-wrap:wrap' }, el('label', {}, 'Max loss $ ', riskIn), el('label', {}, 'Entry ', priceIn)), sizeOut,
-    el('div', { style: 'color:var(--ink-3);font-size:11px;margin-top:12px;line-height:1.5' }, 'Unvalidated strategy: paper-trade it (panel on the main page) until 100+ events show positive results after costs. Microcaps can be illiquid and manipulated. This is research, not a recommendation.'),
-  );
-  calc(); drawer.focus();
-}
-
 // ── data flow: snapshot every 5 s + Server-Sent Events for the live bits ──────────────────────
 let first = true;
 async function refresh() {
@@ -1748,7 +1616,7 @@ async function refresh() {
     if (first) { if (tapeItems.length < 8) for (const x of s.funnel.slice(0, 16 - tapeItems.length).reverse()) tapeItems.push(tapeForSignal({ ...x })); renderTape(); }
     first = false;
     renderHeader(s); layoutFunnel(); renderStages(s); renderFunnelTable(s); renderSelected(); renderSignalsTape(s); renderNoise(s); renderHeat(s); renderTimeline(s);
-    renderCongress(s); renderAgents(s); renderWatchlist(s); renderFinance(s); renderPolyBest(s); renderPolyWatch(s); renderPolyBets(s); renderPolyCompleted(s); renderFda(s); renderTrades(s); renderBriefs(s); renderLog(s); renderDips(s); renderHighlights(s); renderPicks(s); renderDipPaper(s); renderTrack(s); renderBacktest(s); renderCosts(s);
+    renderCongress(s); renderAgents(s); renderWatchlist(s); renderFinance(s); renderPolyBest(s); renderPolyWatch(s); renderPolyBets(s); renderPolyCompleted(s); renderTrades(s); renderBriefs(s); renderLog(s); renderDips(s); renderHighlights(s); renderPicks(s); renderDipPaper(s); renderTrack(s); renderBacktest(s); renderCosts(s);
   } catch (e) { console.warn('state refresh failed', e); }
 }
 refresh(); setInterval(refresh, window.PUBLIC_VIEW ? 30000 : 5000); // public visitors: a gentler refresh

@@ -44,11 +44,6 @@ export interface AppConfig {
     exit?: { stopPct: number | null; trailPct: number | null; takePct: number | null; maxHoldDays: number | null; trend: 'none' | 'sma5' | 'sma10' | 'ma20' | 'ma50'; onSignalLoss: boolean;
       trendConfirm?: 1 | 2; macd?: 'none' | 'hist' | 'int5' | 'int10'; rsi?: 'none' | 'drop70' | 'over80'; atrTrail?: number | null; breakevenPct?: number | null; notWorkingDays?: number | null; rsi2Over?: number | null; downDays?: number | null } };
   dashboard: { enabled: boolean; port: number; host: string };
-  fda: {
-    enabled: boolean; intervalMinutes: number; maxMovePct: number; maxVolumeSpike: number; minAdvUsd: number; smallCapUsd: number; minRunwayMonths: number;
-    applicantMap: Record<string, string>;
-    paper: { minAdvUsd: number; stopPct: number; targetPct: number; maxHoldDays: number; confirmPct: number; confirmVolumeX: number; confirmDays: number; costBps: number; benchmark: string };
-  };
   related: { maxMarkets: number; eventsPerQuery: number; sectorQueries: Record<string, string[]> };
   cappz: { port: number; host: string; includeCongress: boolean; offer: Record<string, unknown> };
   mm: { gamma: number; kappa: number; orderSize: number; maxInventory: number; feeRate: number; refreshSeconds: number };

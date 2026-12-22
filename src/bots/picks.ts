@@ -56,7 +56,7 @@ async function liveQuote(ticker: string, today: string, withInd: boolean): Promi
   const close = await currentPrice(ticker);
   if (!close) return null;
   if (!withInd) return { close, ma20: null, ma50: null };
-  const done = (await dailyHistory(ticker, new Date(Date.now() - 200 * 86_400_000).toISOString().slice(0, 10)).catch(() => [])).filter((b) => b.date < today);
+  const done = (await dailyHistory(ticker, new Date(Date.now() - 320 * 86_400_000).toISOString().slice(0, 10)).catch(() => [])).filter((b) => b.date < today);
   const ind = computeIndicators([...done, { date: today, close, high: close, low: close }]).at(-1)!;
   return { close, ma20: ind.sma20, ma50: ind.sma50, ind };
 }
@@ -69,7 +69,7 @@ type Watch = Record<string, { day0: string; lastSeen: string; firstPrice: number
  */
 async function allowedEntries(candidates: Candidate[], buyNow: Set<string>, watch: Watch, r: Rules, sessions: string[], today: string, livePrice: (t: string) => number | null): Promise<Candidate[]> {
   const e = r.entry, timing = e.timing ?? 'close';
-  const plain = timing === 'close' && !e.delay && e.window == null && e.maxAge == null && !e.pullbackPct && e.maxChasePct == null && e.maxVolPct == null && (e.confirm ?? 'none') === 'none' && !e.topN;
+  const plain = timing === 'close' && !e.delay && e.window == null && e.maxAge == null && !e.pullbackPct && e.maxChasePct == null && e.maxVolPct == null && (e.confirm ?? 'none') === 'none' && !e.topN && !e.sma3Above;
   if (plain) return candidates;
   const decision = timing === 'close' ? today : sessions.filter((d) => d < today).at(-1);
   if (!decision) return [];
@@ -80,7 +80,7 @@ async function allowedEntries(candidates: Candidate[], buyNow: Set<string>, watc
     const w = watch[c.ticker];
     if (!w) continue;
     start.set(c.ticker, idx.get(w.day0) ?? cal.findIndex((d) => d >= w.day0));
-    const bars = (await dailyHistory(c.ticker, new Date(Date.now() - 200 * 86_400_000).toISOString().slice(0, 10)).catch(() => [])).filter((b) => b.date < today);
+    const bars = (await dailyHistory(c.ticker, new Date(Date.now() - 320 * 86_400_000).toISOString().slice(0, 10)).catch(() => [])).filter((b) => b.date < today);
     const live = livePrice(c.ticker);
     const upTo: Bar[] = timing === 'close' ? (live ? [...bars, { date: today, close: live, high: live, low: live }] : bars) : bars.filter((b) => b.date <= decision);
     const a = upTo.find((b) => b.date === w.day0)?.close ?? w.firstPrice;
@@ -156,7 +156,7 @@ export async function runPicks(ctx: Ctx, highlights: Highlight[], at = new Date(
     for (const h of buys) watch[h.ticker] = watch[h.ticker] ? { ...watch[h.ticker], lastSeen: session } : { day0: session, lastSeen: session, firstPrice: h.shape?.last ?? null };
     db.kvSet('picks:watch', watch);
   }
-  const e = r.exit, needMa = e.trend !== 'none' || (e.macd ?? 'none') !== 'none' || (e.rsi ?? 'none') !== 'none' || !!e.atrTrail || !!e.rsi2Over || !!e.downDays || !!e.sma3x5;
+  const e = r.exit, needMa = e.trend !== 'none' || (e.macd ?? 'none') !== 'none' || (e.rsi ?? 'none') !== 'none' || !!e.atrTrail || !!e.rsi2Over || !!e.downDays || !!e.sma3x5 || !!e.sma3Under;
   const quotes = new Map<string, Quote | null>();
   for (const p of st.positions) quotes.set(p.ticker, await liveQuote(p.ticker, today, needMa));
   if (clock.open) for (const c of candidates.slice(0, r.maxPositions * 3)) if (!quotes.has(c.ticker)) quotes.set(c.ticker, await liveQuote(c.ticker, today, false));
@@ -219,7 +219,7 @@ export async function runPicks(ctx: Ctx, highlights: Highlight[], at = new Date(
         if (h) {
           const who = (x: Highlight['buys'][number]) => { const names = x.actor.split(' & '), role = (x.role ?? '').split(' / ')[0];
             return `${names[0].slice(0, 40)}${names.length > 1 ? ` +${names.length - 1} co-filer${names.length > 2 ? 's' : ''}` : ''}${role ? ` (${role})` : ''}`; };
-          const b = h.buys.slice(0, 2).map((x) => x.source === 'fda' ? `FDA clearance${x.role ? ` (${x.role})` : ''} ${x.date}` : `${who(x)} bought${usdTxt(x)} ${x.date}${x.filed ? `, filed ${x.filed}` : ''}`);
+          const b = h.buys.slice(0, 2).map((x) => `${who(x)} bought${usdTxt(x)} ${x.date}${x.filed ? `, filed ${x.filed}` : ''}`);
           lines.push(`  Why: ${b.join(' · ')}${h.buys.length > 2 ? ` · +${h.buys.length - 2} more` : ''}`);
         }
         if (p) lines.push(`  Paper portfolio: BOUGHT at $${p.entryPrice.toFixed(2)} (${Math.round((p.cost / value) * 100)}% of the portfolio)`);

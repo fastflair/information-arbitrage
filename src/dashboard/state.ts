@@ -7,8 +7,6 @@ import { usLink } from '../data/polyUs.ts';
 import { researchView } from '../bots/research.ts';
 import type { MarketCategory } from '../data/marketTags.ts';
 import { priceSource } from '../data/prices.ts';
-import { paperSummary } from '../bots/fdaPaper.ts';
-import { candidatesForState, fdaView } from '../bots/fdaResearch.ts';
 import { cachedResearch } from '../bots/stockResearch.ts';
 import { BOTS, botEnabled, botIntervalMs } from '../pipeline.ts';
 import { picksView } from '../bots/picks.ts';
@@ -94,13 +92,6 @@ export function buildState(ctx: Ctx) {
     .sort((a, b) => b.lastTs - a.lastTs).slice(0, 60);
   const finTagged = [...tagOf.values()].length;
 
-  // FDA early signals (last 45 days, live only) + paper-trading results.
-  const fdaSignals = q<Record<string, any>>("SELECT id, ticker, actor, subject, score, alerted_at, detected_at, link, reasons, data FROM signals WHERE source = 'fda' AND detected_at >= ? ORDER BY detected_at DESC LIMIT 60", iso(45 * 86_400_000))
-    .map((r) => fdaView({ id: r.id, ticker: r.ticker, actor: r.actor, subject: r.subject, link: r.link, detectedAt: r.detected_at, data: JSON.parse(r.data ?? '{}') }, r.score ?? 0, JSON.parse(r.reasons ?? '[]'), !!r.alerted_at));
-  const fdaSeen = q<{ n: number; base: number; lastSeen: string | null }>('SELECT COUNT(*) n, SUM(baseline) base, MAX(CASE WHEN baseline = 0 THEN first_seen END) lastSeen FROM fda_seen')[0];
-  const fda = { signals: fdaSignals, candidates: candidatesForState(ctx), paper: paperSummary(ctx), seen: fdaSeen, fileModified: db.kvGet<string>('fda:lastModified'), enabled: cfg.fda?.enabled ?? false,
-    rules: cfg.fda ? { stopPct: cfg.fda.paper.stopPct, targetPct: cfg.fda.paper.targetPct, maxHoldDays: cfg.fda.paper.maxHoldDays, confirmPct: cfg.fda.paper.confirmPct, benchmark: cfg.fda.paper.benchmark, costBps: cfg.fda.paper.costBps } : null };
-
   let backtest: unknown = null;
   if (existsSync(cfg.dataDir)) {
     const f = readdirSync(cfg.dataDir).filter((x) => /^backtest-.*\.json$/.test(x)).sort().at(-1);
@@ -124,7 +115,6 @@ export function buildState(ctx: Ctx) {
     dips: funnel.filter((s) => s.source === 'dip').slice(0, 10),
     highlights: (() => { const h = db.kvGet<{ list: Array<{ ticker: string }> }>('highlights'); return h ? { ...h, list: h.list.map((x) => ({ ...x, research: cachedResearch(ctx, x.ticker) })) } : null; })(),
     finance: { markets: finMarkets, taggedEvents: finTagged },
-    fda,
     polyCompleted: completed,
     polyBets: polyBetsView(ctx),
     polyResearch: (() => {
@@ -145,7 +135,7 @@ export function buildState(ctx: Ctx) {
     health: db.kvGet<{ issues: unknown[] }>('health:issues')?.issues ?? [],
     costs: [
       { feed: 'SEC EDGAR (Form 4)', cost: 0 }, { feed: 'House Clerk PTRs', cost: 0 }, { feed: 'Senate eFD', cost: 0 },
-      { feed: 'Polymarket stream + API', cost: 0 }, { feed: priceSource() === 'alpaca' ? 'Alpaca stock prices' : 'Yahoo daily prices', cost: 0 }, { feed: 'congress-legislators', cost: 0 }, { feed: 'FDA 510(k) / De Novo file', cost: 0 },
+      { feed: 'Polymarket stream + API', cost: 0 }, { feed: priceSource() === 'alpaca' ? 'Alpaca stock prices' : 'Yahoo daily prices', cost: 0 }, { feed: 'congress-legislators', cost: 0 },
     ],
   };
 }
