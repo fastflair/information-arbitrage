@@ -17,8 +17,14 @@ export interface Llm {
   model: string;
   /** true when calls go to a local OpenAI-compatible server (text only, slower, free). */
   local?: boolean;
-  json<T>(system: string, user: string | Array<Record<string, unknown>>, maxTokens?: number, effort?: 'none' | 'low' | 'medium'): Promise<T>;
+  /** effort: OpenAI reasoning level. localThinking: the local model's (default off); any level is mapped to one it supports (localLevel). */
+  json<T>(system: string, user: string | Array<Record<string, unknown>>, maxTokens?: number, effort?: Effort, localThinking?: Effort): Promise<T>;
 }
+
+export type Effort = 'none' | 'low' | 'medium' | 'high' | 'xhigh';
+/** Pure: the local chat template accepts only off, low, high and xhigh (llama.cpp rejects "medium" with a 400). null = thinking off. */
+export const localLevel = (e: Effort | undefined): 'low' | 'high' | 'xhigh' | null =>
+  !e || e === 'none' ? null : e === 'medium' ? 'high' : e;
 
 type Part = Record<string, any>;
 /** Pure-ish: user content with every PDF file part replaced by its text; null when a PDF has no extractable text. */
@@ -71,7 +77,8 @@ export function createLlm(opts: { apiKey: string; model: string; db: DB; dailyTo
     if (!content) throw new Error(`OpenAI returned no content (finish_reason ${body.choices?.[0]?.finish_reason}).`);
     return JSON.parse(content) as T;
   };
-  const localCall = async <T>(system: string, user: string | Part[], maxTokens: number): Promise<T> => {
+  const localCall = async <T>(system: string, user: string | Part[], maxTokens: number, thinking: Effort): Promise<T> => {
+    const level = localLevel(thinking);
     const res = await httpFetch(`${local}/chat/completions`, {
       method: 'POST', timeoutMs: 600_000, retries: 1, // local models are slow on long PDFs
       headers: { 'content-type': 'application/json', ...(opts.localKey ? { authorization: `Bearer ${opts.localKey}` } : {}) },
@@ -80,7 +87,7 @@ export function createLlm(opts: { apiKey: string; model: string; db: DB; dailyTo
         response_format: { type: 'json_object' },
         max_tokens: maxTokens,
         temperature: 0,
-        chat_template_kwargs: { enable_thinking: false }, // extraction, not reasoning (Qwen-style templates; ignored elsewhere)
+        ...(level ? { reasoning_effort: level } : { chat_template_kwargs: { enable_thinking: false } }), // off by default: extraction, not reasoning
         messages: [{ role: 'system', content: `${system}\nReply with one JSON object only.` }, { role: 'user', content: user }],
       }),
     });
@@ -98,14 +105,14 @@ export function createLlm(opts: { apiKey: string; model: string; db: DB; dailyTo
     available: !!local || !!opts.apiKey,
     local: !!local,
     model: local ? `local (${named ? modelLabel(opts.localModel!) : 'local'})` : opts.model,
-    async json<T>(system: string, user: string | Part[], maxTokens = 4000, effort: 'none' | 'low' | 'medium' = 'low'): Promise<T> {
+    async json<T>(system: string, user: string | Part[], maxTokens = 4000, effort: Effort = 'low', localThinking: Effort = 'none'): Promise<T> {
       if (!local) return openai<T>(system, user, maxTokens, effort);
       const text = pdfPartsToText(user);
       if (text === null) {
         if (opts.apiKey) return openai<T>(system, user, maxTokens, effort); // scanned PDF: only a vision model can read it
         throw new Error('PDF has no text layer and OPENAI_API_KEY is not set.');
       }
-      return localCall<T>(system, text, maxTokens);
+      return localCall<T>(system, text, maxTokens, localThinking);
     },
   };
   // No LLM_MODEL set: name the model from what the server has loaded (llama.cpp serves the GGUF path as its id).

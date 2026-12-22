@@ -102,3 +102,13 @@ test('modelLabel: short names for local model ids', () => {
   assert.equal(modelLabel('/models/llama-3.1-8b-instruct.Q4_K_M.gguf'), 'LLAMA 3.1 8B');
   assert.equal(modelLabel('mistral-small'), 'mistral-small');
 });
+
+test('local reasoning guard: only levels the local chat template accepts (no "medium"), off by default', async () => {
+  const { localLevel } = await import('../src/lib/llm.ts');
+  assert.equal(localLevel(undefined), null);
+  assert.equal(localLevel('none'), null);
+  assert.equal(localLevel('low'), 'low');
+  assert.equal(localLevel('medium'), 'high');
+  assert.equal(localLevel('high'), 'high');
+  assert.equal(localLevel('xhigh'), 'xhigh');
+});

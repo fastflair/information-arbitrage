@@ -138,7 +138,7 @@ export async function researchItem(ctx: Ctx, item: Pick<BestBet, 'tokenId' | 'co
         `\nFACTS:\n${facts || '(none)'}`,
         `\nNEWS (web search):\n${all.map((x, i) => `[${i + 1}] ${x.date ? x.date.slice(0, 10) + ' ' : ''}${x.source ? x.source + ': ' : ''}${x.title} — ${(x.snippet ?? '').slice(0, 300)}`).join('\n') || '(none)'}`,
       ].join('\n');
-      const j = await ctx.llm.json<{ probability: number; confidence: string; factors: Factor[]; summary: string; risks: string }>(SYSTEM, user, 1500, 'low');
+      const j = await ctx.llm.json<{ probability: number; confidence: string; factors: Factor[]; summary: string; risks: string }>(SYSTEM, user, 4000, 'low', 'low'); // local model thinks at low; the cap covers its thinking too
       const p = Number(j.probability);
       r.llmProb = Number.isFinite(p) ? Math.min(0.99, Math.max(0.01, p > 1 ? p / 100 : p)) : null;
       r.llmConf = ['low', 'medium', 'high'].includes(j.confidence) ? j.confidence : 'low';
