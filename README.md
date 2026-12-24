@@ -68,6 +68,8 @@ reads a filing only when the parser meets a layout it cannot read (such as noisy
 against the company it names (`src/data/tickerCheck.ts`): SEC's company list first, then a cached web search for the few
 it cannot confirm; a ticker is corrected only to an SEC-listed one with a matching name (OCR's "TRY" for Travelers → TRV),
 otherwise kept and marked unverified. The check is stored on each signal (`tickerCheck`, `tickerNote`, `filedTicker`).
+A scanned paper form marks its amount with an X in one of eleven columns, which OCR loses, so from a scan only trades
+whose ticker is written on the form are kept (no ticker is filled in from the name), and no trade may postdate its filing.
 
 The LLM (a local model via `LLM_BASE_URL`, else **gpt-6-luna**, `OPENAI_MODEL` changes it) writes the optional CAPPZ
 digest summary, stock and Polymarket research notes, and reads PTRs the parser cannot.
@@ -196,6 +198,7 @@ More than 40% down usually means something actually broke. Whether this beats si
 
 ```bash
 node --experimental-strip-types src/main.ts backfill house 2025 2026 --concurrency 6    # ~1,000 PTRs, parsed without the LLM
+node --experimental-strip-types src/main.ts backfill house 2025 2026 --reread           # re-read filings already read; adds only trades not yet stored
 node --experimental-strip-types src/main.ts backtest                       # all sources
 node --experimental-strip-types src/main.ts backtest --sources house --min-score 40
 ```

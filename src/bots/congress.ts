@@ -93,13 +93,13 @@ export function parsePtrText(text: string): { transactions: PtrTransaction[]; un
  * Checks the ticker of every trade that would be kept (one with no ticker too, e.g. lost to OCR) against the company it
  * names; corrected tickers replace the filed ones. Returns the checks by row index for the signals' data.
  */
-export async function checkPtrTickers(ctx: Ctx, txs: PtrTransaction[]): Promise<Map<number, TickerCheck & { filed: string | null }>> {
+export async function checkPtrTickers(ctx: Ctx, txs: PtrTransaction[], usable: (t: PtrTransaction) => boolean = () => true): Promise<Map<number, TickerCheck & { filed: string | null }>> {
   const out = new Map<number, TickerCheck & { filed: string | null }>();
   const companies = await ctx.sec.companies?.().catch(() => []) ?? [];
   if (!companies.length) return out; // no SEC list (SEC_USER_AGENT unset): searching every row would be too slow
   const { includeSales, minUsd } = ctx.cfg.congress;
   for (const [i, t] of txs.entries()) {
-    if (!keepPtrTx({ ...t, ticker: t.ticker ?? 'X' }, includeSales, minUsd)) continue;
+    if (!usable(t) || !keepPtrTx({ ...t, ticker: t.ticker ?? 'X' }, includeSales, minUsd)) continue;
     const r = await checkTicker(ctx.db, t.ticker, t.asset, companies, (q) => webSearch(q, 8, 'a'));
     out.set(i, { ...r, filed: t.ticker });
     if (r.status === 'corrected') { ctx.log(`congress: ticker ${r.note} for "${t.asset.slice(0, 60)}"`); t.ticker = r.ticker; }
@@ -150,9 +150,9 @@ export async function houseIndex(year: number): Promise<HouseFiling[]> {
  * parser finds no rows or meets lines it cannot read does the LLM read it: a local model gets the text a few pages at a
  * time (long PTRs list 100s of trades and one reply would run out of room), OpenAI gets the PDF itself.
  */
-export async function readPtrPdf(llm: Llm, name: string, pdf: Uint8Array): Promise<{ transactions?: PtrTransaction[]; via?: 'parser' | 'llm' }> {
+export async function readPtrPdf(llm: Llm, name: string, pdf: Uint8Array): Promise<{ transactions?: PtrTransaction[]; via?: 'parser' | 'llm'; ocr?: boolean }> {
   const raw = readableText(pdf), ocr = raw.startsWith(OCR_MARK), text = raw.replace(OCR_MARK, '');
-  if (text) { const p = parsePtrText(text); if (p.transactions.length && !p.unparsed) return { transactions: p.transactions, via: 'parser' }; }
+  if (text) { const p = parsePtrText(text); if (p.transactions.length && !p.unparsed) return { transactions: p.transactions, via: 'parser', ocr }; }
   if (!llm.available) throw new Error('the parser could not read this PTR and no LLM is configured');
   if (!llm.local || !text) return { ...(await llm.json<{ transactions?: PtrTransaction[] }>(PTR_PROMPT, [pdfPart(name, pdf)], 16_000, 'low')), via: 'llm' };
   const pages = text.split('\f').filter((p) => p.trim()), chunks: string[][] = [];
@@ -165,7 +165,7 @@ export async function readPtrPdf(llm: Llm, name: string, pdf: Uint8Array): Promi
     const r = await llm.json<{ transactions?: PtrTransaction[] }>(PTR_PROMPT, `${head}\n\n${c.join('\n')}`, 16_000, 'low');
     out.push(...(r.transactions ?? []));
   }
-  return { transactions: out, via: 'llm' };
+  return { transactions: out, via: 'llm', ocr };
 }
 
 /** Read one PTR PDF with the LLM; null when the PDF does not exist (paper filing). Marks it read either way. */
@@ -178,12 +178,16 @@ export async function readHousePtr(ctx: Ctx, f: HouseFiling, members: Member[]):
   const pdf = new Uint8Array(await res.arrayBuffer());
   const parsed = await readPtrPdf(llm, `${f.docId}.pdf`, pdf);
   if (parsed.via === 'llm') ctx.log(`house: ${f.docId} read by the LLM (the parser could not)`);
-  const checks = await checkPtrTickers(ctx, parsed.transactions ?? []);
+  // A scanned paper form marks its amount with an X in one of eleven columns, which OCR does not keep: the amounts read
+  // from one are guesses. Such a form rarely names a ticker, so keep only rows whose ticker is written on it, rather than
+  // filling one in from the asset name and alerting on a made-up amount. And no trade can postdate its own filing.
+  const usable = (t: PtrTransaction) => (!parsed.ocr || !!t.ticker?.trim()) && !(t.date && t.date > f.filingDate);
+  const checks = await checkPtrTickers(ctx, parsed.transactions ?? [], usable);
   const member = findMember(members, { first: f.first, last: f.last, state: f.state, chamber: 'rep' });
   const filer = [f.prefix, f.first, f.last, f.suffix].filter(Boolean).join(' ').replace(/^Hon\.\s*/, 'Rep. ');
   const out: Signal[] = [];
   (parsed.transactions ?? []).forEach((t, i) => {
-    if (keepPtrTx(t, cfg.congress.includeSales, cfg.congress.minUsd)) out.push(ptrSignal('house', f.docId, i, t, f.filingDate, filer, member, url, checks.get(i)));
+    if (usable(t) && keepPtrTx(t, cfg.congress.includeSales, cfg.congress.minUsd)) out.push(ptrSignal('house', f.docId, i, t, f.filingDate, filer, member, url, checks.get(i)));
   });
   db.bump('house:ptrs'); db.bump('house:transactions', (parsed.transactions ?? []).length); db.bump('house:kept', out.length);
   db.markSeen('house', f.docId);

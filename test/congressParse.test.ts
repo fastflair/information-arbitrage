@@ -72,3 +72,9 @@ test('ticker check: web results correct a misread ticker only to an SEC-listed o
   assert.equal(searches, 1);
   assert.equal((await checkTicker(db, 'ZZZ', 'Unknown Holdings', SEC, async () => [])).status, 'unverified'); // kept, never dropped
 });
+
+test('backfill re-read: a stored trade matches its re-read copy despite spacing and ticker punctuation', async () => {
+  const { tradeKey } = await import('../src/backfill.ts');
+  assert.equal(tradeKey('20030891', '2024-11-07', 'buy', '$100,001 -  $250,000', 'BRK.B'), tradeKey('20030891', '2024-11-07', 'buy', '$100,001 - $250,000', 'brkb'));
+  assert.notEqual(tradeKey('20030891', '2024-11-07', 'buy', '$15,001 - $50,000', 'NVDA'), tradeKey('20030891', '2024-11-07', 'buy', '$50,001 - $100,000', 'NVDA'));
+});

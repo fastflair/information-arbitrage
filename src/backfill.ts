@@ -1,8 +1,12 @@
 /**
  * Load historical House PTRs (whole years) so the backtest has a sample and the dip watcher has history.
- * Backfilled events are scored but never alerted. Cost: ~2–8K gpt-6-luna tokens per PTR (~500 PTRs per year).
+ * Backfilled events are scored but never alerted. PDFs are read by the rule-based parser (the LLM only for layouts it
+ * cannot read). `reread` reads filings already read once more (e.g. by the old LLM reader) and stores only trades not
+ * already stored for that filing: matched on date, side, amount and ticker (the filed or the corrected one), as many
+ * times as each occurs, since the new parser numbers rows differently.
  */
 import type { Ctx } from './context.ts';
+import type { Signal } from './types.ts';
 import { createLlm } from './lib/llm.ts';
 import { houseIndex, readHousePtr } from './bots/congress.ts';
 import { loadMembers, type Member } from './data/committees.ts';
@@ -10,12 +14,26 @@ import { scoreSignal } from './bots/convergence.ts';
 import { form4Rejects, form4Signal, parseForm4 } from './bots/form4.ts';
 import { getText } from './lib/http.ts';
 
-export async function backfillHouse(ctx0: Ctx, years: number[], opts: { limit: number; concurrency: number; budget?: number }): Promise<void> {
+/** Pure: a stored-trade key for matching re-read rows to trades already stored for the same filing. */
+export const tradeKey = (docId: string, date: string, side: string, amount: string, ticker: string) =>
+  `${docId}|${date}|${side}|${amount.replace(/\s+/g, ' ').replace(/\s*-\s*/, ' - ').trim()}|${ticker.toUpperCase().replace(/[.\-]/g, '')}`;
+
+export async function backfillHouse(ctx0: Ctx, years: number[], opts: { limit: number; concurrency: number; budget?: number; reread?: boolean }): Promise<void> {
   const ctx: Ctx = opts.budget ? { ...ctx0, llm: createLlm({ apiKey: ctx0.secrets.openaiKey, model: ctx0.secrets.openaiModel, db: ctx0.db, dailyTokenBudget: opts.budget, localUrl: ctx0.secrets.llmBaseUrl, localModel: ctx0.secrets.llmModel, localKey: ctx0.secrets.llmKey }) } : ctx0;
   const { db, log } = ctx;
-  if (!ctx.llm.available) throw new Error('Set LLM_BASE_URL (local model) or OPENAI_API_KEY.');
   const members = await loadMembers(db).catch(() => [] as Member[]);
-  const todo = (await Promise.all(years.map(houseIndex))).flat().filter((f) => !db.isSeen('house-read', f.docId)).slice(0, opts.limit);
+  const todo = (await Promise.all(years.map(houseIndex))).flat().filter((f) => opts.reread || !db.isSeen('house-read', f.docId)).slice(0, opts.limit);
+  // Trades already stored, counted per key (re-read mode skips that many matching rows of the same filing).
+  const stored = new Map<string, number>();
+  if (opts.reread) for (const r of db.raw.prepare("SELECT ticker, side, event_date, json_extract(data, '$.docId') doc, json_extract(data, '$.amount') amount FROM signals WHERE source = 'house'").all() as Array<Record<string, string>>)
+    stored.set(tradeKey(r.doc, r.event_date, r.side, r.amount ?? '', r.ticker), (stored.get(tradeKey(r.doc, r.event_date, r.side, r.amount ?? '', r.ticker)) ?? 0) + 1);
+  const already = (s: Signal) => {
+    for (const t of new Set([s.ticker!, String(s.data.filedTicker ?? s.ticker)])) {
+      const k = tradeKey(String(s.data.docId), s.eventDate, s.side, String(s.data.amount ?? ''), t), n = stored.get(k) ?? 0;
+      if (n > 0) { stored.set(k, n - 1); return true; }
+    }
+    return false;
+  };
   const tokens0 = db.tokensToday();
   log(`backfill: ${todo.length} House PTRs to read (${years.join(', ')}), concurrency ${opts.concurrency}`);
   let done = 0, trades = 0, failed = 0, stop = false;
@@ -25,6 +43,8 @@ export async function backfillHouse(ctx0: Ctx, years: number[], opts: { limit: n
       try {
         const sigs = (await readHousePtr(ctx, f, members)) ?? [];
         for (const s of sigs) {
+          if (opts.reread && already(s)) continue;
+          if (opts.reread) s.id = `${s.id}:r`; // the new parser's row numbers can collide with the old reader's ids
           s.detectedAt = `${s.filedDate}T12:00:00.000Z`; // as if seen on the day it was published
           s.data.backfill = true;
           if (s.ticker && !s.sector) s.sector = await ctx.sec.sectorForTicker(s.ticker).catch(() => null);

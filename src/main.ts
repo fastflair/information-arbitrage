@@ -9,7 +9,7 @@
  *   dashboard [--port N]    live desk dashboard only (http://127.0.0.1:8788); `run` and `serve` start it too
  *   whales refresh | list   rebuild the whale watchlist now / show it (it also refreshes every watchlistRefreshHours)
  *   whales clv              score every watched wallet by copy closing-line value now (the Best trades gate)
- *   backfill house <year…> [--limit N] [--concurrency N] [--budget TOKENS]   load historical House PTRs
+ *   backfill house <year…> [--limit N] [--concurrency N] [--budget TOKENS] [--reread]   load historical House PTRs (--reread: read filings read before again, store only missing trades)
  *   backtest [--sources house,senate,form4] [--min-score N]   copy-on-disclosure vs dip-and-turn returns
  *   picks                   the paper portfolio of recommended buys (open and closed)
  *   brief                   preview the morning Telegram brief (prints; sends nothing)
@@ -120,9 +120,9 @@ switch (cmd) {
   }
   case 'backfill': {
     if (args[0] === 'form4') { await backfillForm4(ctx, Number(args[1] ?? flag('days', '90')) || 90); break; }
-    if (args[0] !== 'house') throw new Error('Usage: backfill house <year…> [--limit N] [--concurrency N] [--budget TOKENS] | backfill form4 [days]');
+    if (args[0] !== 'house') throw new Error('Usage: backfill house <year…> [--limit N] [--concurrency N] [--budget TOKENS] [--reread] | backfill form4 [days]');
     const years = args.slice(1).filter((a) => /^\d{4}$/.test(a)).map(Number);
-    await backfillHouse(ctx, years.length ? years : [new Date().getUTCFullYear()], { limit: Number(flag('limit', '100000')), concurrency: Number(flag('concurrency', '4')), budget: Number(flag('budget', '0')) || undefined });
+    await backfillHouse(ctx, years.length ? years : [new Date().getUTCFullYear()], { limit: Number(flag('limit', '100000')), concurrency: Number(flag('concurrency', '4')), budget: Number(flag('budget', '0')) || undefined, reread: args.includes('--reread') });
     break;
   }
   case 'highlights': {
