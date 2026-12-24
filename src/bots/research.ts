@@ -73,7 +73,7 @@ function findPython(): string | null {
   }
   return (python = null);
 }
-export function webSearch(q: string, n = 6, timelimit: 'd' | 'w' | 'm' = 'w'): Promise<Array<{ title: string; url: string; snippet: string; date: string | null; source: string | null }>> {
+export function webSearch(q: string, n = 6, timelimit: 'd' | 'w' | 'm' | 'a' = 'w'): Promise<Array<{ title: string; url: string; snippet: string; date: string | null; source: string | null }>> {
   const py = findPython();
   if (!py) return Promise.resolve([]);
   return new Promise((resolve) => {

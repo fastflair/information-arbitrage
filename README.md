@@ -17,7 +17,7 @@ It drops the noise, scores what is left, and sends a 5-line brief. It is built t
 | Bot | Source (all free) | Keeps | LLM? |
 |---|---|---|---|
 | 1 FORM 4 WATCH | `sec.gov` live Form 4 Atom feed + filing XML (every 5m) | Code **P** open-market buys ≥ $250K by officers/directors. Drops grants (A), exercises (M), gifts, sales, 10b5-1 plans | no |
-| 2 CONGRESS RADAR | House Clerk FD index zip + PTR PDFs (15m); Senate eFD (30m, opt-in) | Stock/option purchases ≥ $15K, committee seats from `@unitedstates/congress-legislators` | **House PDFs only** |
+| 2 CONGRESS RADAR | House Clerk FD index zip + PTR PDFs (15m); Senate eFD (30m, opt-in) | Stock/option purchases ≥ $15K, committee seats from `@unitedstates/congress-legislators` | No (rule-based PDF parser) |
 | 3 WHALE TRACKER | Polymarket **real-time trade stream** (WebSocket) + leaderboards + positions; 10-min polling as backup | Smart-money watchlist (see below): **consensus** (≥3 wallets, same outcome, 15 min), **conviction** (one wallet ≥ $25K), **new-wallet bets** (≥ $10K from a wallet with ≤15 trades, sports/crypto-minute markets excluded) | no |
 | 4 CONVERGENCE | SQLite history | Rule-based 0–100 score, every rule listed in `reasons`. Re-scores earlier events when a new one forms a cluster | no |
 | 5 BRIEF | Yahoo chart (prices), CLOB midpoint | 5 lines: who/role · size · entry→now · signal · official link | no |
@@ -60,8 +60,17 @@ node --experimental-strip-types src/main.ts whales refresh   # rebuild now (~30 
 node --experimental-strip-types src/main.ts whales list      # rank, tags, profit, win rate, edge, average entry
 ```
 
-The LLM is **gpt-6-luna**, the cheapest OpenAI model available on your key (`OPENAI_MODEL` changes it). It is used only to
-read House PTR PDFs (about 1.5–8K tokens per filing at `reasoning_effort: low`) and to write the optional CAPPZ digest summary.
+**House PTR PDFs are read without the LLM.** They are one fixed form, so `pdftotext` and a rule-based parser
+(`parsePtrText` in `src/bots/congress.ts`) read them in milliseconds, even a 300-page filing with 3,000 trades. On the
+156 filings the LLM had read before, the parser matched 760 of its 762 stored trades (the other 2 were in a scan) and
+found 34 trades it had missed. Scanned PDFs are OCR'd with Tesseract (`sudo apt-get install tesseract-ocr`); the LLM
+reads a filing only when the parser meets a layout it cannot read (such as noisy OCR). Every kept trade's ticker is checked
+against the company it names (`src/data/tickerCheck.ts`): SEC's company list first, then a cached web search for the few
+it cannot confirm; a ticker is corrected only to an SEC-listed one with a matching name (OCR's "TRY" for Travelers → TRV),
+otherwise kept and marked unverified. The check is stored on each signal (`tickerCheck`, `tickerNote`, `filedTicker`).
+
+The LLM (a local model via `LLM_BASE_URL`, else **gpt-6-luna**, `OPENAI_MODEL` changes it) writes the optional CAPPZ
+digest summary, stock and Polymarket research notes, and reads PTRs the parser cannot.
 Scoring is deterministic, so it costs nothing and is reproducible and explainable. A daily token cap (`llm.dailyTokenBudget`) bounds spend.
 
 ## Quick start
@@ -186,7 +195,7 @@ was willing to pay. **DIP WATCH** flags a buy when the stock later trades 10–4
 More than 40% down usually means something actually broke. Whether this beats simply copying the trade is an empirical question, so:
 
 ```bash
-node --experimental-strip-types src/main.ts backfill house 2025 2026 --concurrency 6 --budget 8000000   # ~1,000 PTRs, ~6M luna tokens, one time
+node --experimental-strip-types src/main.ts backfill house 2025 2026 --concurrency 6    # ~1,000 PTRs, parsed without the LLM
 node --experimental-strip-types src/main.ts backtest                       # all sources
 node --experimental-strip-types src/main.ts backtest --sources house --min-score 40
 ```

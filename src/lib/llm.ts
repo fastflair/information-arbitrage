@@ -3,12 +3,16 @@
  * stock research notes.
  *
  * Local first: when LLM_BASE_URL is set (any OpenAI-compatible server: llama.cpp `llama-server`, Ollama, LM Studio, vLLM),
- * every call goes there with LLM_MODEL. Local models do not read PDFs, so PDF parts are turned into text with `pdftotext`
- * (poppler-utils) first; a PDF with no text layer (a scan) falls back to OpenAI when OPENAI_API_KEY is set. Local tokens
- * are free and do not count against the daily budget.
+ * every call goes there with LLM_MODEL. The local model reads text only (no images, no PDFs), so PDF parts are turned
+ * into text with `pdftotext` (poppler-utils) first; a PDF with no text layer (a scan) is OCR'd page by page with
+ * `pdftoppm` + `tesseract` (tesseract-ocr). Only if OCR is unavailable or finds nothing does a scan fall back to OpenAI
+ * (when OPENAI_API_KEY is set). Local tokens are free and do not count against the daily budget.
  * Otherwise: OpenAI Chat Completions with the cheapest model (default gpt-6-luna) and a daily token budget.
  */
 import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import type { DB } from '../db.ts';
 import { httpFetch } from './http.ts';
 
@@ -28,7 +32,7 @@ export const localLevel = (e: Effort | undefined): 'low' | 'high' | 'xhigh' | nu
 
 type Part = Record<string, any>;
 /** Pure-ish: user content with every PDF file part replaced by its text; null when a PDF has no extractable text. */
-export function pdfPartsToText(user: string | Part[], toText: (pdf: Buffer) => string = pdfText): string | Part[] | null {
+export function pdfPartsToText(user: string | Part[], toText: (pdf: Buffer) => string = readableText): string | Part[] | null {
   if (typeof user === 'string') return user;
   const out: Part[] = [];
   for (const p of user) {
@@ -36,13 +40,33 @@ export function pdfPartsToText(user: string | Part[], toText: (pdf: Buffer) => s
     const b64 = String(p.file?.file_data ?? '').replace(/^data:application\/pdf;base64,/, '');
     const txt = toText(Buffer.from(b64, 'base64')).trim();
     if (txt.replace(/\s+/g, '').length < 40) return null; // scanned / image-only PDF
-    out.push({ type: 'text', text: `Document ${p.file?.filename ?? ''} (text extracted from the PDF, layout kept):\n\n${txt}` });
+    out.push({ type: 'text', text: `Document ${p.file?.filename ?? ''} (text extracted from the PDF${txt.startsWith(OCR_MARK) ? ' by OCR: expect some misread characters' : ', layout kept'}):\n\n${txt.replace(OCR_MARK, '')}` });
   }
   return out.every((p) => p.type === 'text') ? out.map((p) => p.text).join('\n\n') : out;
 }
 /** Text of a PDF (pdftotext -layout); pages are separated by form feeds (\f). */
 export function pdfText(pdf: Buffer | Uint8Array): string {
   return execFileSync('pdftotext', ['-layout', '-q', '-', '-'], { input: pdf, maxBuffer: 32 * 1024 * 1024, timeout: 60_000 }).toString('utf8');
+}
+/** Text of a scanned PDF by OCR: each page rendered at 300 dpi (pdftoppm), read by tesseract; pages separated by \f. Throws if a tool is missing. */
+export function ocrPdf(pdf: Buffer | Uint8Array, maxPages = 60): string {
+  const dir = mkdtempSync(join(tmpdir(), 'ocr-'));
+  try {
+    writeFileSync(join(dir, 'in.pdf'), pdf);
+    execFileSync('pdftoppm', ['-r', '300', '-gray', '-png', '-l', String(maxPages), join(dir, 'in.pdf'), join(dir, 'p')], { timeout: 300_000 });
+    const pages = readdirSync(dir).filter((f) => f.endsWith('.png')).sort();
+    return pages.map((f) => execFileSync('tesseract', [join(dir, f), '-', '--psm', '6', '-c', 'preserve_interword_spaces=1'],
+      { timeout: 120_000, maxBuffer: 8 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] }).toString('utf8')).join('\f');
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+}
+/** Marks OCR'd text so the prompt can say so; stripped before it reaches the model. */
+export const OCR_MARK = '\u0000ocr\u0000';
+const meaningful = (t: string) => t.replace(/\s+/g, '').length >= 40;
+/** Pure-ish: a PDF's text layer, or its OCR'd text (prefixed with OCR_MARK) when it is a scan; '' when neither works. */
+export function readableText(pdf: Buffer | Uint8Array, text = pdfText, ocr: (pdf: Buffer | Uint8Array) => string = ocrPdf): string {
+  const t = text(pdf);
+  if (meaningful(t)) return t;
+  try { const o = ocr(pdf); return meaningful(o) ? OCR_MARK + o : ''; } catch { return ''; } // tesseract missing or failed: caller falls back
 }
 /** Pure: the JSON object in a model reply (local models sometimes wrap it in ``` fences or add a sentence). */
 export function parseJsonReply<T>(content: string): T {
@@ -109,8 +133,8 @@ export function createLlm(opts: { apiKey: string; model: string; db: DB; dailyTo
       if (!local) return openai<T>(system, user, maxTokens, effort);
       const text = pdfPartsToText(user);
       if (text === null) {
-        if (opts.apiKey) return openai<T>(system, user, maxTokens, effort); // scanned PDF: only a vision model can read it
-        throw new Error('PDF has no text layer and OPENAI_API_KEY is not set.');
+        if (opts.apiKey) return openai<T>(system, user, maxTokens, effort); // a scan OCR could not read: OpenAI reads the images
+        throw new Error('PDF has no text layer, OCR found no text (is tesseract-ocr installed?) and OPENAI_API_KEY is not set.');
       }
       return localCall<T>(system, text, maxTokens, localThinking);
     },

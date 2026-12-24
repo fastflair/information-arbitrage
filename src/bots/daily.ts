@@ -3,9 +3,10 @@
  *   brief   once a day at `digest.hour` (machine-local time; weekdays by default): the picks portfolio, yesterday's
  *           buys and sells, the top 10 buy candidates as a copy-ready line and what changed in it, the last day's
  *           alerts (plus any held back for the digest), the alert track record, and open health problems.
- *   health  every 10 min: a source that has not completed a poll in max(3 × its interval, 60 min), or a whale stream
+ *   health  every 10 min: a source that has not completed a poll in max(3 × its interval, 12 hours), or a whale stream
  *           down for 60+ min, gets one Telegram notice; another when it recovers. Brief stream reconnects (the
- *           server drops it every couple of hours) never reach the hour, so they send nothing.
+ *           server drops it every couple of hours) never reach the hour, so they send nothing; nor do
+ *           slow or abandoned polls (a House pass stuck on the local LLM) that recover within 12 hours.
  */
 import type { Ctx } from '../context.ts';
 import { sendTelegram } from '../lib/telegram.ts';
@@ -18,7 +19,7 @@ const pp = (x: number | null | undefined) => (x === null || x === undefined ? 'n
 const localDay = () => new Date().toLocaleDateString('en-CA');
 
 // ── health ─────────────────────────────────────────────────────────────────────────────────────────────────────
-const STREAM_OUTAGE_MS = 60 * 60_000;
+const STREAM_OUTAGE_MS = 60 * 60_000, SOURCE_OUTAGE_MS = 12 * 60 * 60_000;
 
 export interface HealthIssue { key: string; text: string }
 
@@ -26,7 +27,7 @@ export function healthIssues(ctx: Ctx, bots: Array<{ name: string; everyMs: numb
   const out: HealthIssue[] = [];
   for (const b of bots) {
     const ok = ctx.db.kvGet<{ at: string }>(`botok:${b.name}`), last = ctx.db.kvGet<{ error?: string }>(`bot:${b.name}`);
-    const since = Math.max(ok ? Date.parse(ok.at) : 0, startedAt), limit = Math.max(3 * b.everyMs, 60 * 60_000);
+    const since = Math.max(ok ? Date.parse(ok.at) : 0, startedAt), limit = Math.max(3 * b.everyMs, SOURCE_OUTAGE_MS);
     if (now - since > limit) out.push({ key: b.name, text: `${b.name} has not completed a poll since ${new Date(since).toLocaleString()}${last?.error ? ` (last error: ${last.error.slice(0, 120)})` : ''}` });
   }
   if (ctx.cfg.whales.enabled && ctx.cfg.whales.realtime) {

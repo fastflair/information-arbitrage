@@ -1,6 +1,10 @@
 /**
- * Bot 2 — CONGRESS RADAR. New Periodic Transaction Reports from the House Clerk (index zip + PDFs read by the LLM)
- * and, only if you enable it and accept its terms yourself, the Senate eFD (HTML).
+ * Bot 2 — CONGRESS RADAR. New Periodic Transaction Reports from the House Clerk (index zip + PDFs) and, only if you
+ * enable it and accept its terms yourself, the Senate eFD (HTML).
+ *
+ * House PDFs are a fixed form: their text (pdftotext; OCR for scans) is read by a rule-based parser (parsePtrText),
+ * milliseconds even for a 300-page filing. The LLM reads a filing only when the parser cannot (an unknown layout).
+ * Every kept trade's ticker is checked against the company it names (src/data/tickerCheck.ts: SEC list, then web search).
  *
  * LEGAL: 5 U.S.C. § 13107(c) makes it unlawful to use these reports for any commercial purpose other than by
  * news and communications media for dissemination to the general public. Keep this data for personal research;
@@ -12,9 +16,11 @@ import { daysBetween, isoDaysAgo } from '../context.ts';
 import { blocks, text } from '../lib/xml.ts';
 import { unzip } from '../lib/zip.ts';
 import { getBytes, httpFetch } from '../lib/http.ts';
-import { pdfPart, pdfText, type Llm } from '../lib/llm.ts';
+import { OCR_MARK, pdfPart, readableText, type Llm } from '../lib/llm.ts';
 import { findMember, loadMembers, type Member } from '../data/committees.ts';
 import { committeeSectors } from '../data/sectors.ts';
+import { checkTicker, type TickerCheck } from '../data/tickerCheck.ts';
+import { webSearch } from './research.ts';
 
 // ─── Shared parsing ──────────────────────────────────────────────
 
@@ -45,7 +51,63 @@ export function keepPtrTx(t: PtrTransaction, includeSales: boolean, minUsd: numb
   return parseAmountRange(t.amount)[1] >= minUsd;
 }
 
-function ptrSignal(chamber: 'house' | 'senate', docId: string, idx: number, t: PtrTransaction, filed: string, filer: string, member: Member | null, link: string): Signal {
+// ─── House PTR text parser ───────────────────────────────────────
+
+const PTR_DATE = String.raw`(\d{1,2}/\d{1,2}/\d{4})`;
+// One transaction row as pdftotext -layout prints it: [owner] asset… type txDate notifiedDate [amount…]
+const PTR_ROW = new RegExp(String.raw`^\s*(?:(SP|JT|DC)\s+)?(.*?)\s+(P|S \(partial\)|S|E)\s+${PTR_DATE}\s+${PTR_DATE}\s*(.*)$`);
+const PTR_DATES = new RegExp(String.raw`${PTR_DATE}\s+${PTR_DATE}`);
+const PTR_HEADER = /^\s*ID\s+Owner\s+Asset/;
+const PTR_STOP = /^\s*(F\s+S\s*:|S\s+O\s*:|D\s*:|C\s*:|\*\s*For the complete list|Filing ID #)/;
+
+/**
+ * Pure: the transactions of a House PTR from its text (pdftotext -layout, or OCR). A row's asset name and amount may
+ * wrap onto the next lines, also across a page break (the column header repeats). `unparsed` counts lines with two
+ * dates that are not a row: anything above 0 means an unknown layout, and the caller lets the LLM read it instead.
+ */
+export function parsePtrText(text: string): { transactions: PtrTransaction[]; unparsed: number } {
+  const lines = text.replace(/\f/g, '').split(/\r?\n/), out: PtrTransaction[] = [];
+  let unparsed = 0;
+  for (let i = 0; i < lines.length; i++) {
+    const m = PTR_ROW.exec(lines[i]);
+    if (!m) { if (PTR_DATES.test(lines[i])) unparsed++; continue; }
+    let asset = m[2].trim(), amount = m[6].trim();
+    for (let j = i + 1, n = 0; j < lines.length && n < 4; j++, n++) {
+      const l = lines[j];
+      if (PTR_HEADER.test(l)) { while (j + 1 < lines.length && !/\$200\?\s*$/.test(lines[j])) j++; continue; } // page break inside the row
+      if (!l.trim() || PTR_STOP.test(l) || PTR_ROW.test(l)) break;
+      const a = /(\$[\d,]+.*|Over \$.*)$/.exec(l.trim());
+      if (a) { amount = `${amount} ${a[1]}`.trim(); const rest = l.trim().slice(0, l.trim().length - a[1].length).trim(); if (rest) asset += ' ' + rest; }
+      else asset += ' ' + l.trim();
+    }
+    asset = asset.replace(/\s+/g, ' ');
+    out.push({
+      owner: m[1] ?? '', asset: asset.replace(/\s*\[[A-Z]{2,3}\]\s*/, ' ').trim(), ticker: [...asset.matchAll(/\(([A-Z][A-Z0-9.\-]{0,7})\)/g)].at(-1)?.[1] ?? null,
+      assetType: /\[([A-Z]{2,3})\]/.exec(asset)?.[1] ?? '', type: m[3], date: usDate(m[4]), notified: usDate(m[5]), amount: amount.replace(/\s*-\s*/, ' - ').replace(/\s+/g, ' '),
+    });
+  }
+  return { transactions: out, unparsed };
+}
+
+/**
+ * Checks the ticker of every trade that would be kept (one with no ticker too, e.g. lost to OCR) against the company it
+ * names; corrected tickers replace the filed ones. Returns the checks by row index for the signals' data.
+ */
+export async function checkPtrTickers(ctx: Ctx, txs: PtrTransaction[]): Promise<Map<number, TickerCheck & { filed: string | null }>> {
+  const out = new Map<number, TickerCheck & { filed: string | null }>();
+  const companies = await ctx.sec.companies?.().catch(() => []) ?? [];
+  if (!companies.length) return out; // no SEC list (SEC_USER_AGENT unset): searching every row would be too slow
+  const { includeSales, minUsd } = ctx.cfg.congress;
+  for (const [i, t] of txs.entries()) {
+    if (!keepPtrTx({ ...t, ticker: t.ticker ?? 'X' }, includeSales, minUsd)) continue;
+    const r = await checkTicker(ctx.db, t.ticker, t.asset, companies, (q) => webSearch(q, 8, 'a'));
+    out.set(i, { ...r, filed: t.ticker });
+    if (r.status === 'corrected') { ctx.log(`congress: ticker ${r.note} for "${t.asset.slice(0, 60)}"`); t.ticker = r.ticker; }
+  }
+  return out;
+}
+
+function ptrSignal(chamber: 'house' | 'senate', docId: string, idx: number, t: PtrTransaction, filed: string, filer: string, member: Member | null, link: string, check?: TickerCheck & { filed: string | null }): Signal {
   const [lo, hi] = parseAmountRange(t.amount);
   const kind = t.type.trim().toUpperCase();
   return {
@@ -53,7 +115,7 @@ function ptrSignal(chamber: 'house' | 'senate', docId: string, idx: number, t: P
     actor: filer, role: member?.committeeNames.slice(0, 2).map((n) => n.replace(/^(House|Senate|Joint) (Permanent Select |Select )?Committee on (the )?/, '')).join('; ') || (chamber === 'house' ? 'U.S. Representative' : 'U.S. Senator'),
     ticker: t.ticker!.trim().toUpperCase(), marketId: null, subject: t.asset, side: kind === 'P' || kind.startsWith('PURCHASE') ? 'buy' : 'sell',
     usdMin: lo, usdMax: hi, price: null, sector: null, link,
-    data: { docId, owner: t.owner, assetType: t.assetType, amount: t.amount, lagDays: t.date ? daysBetween(t.date, filed) : null, bioguide: member?.bioguide ?? null, committees: member?.committees ?? [], committeeSectors: member ? committeeSectors(member.committees) : [] },
+    data: { docId, ...(check ? { tickerCheck: check.status, tickerNote: check.note || undefined, filedTicker: check.status === 'corrected' ? check.filed : undefined } : {}), owner: t.owner, assetType: t.assetType, amount: t.amount, lagDays: t.date ? daysBetween(t.date, filed) : null, bioguide: member?.bioguide ?? null, committees: member?.committees ?? [], committeeSectors: member ? committeeSectors(member.committees) : [] },
   };
 }
 
@@ -84,24 +146,26 @@ export async function houseIndex(year: number): Promise<HouseFiling[]> {
 }
 
 /**
- * The PTR's transactions. OpenAI reads the PDF itself. A local model gets the PDF's text a few pages at a time (long PTRs
- * list 100s of trades and one reply would run out of room); the pages' transactions are joined. A PDF with no text layer
- * (a scan) goes through llm.json with the PDF, which falls back to OpenAI when it can.
+ * The PTR's transactions. The form's text (pdftotext, or OCR for a scan) goes through parsePtrText first. Only when the
+ * parser finds no rows or meets lines it cannot read does the LLM read it: a local model gets the text a few pages at a
+ * time (long PTRs list 100s of trades and one reply would run out of room), OpenAI gets the PDF itself.
  */
-export async function readPtrPdf(llm: Llm, name: string, pdf: Uint8Array): Promise<{ transactions?: PtrTransaction[] }> {
-  const text = llm.local ? pdfText(pdf) : '';
-  if (!llm.local || text.replace(/\s+/g, '').length < 40) return llm.json<{ transactions?: PtrTransaction[] }>(PTR_PROMPT, [pdfPart(name, pdf)], 16_000, 'low');
+export async function readPtrPdf(llm: Llm, name: string, pdf: Uint8Array): Promise<{ transactions?: PtrTransaction[]; via?: 'parser' | 'llm' }> {
+  const raw = readableText(pdf), ocr = raw.startsWith(OCR_MARK), text = raw.replace(OCR_MARK, '');
+  if (text) { const p = parsePtrText(text); if (p.transactions.length && !p.unparsed) return { transactions: p.transactions, via: 'parser' }; }
+  if (!llm.available) throw new Error('the parser could not read this PTR and no LLM is configured');
+  if (!llm.local || !text) return { ...(await llm.json<{ transactions?: PtrTransaction[] }>(PTR_PROMPT, [pdfPart(name, pdf)], 16_000, 'low')), via: 'llm' };
   const pages = text.split('\f').filter((p) => p.trim()), chunks: string[][] = [];
   for (const p of pages) { const last = chunks.at(-1); if (last && last.join('\n').length + p.length < 9_000) last.push(p); else chunks.push([p]); }
   const out: PtrTransaction[] = [];
   let n = 0;
   for (const c of chunks) {
     const from = n + 1; n += c.length;
-    const head = `Document ${name}, pages ${from}–${n} of ${pages.length} (text extracted from the PDF, layout kept). Extract only the transaction rows on these pages.${from > 1 ? ' The filer header is on page 1: use the filer name if it appears, otherwise leave it out.' : ''}`;
+    const head = `Document ${name}, pages ${from}–${n} of ${pages.length} (text extracted from the PDF${ocr ? ' by OCR: expect some misread characters' : ', layout kept'}). Extract only the transaction rows on these pages.${from > 1 ? ' The filer header is on page 1: use the filer name if it appears, otherwise leave it out.' : ''}`;
     const r = await llm.json<{ transactions?: PtrTransaction[] }>(PTR_PROMPT, `${head}\n\n${c.join('\n')}`, 16_000, 'low');
     out.push(...(r.transactions ?? []));
   }
-  return { transactions: out };
+  return { transactions: out, via: 'llm' };
 }
 
 /** Read one PTR PDF with the LLM; null when the PDF does not exist (paper filing). Marks it read either way. */
@@ -113,11 +177,13 @@ export async function readHousePtr(ctx: Ctx, f: HouseFiling, members: Member[]):
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const pdf = new Uint8Array(await res.arrayBuffer());
   const parsed = await readPtrPdf(llm, `${f.docId}.pdf`, pdf);
+  if (parsed.via === 'llm') ctx.log(`house: ${f.docId} read by the LLM (the parser could not)`);
+  const checks = await checkPtrTickers(ctx, parsed.transactions ?? []);
   const member = findMember(members, { first: f.first, last: f.last, state: f.state, chamber: 'rep' });
   const filer = [f.prefix, f.first, f.last, f.suffix].filter(Boolean).join(' ').replace(/^Hon\.\s*/, 'Rep. ');
   const out: Signal[] = [];
   (parsed.transactions ?? []).forEach((t, i) => {
-    if (keepPtrTx(t, cfg.congress.includeSales, cfg.congress.minUsd)) out.push(ptrSignal('house', f.docId, i, t, f.filingDate, filer, member, url));
+    if (keepPtrTx(t, cfg.congress.includeSales, cfg.congress.minUsd)) out.push(ptrSignal('house', f.docId, i, t, f.filingDate, filer, member, url, checks.get(i)));
   });
   db.bump('house:ptrs'); db.bump('house:transactions', (parsed.transactions ?? []).length); db.bump('house:kept', out.length);
   db.markSeen('house', f.docId);
@@ -126,8 +192,7 @@ export async function readHousePtr(ctx: Ctx, f: HouseFiling, members: Member[]):
 }
 
 async function runHouse(ctx: Ctx): Promise<Signal[]> {
-  const { cfg, db, llm, log } = ctx;
-  if (!llm.available) { log('house: no LLM (set LLM_BASE_URL or OPENAI_API_KEY) — PDFs cannot be read, skipped.'); return []; }
+  const { cfg, db, log } = ctx;
   const filings = await houseIndex(new Date().getUTCFullYear());
   const cutoff = isoDaysAgo(cfg.congress.house.backfillDays).slice(0, 10);
   const fresh = filings.filter((f) => !db.isSeen('house', f.docId) && f.filingDate >= cutoff);
@@ -208,7 +273,8 @@ async function runSenate(ctx: Ctx): Promise<Signal[]> {
       const txs = parseSenatePtr(await page.text());
       const member = findMember(members, { first, last, chamber: 'sen' });
       const filedIso = usDate(filed);
-      txs.forEach((t, i) => { if (keepPtrTx(t, cfg.congress.includeSales, cfg.congress.minUsd)) out.push(ptrSignal('senate', id, i, t, filedIso, `Sen. ${first} ${last}`, member, `${EFD}${path}`)); });
+      const checks = await checkPtrTickers(ctx, txs);
+      txs.forEach((t, i) => { if (keepPtrTx(t, cfg.congress.includeSales, cfg.congress.minUsd)) out.push(ptrSignal('senate', id, i, t, filedIso, `Sen. ${first} ${last}`, member, `${EFD}${path}`, checks.get(i))); });
       db.markSeen('senate', id);
       read++;
     } catch (e) { log(`senate: ${id} failed: ${(e as Error).message}`); }

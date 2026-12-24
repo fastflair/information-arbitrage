@@ -112,3 +112,16 @@ test('local reasoning guard: only levels the local chat template accepts (no "me
   assert.equal(localLevel('high'), 'high');
   assert.equal(localLevel('xhigh'), 'xhigh');
 });
+
+test('scanned PDFs: OCR text when there is no text layer, marked for the prompt; empty when OCR is missing', async () => {
+  const { readableText, pdfPartsToText, pdfPart, OCR_MARK } = await import('../src/lib/llm.ts');
+  const pdf = new Uint8Array([1]), row = 'SP NVDA Purchase 11/03/2026 $1,001 - $15,000 Rep. Example filer';
+  let ocrCalls = 0;
+  assert.equal(readableText(pdf, () => row, () => { ocrCalls++; return ''; }), row); // text layer: no OCR
+  assert.equal(ocrCalls, 0);
+  assert.equal(readableText(pdf, () => '  ', () => row), OCR_MARK + row);
+  assert.equal(readableText(pdf, () => '', () => { throw new Error('spawn tesseract ENOENT'); }), '');
+  const t = String(pdfPartsToText([pdfPart('x.pdf', pdf)], () => OCR_MARK + row));
+  assert.match(t, /by OCR: expect some misread characters/);
+  assert.ok(!t.includes(OCR_MARK) && t.includes('NVDA Purchase'));
+});

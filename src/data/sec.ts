@@ -1,4 +1,4 @@
-/** SEC lookups: ticker → CIK, CIK → SIC sector. Cached in SQLite; needs SEC_USER_AGENT. */
+/** SEC lookups: ticker → CIK, CIK → SIC sector, the listed-company list (ticker + name). Cached in SQLite; needs SEC_USER_AGENT. */
 import type { DB } from '../db.ts';
 import { getJson } from '../lib/http.ts';
 import { sectorForSic } from './sectors.ts';
@@ -16,6 +16,17 @@ export function createSec(db: DB, userAgent: string) {
     for (const r of Object.values(raw)) map[r.ticker.toUpperCase()] = r.cik_str;
     db.kvSet('sec:tickers', map);
     return map;
+  }
+
+  /** SEC's listed companies with their names (company_tickers.json), for checking tickers against company names. */
+  async function companies(): Promise<Array<{ ticker: string; cik: number; title: string }>> {
+    if (!userAgent) return [];
+    const cached = db.kvGet<Array<{ ticker: string; cik: number; title: string }>>('sec:companies', 7 * DAY);
+    if (cached) return cached;
+    const raw = await getJson<Record<string, { cik_str: number; ticker: string; title: string }>>('https://www.sec.gov/files/company_tickers.json', ua);
+    const list = Object.values(raw).map((r) => ({ ticker: r.ticker.toUpperCase(), cik: r.cik_str, title: r.title }));
+    db.kvSet('sec:companies', list);
+    return list;
   }
 
   async function sicFor(cik: number | string): Promise<{ sic: string; sicDescription: string } | null> {
@@ -50,6 +61,7 @@ export function createSec(db: DB, userAgent: string) {
     userAgent,
     sicFor,
     form4History,
+    companies,
     async cikFor(ticker: string) { return userAgent ? ((await tickerMap())[ticker.toUpperCase().replace('.', '-')] ?? null) : null; },
     async sectorForCik(cik: number | string) { const s = await sicFor(cik); return sectorForSic(s?.sic); },
     async sectorForTicker(ticker: string) {

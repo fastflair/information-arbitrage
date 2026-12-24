@@ -62,14 +62,15 @@ test('track record: forward returns and excess over SPY from the first close on/
   assert.ok(Math.abs(f.toDate - 0.2) < 1e-9);
 });
 
-test('health: a source with no successful poll in 3× its interval (min 60 min) is flagged once', () => {
+test('health: a source with no successful poll in 3× its interval (min 12 hours) is flagged; shorter stalls are not', () => {
   const db = openDb(':memory:');
   const ctx = { db, cfg: { whales: { enabled: false, realtime: false } } } as any;
   const t0 = Date.parse('2026-12-08T12:00:00Z');
   db.kvSet('botok:form4', { at: new Date(t0).toISOString() });
   const bots = [{ name: 'form4', everyMs: 5 * 60_000 }];
-  assert.equal(healthIssues(ctx, bots, t0 - 3_600_000, t0 + 59 * 60_000).length, 0);
-  assert.equal(healthIssues(ctx, bots, t0 - 3_600_000, t0 + 61 * 60_000).length, 1);
+  assert.equal(healthIssues(ctx, bots, t0 - 3_600_000, t0 + 3 * 3_600_000).length, 0); // a House pass abandoned for a few hours: no alert
+  assert.equal(healthIssues(ctx, bots, t0 - 3_600_000, t0 + 11.9 * 3_600_000).length, 0);
+  assert.equal(healthIssues(ctx, bots, t0 - 3_600_000, t0 + 12.1 * 3_600_000).length, 1);
 });
 
 test('health: the whale stream is flagged only after an hour-long outage, not a brief reconnect', () => {

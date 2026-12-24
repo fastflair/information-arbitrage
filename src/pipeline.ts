@@ -67,13 +67,19 @@ export async function runForever(ctx: Ctx): Promise<never> {
     startWhaleStream(ctx, async (sigs) => { await sendBriefs(ctx, await converge(ctx, sigs)); });
   }
   for (const [i, b] of bots.entries()) {
-    // A poll that never settles (a request that hangs past its timeouts) must not stop the bot for good:
-    // give up waiting after max(10 min, 2 × interval) and schedule the next poll anyway.
+    // A poll that never settles (a request that hangs past its timeouts) must not stop the bot for good: stop waiting
+    // after max(10 min, 2 × interval) and keep the schedule. The slow poll is not cancelled, so the next one is skipped
+    // until it finishes: overlapping polls would each redo the same work (a 300-page House PTR read chunk by chunk by
+    // the local LLM) and compete for the model.
+    let busy = false;
     const loop = async () => {
       const every = botIntervalMs(ctx, b), limitMs = Math.max(10 * 60_000, 2 * every);
+      if (busy) { ctx.log(`${b}: previous poll still running: skipping this one`); setTimeout(loop, every); return; }
       let timer: ReturnType<typeof setTimeout> | undefined;
+      busy = true;
+      const run = runBot(ctx, b).finally(() => { busy = false; });
       try {
-        await Promise.race([runBot(ctx, b), new Promise<never>((_, rej) => { timer = setTimeout(() => rej(new Error(`poll still running after ${Math.round(limitMs / 60_000)} min: abandoned`)), limitMs); })]);
+        await Promise.race([run, new Promise<never>((_, rej) => { timer = setTimeout(() => rej(new Error(`poll still running after ${Math.round(limitMs / 60_000)} min: left to finish in the background`)), limitMs); })]);
       } catch (e) {
         ctx.log(`${b}: ${(e as Error).message}`);
         try { ctx.db.kvSet(`bot:${b}`, { at: new Date().toISOString(), events: 0, alerts: 0, ok: false, error: (e as Error).message }); } catch { /* db busy */ }
