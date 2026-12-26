@@ -339,8 +339,10 @@ Findings (2025-03-03 → 2026-12-08):
   Preview without sending: `node --experimental-strip-types src/main.ts brief`.
 * **Alert track record** (dashboard + brief): every stock alert actually sent, from the first close after it, to date and after 5/20/60 sessions, raw and
   vs SPY, by source and score band. Backfilled history is excluded. The `backtest` command also reports copy-on-disclosure returns by score band.
-* **Health** (`health`): a source with no successful poll in 3× its interval (at least 60 min), or a whale stream down 15+ min, gets one Telegram
-  notice and a red chip on the dashboard, and another when it recovers.
+* **Health** (`health`): a source with no successful poll in 3× its interval (at least 12 hours), or a whale stream down 60+ min, gets one Telegram
+  notice and a red chip on the dashboard, and another when it recovers. A hung poll is written off after 30 min or 3× its interval, whichever is longer
+  (House/Senate: 6 hours, for slow local-LLM reads), and polling resumes without a restart. Form 4 re-reads the last few days of the SEC feed at start and
+  every 6 hours, so filings missed in an outage are picked up late rather than lost.
 * **Alert routing** (`alerts`, both off by default): `digestOnlySources` sends those sources' alerts to the morning brief instead of Telegram;
   `groupWindowSeconds` holds stock alerts so same-ticker alerts from separate passes share one message (alerts from one pass are always combined).
   As of December 2026 about 1–2 alerts a day are sent, and none of them would have merged under a 5-minute window, so both stay off.

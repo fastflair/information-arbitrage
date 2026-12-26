@@ -193,6 +193,32 @@ export function topBuyTickers(list: Array<{ ticker: string; assessment: string }
 export const highlightOpts = (ctx: Ctx): HighlightOpts => ({ ...DEFAULT_HIGHLIGHTS, ...(ctx.cfg.dips.highlights ?? {}) });
 export const byRank = (a: Highlight, b: Highlight) => b.score - a.score || b.catalyst - a.catalyst;
 
+export interface WhaleRow { wallet: string; title: string; side: string; size: number; price: number }
+
+/**
+ * Pure: look up whale flow per company. Trades are summed per market title once (some 500K trades share 50K titles),
+ * and a cheap substring test runs before the word-bounded match. Matching every trade against every stock froze the
+ * whole process for minutes per refresh, dropping the trade stream.
+ */
+export function whaleFlowIndex(rows: WhaleRow[]): (company: string, ticker: string) => WhaleFlow {
+  const byTitle = new Map<string, { lower: string; buyUsd: number; sellUsd: number; wallets: Set<string> }>();
+  for (const t of rows) {
+    let g = byTitle.get(t.title);
+    if (!g) byTitle.set(t.title, g = { lower: String(t.title).toLowerCase(), buyUsd: 0, sellUsd: 0, wallets: new Set() });
+    if (t.side === 'BUY') g.buyUsd += t.size * t.price; else g.sellUsd += t.size * t.price;
+    g.wallets.add(t.wallet);
+  }
+  return (company, ticker) => {
+    const w = NO_WHALES(), name = company.toLowerCase(), tag = `(${ticker.toLowerCase()})`;
+    for (const [title, g] of byTitle) {
+      if (!(g.lower.includes(name) || g.lower.includes(tag)) || !namesCompany(title, company, ticker)) continue;
+      w.buyUsd += g.buyUsd; w.sellUsd += g.sellUsd; w.markets.add(title);
+      for (const x of g.wallets) w.wallets.add(x);
+    }
+    return w;
+  };
+}
+
 /** Rebuild the list (one price request per ticker, cached 6 h by the price layer). Stored in kv `highlights`. */
 export async function refreshHighlights(ctx: Ctx): Promise<Highlight[]> {
   const { db, cfg } = ctx;
@@ -205,7 +231,8 @@ export async function refreshHighlights(ctx: Ctx): Promise<Highlight[]> {
   for (const r of rows) byTicker.set(r.ticker, [...(byTicker.get(r.ticker) ?? []), r]);
 
   const sinceTs = Math.floor(Date.now() / 1000) - 30 * 86_400;
-  const whaleRows = db.raw.prepare('SELECT wallet, title, side, size, price FROM whale_trades WHERE ts >= ?').all(sinceTs) as Array<{ wallet: string; title: string; side: string; size: number; price: number }>;
+  const whaleRows = db.raw.prepare('SELECT wallet, title, side, size, price FROM whale_trades WHERE ts >= ?').all(sinceTs) as unknown as WhaleRow[];
+  const whaleFlow = whaleFlowIndex(whaleRows);
 
   const out: Highlight[] = [];
   const from = isoDaysAgo(Math.max(o.windowDays, cfg.dips.lookbackDays) + 80).slice(0, 10);
@@ -214,14 +241,8 @@ export async function refreshHighlights(ctx: Ctx): Promise<Highlight[]> {
     if (!list.some((r) => r.side === 'buy')) continue;
     const bars = await dailyHistory(ticker, from).catch(() => [] as Bar[]);
     const company = companyName(list.find((r) => r.side === 'buy')!.subject ?? ticker) || ticker;
-    const w = NO_WHALES();
-    for (const t of whaleRows) {
-      if (!namesCompany(t.title, company, ticker)) continue;
-      const usd = t.size * t.price;
-      if (t.side === 'BUY') w.buyUsd += usd; else w.sellUsd += usd;
-      w.wallets.add(t.wallet); w.markets.add(t.title);
-    }
-    const h = evaluateTicker(ticker, list, bars, o, today, w);
+    const h = evaluateTicker(ticker, list, bars, o, today, whaleFlow(company, ticker));
+    await new Promise((r) => setImmediate(r)); // cached prices never yield: let timers and sockets run between stocks
     if (h) out.push(h);
   }
   out.sort(byRank);

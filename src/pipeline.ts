@@ -52,13 +52,54 @@ export async function runBot(ctx: Ctx, bot: BotName): Promise<{ events: number; 
     return { events: 0, alerts: 0 };
   }
   const hits = await converge(ctx, signals);
+  for (const s of signals) if (s.source === 'form4') ctx.db.markSeen('form4', String(s.data.accession)); // only once stored
   const alerts = await sendBriefs(ctx, hits);
   ctx.db.kvSet(`bot:${bot}`, { at: new Date().toISOString(), events: signals.length, alerts, ok: true });
   ctx.db.kvSet(`botok:${bot}`, { at: new Date().toISOString() });
   return { events: signals.length, alerts };
 }
 
-/** Run forever: each enabled bot on its own interval, never overlapping itself. */
+/**
+ * How long to wait for a poll (`limitMs`) and when to give up on one that is still running (`giveUpMs`).
+ * House and Senate get hours: reading a 300-page scanned PTR with the local LLM is slow but does finish.
+ */
+export function pollLimits(bot: BotName, everyMs: number): { limitMs: number; giveUpMs: number } {
+  const limitMs = Math.max(10 * 60_000, 2 * everyMs);
+  return { limitMs, giveUpMs: Math.max(bot === 'house' || bot === 'senate' ? 6 * 3_600_000 : 30 * 60_000, 3 * everyMs) };
+}
+
+/**
+ * One bot's schedule. A slow poll keeps running in the background and the next ones are skipped, so polls never redo
+ * each other's work or compete for the local LLM. A poll still running after `giveUpMs` is hung: it is written off and
+ * polling resumes (Dec 24 2026: one hung request blocked Form 4 until a manual restart).
+ */
+export function pollLoop(o: { name: string; everyMs: number; limitMs: number; giveUpMs: number; run: () => Promise<unknown>; log: (m: string) => void; onFail: (error: string) => void }): () => Promise<void> {
+  let current: { at: number } | null = null;
+  const mins = (ms: number) => Math.round(ms / 60_000);
+  const loop = async () => {
+    if (current) {
+      const age = Date.now() - current.at;
+      if (age < o.giveUpMs) { o.log(`${o.name}: previous poll still running: skipping this one`); setTimeout(loop, o.everyMs); return; }
+      o.log(`${o.name}: previous poll hung for ${mins(age)} min: giving up on it and polling again`);
+    }
+    const me = { at: Date.now() };
+    current = me;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const run = o.run().finally(() => { if (current === me) current = null; }); // a written-off poll must not release its successor
+    try {
+      await Promise.race([run, new Promise<never>((_, rej) => { timer = setTimeout(() => rej(new Error(`poll still running after ${mins(o.limitMs)} min: left to finish in the background`)), o.limitMs); })]);
+    } catch (e) {
+      o.log(`${o.name}: ${(e as Error).message}`);
+      try { o.onFail((e as Error).message); } catch { /* db busy */ }
+    } finally {
+      clearTimeout(timer);
+      setTimeout(loop, o.everyMs);
+    }
+  };
+  return loop;
+}
+
+/** Run forever: each enabled bot on its own interval (pollLoop). */
 export async function runForever(ctx: Ctx): Promise<never> {
   const bots = BOTS.filter((b) => botEnabled(ctx, b));
   ctx.log(`monitor up: ${bots.map((b) => `${b}/${botIntervalMs(ctx, b) / 60_000}m`).join(', ')} · min score ${ctx.cfg.minScore} · LLM ${ctx.llm.available ? ctx.llm.model : 'off'} · Telegram ${ctx.secrets.telegramToken ? 'on' : 'off (console)'}`);
@@ -67,27 +108,11 @@ export async function runForever(ctx: Ctx): Promise<never> {
     startWhaleStream(ctx, async (sigs) => { await sendBriefs(ctx, await converge(ctx, sigs)); });
   }
   for (const [i, b] of bots.entries()) {
-    // A poll that never settles (a request that hangs past its timeouts) must not stop the bot for good: stop waiting
-    // after max(10 min, 2 × interval) and keep the schedule. The slow poll is not cancelled, so the next one is skipped
-    // until it finishes: overlapping polls would each redo the same work (a 300-page House PTR read chunk by chunk by
-    // the local LLM) and compete for the model.
-    let busy = false;
-    const loop = async () => {
-      const every = botIntervalMs(ctx, b), limitMs = Math.max(10 * 60_000, 2 * every);
-      if (busy) { ctx.log(`${b}: previous poll still running: skipping this one`); setTimeout(loop, every); return; }
-      let timer: ReturnType<typeof setTimeout> | undefined;
-      busy = true;
-      const run = runBot(ctx, b).finally(() => { busy = false; });
-      try {
-        await Promise.race([run, new Promise<never>((_, rej) => { timer = setTimeout(() => rej(new Error(`poll still running after ${Math.round(limitMs / 60_000)} min: left to finish in the background`)), limitMs); })]);
-      } catch (e) {
-        ctx.log(`${b}: ${(e as Error).message}`);
-        try { ctx.db.kvSet(`bot:${b}`, { at: new Date().toISOString(), events: 0, alerts: 0, ok: false, error: (e as Error).message }); } catch { /* db busy */ }
-      } finally {
-        clearTimeout(timer);
-        setTimeout(loop, every);
-      }
-    };
+    const every = botIntervalMs(ctx, b);
+    const loop = pollLoop({
+      name: b, everyMs: every, ...pollLimits(b, every), run: () => runBot(ctx, b), log: ctx.log,
+      onFail: (error) => ctx.db.kvSet(`bot:${b}`, { at: new Date().toISOString(), events: 0, alerts: 0, ok: false, error }),
+    });
     setTimeout(loop, i * 5_000); // stagger the first polls
   }
   // Health watchdog + morning brief every 10 min; held alerts (alerts.groupWindowSeconds) every 30 s.

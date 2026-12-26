@@ -119,22 +119,47 @@ export function form4Signal(p: Form4Purchase, accession: string, indexUrl: strin
   };
 }
 
-/** One poll: newest filings first, stop at the first already-seen page. */
+const PAGE = 100, MAX_ROWS = 4000, SWEEP_MS = 6 * 3_600_000; // 4000 rows is about two to three days of filings
+let lastSweep = 0;
+
+/**
+ * Unseen filings, newest first. Reads pages until one reaches filings already seen. A page is 100 raw rows but far fewer
+ * filings (each is listed per issuer and owner, among other form types), so only the raw count tells the last page.
+ * `sweep` reads the whole feed regardless, to pick up filings an outage or a failed download left behind.
+ */
+export async function fetchFresh(get: (start: number) => Promise<string>, isSeen: (accession: string) => boolean, o: { maxRows: number; sweep: boolean; log: (m: string) => void }): Promise<{ fresh: FeedEntry[]; complete: boolean }> {
+  const fresh = new Map<string, FeedEntry>();
+  for (let start = 0; start < o.maxRows; start += PAGE) {
+    let atom: string;
+    try { atom = await get(start); } catch (e) {
+      if (!start) throw e;
+      o.log(`form4: feed page ${start / PAGE + 1} failed: ${(e as Error).message}`);
+      return { fresh: [...fresh.values()], complete: false };
+    }
+    const entries = parseFeed(atom), unseen = entries.filter((e) => !isSeen(e.accession));
+    for (const e of unseen) if (!fresh.has(e.accession)) fresh.set(e.accession, e);
+    if (blocks(atom, 'entry').length < PAGE || (!o.sweep && unseen.length < entries.length)) break;
+  }
+  return { fresh: [...fresh.values()], complete: true };
+}
+
+/**
+ * One poll. A kept purchase is not marked seen here: runBot does that once the signal is stored, so a poll that dies
+ * in between is retried instead of losing the buy. The first poll after a start, and one every 6 hours, is a sweep.
+ */
 export async function runForm4(ctx: Ctx): Promise<Signal[]> {
   const { cfg, db, sec, log } = ctx;
   if (!sec.enabled) { log('form4: SEC_USER_AGENT is not set — skipped (SEC blocks undeclared tools).'); return []; }
   const firstRun = db.seenCount('form4') === 0;
-  const fresh: FeedEntry[] = [];
-  for (let start = 0; start < (firstRun ? 100 : 400); start += 100) {
-    const entries = parseFeed(await getText(FEED(start), { userAgent: sec.userAgent }));
-    const unseen = entries.filter((e) => !db.isSeen('form4', e.accession) && !fresh.some((f) => f.accession === e.accession));
-    fresh.push(...unseen);
-    if (entries.length < 100 || unseen.length < entries.length) break;
-  }
+  const sweep = !firstRun && Date.now() - lastSweep > SWEEP_MS;
+  const { fresh, complete } = await fetchFresh((start) => getText(FEED(start), { userAgent: sec.userAgent }), (a) => db.isSeen('form4', a), { maxRows: firstRun ? PAGE : MAX_ROWS, sweep, log });
+  if (!complete) lastSweep = 0; // the pages not read are picked up by a sweep on the next poll
+  else if (sweep) lastSweep = Date.now();
   const out: Signal[] = [];
   let kept = 0, dropped = 0;
   const held = openPickTickers(ctx);
   for (const e of fresh.reverse()) {
+    if (db.isSeen('form4', e.accession)) continue; // handled meanwhile by another poll
     try {
       const txt = await getText(e.indexUrl.replace(/-index\.html?$/, '.txt'), { userAgent: sec.userAgent });
       const xml = /<XML>([\s\S]*?)<\/XML>/i.exec(txt)?.[1] ?? '';
@@ -145,11 +170,11 @@ export async function runForm4(ctx: Ctx): Promise<Signal[]> {
         out.push(form4Signal(p!, e.accession, e.indexUrl, e.updated, await sec.sectorForCik(p!.issuerCik)));
         db.bump('form4:kept');
         kept++;
-      } else {
-        dropped++; db.bump(`form4:drop:${why[0]}`);
-        const sale = held.size && xml ? parseForm4Sales(xml) : null;
-        if (sale && held.has(sale.ticker)) await notePickSale(ctx, sale.ticker, { date: sale.date, who: sale.who, usd: sale.usd, plan: sale.plan, link: e.indexUrl });
+        continue;
       }
+      dropped++; db.bump(`form4:drop:${why[0]}`);
+      const sale = held.size && xml ? parseForm4Sales(xml) : null;
+      if (sale && held.has(sale.ticker)) await notePickSale(ctx, sale.ticker, { date: sale.date, who: sale.who, usd: sale.usd, plan: sale.plan, link: e.indexUrl });
       db.markSeen('form4', e.accession);
     } catch (err) {
       log(`form4: ${e.accession} failed: ${(err as Error).message}`); // not marked seen → retried next poll
