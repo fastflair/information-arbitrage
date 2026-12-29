@@ -7,7 +7,7 @@
  * Estimated win chance for a BUY = market price + the wallets' shrunk records; the BUY needs it above break-even.
  */
 import type { Ctx } from '../context.ts';
-import { cachedStatus, outcomeWon } from '../data/marketStatus.ts';
+import { cachedStatus, outcomeWon, refreshMarketStatus } from '../data/marketStatus.ts';
 
 export interface WalletRecord { n: number; wins: number; implied: number; excess: number; se: number; shrunk: number }
 
@@ -40,6 +40,19 @@ export function breakEven(ask: number, feeCoef: number): number {
 }
 
 const cache = new Map<string, { at: number; rec: WalletRecord }>();
+/**
+ * Fetch the results still missing for a wallet's markets, before its record is read. Statuses are otherwise cached only for
+ * markets something else looked at, and those lean toward winners (Dec 2026: +2.3 pts against +0.4 for the rest).
+ */
+export async function settleRecordMarkets(ctx: Ctx, wallets: Iterable<string>): Promise<void> {
+  const due = [...new Set([...wallets].map((w) => w.toLowerCase()))].filter((w) => Date.now() - (cache.get(w)?.at ?? 0) >= 3_600_000);
+  for (const w of due) {
+    const ids = (ctx.db.raw.prepare(`SELECT condition_id c FROM whale_trades WHERE lower(wallet) = ? AND side = 'BUY' AND price BETWEEN 0.05 AND 0.95
+      AND condition_id IS NOT NULL GROUP BY condition_id, outcome HAVING SUM(size * price) >= 500`).all(w) as Array<{ c: string }>).map((r) => r.c);
+    await refreshMarketStatus(ctx, ids, 3000).catch(() => 0);
+  }
+}
+
 /** A wallet's record from our stored trades and settled market statuses (cached for an hour). */
 export function walletRecordFor(ctx: Ctx, wallet: string, prior = 0.03): WalletRecord {
   const w = wallet.toLowerCase(), hit = cache.get(w);

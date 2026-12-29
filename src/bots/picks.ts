@@ -18,7 +18,7 @@ import type { Ctx } from '../context.ts';
 import { currentPrice, dailyHistory, todayBar, type Bar } from '../data/prices.ts';
 import type { Highlight } from './highlights.ts';
 import { isNewInsider } from '../data/sec.ts';
-import { DEFAULT_RULES, sma3hLiveOk, computeIndicators, describeEntry, describeExit, entryFilter, stepDay, type Candidate, type PortState, type Position, type Quote, type Rules } from '../strategy.ts';
+import { DEFAULT_RULES, sma4hLiveOk, computeIndicators, describeEntry, describeExit, entryFilter, stepDay, type Candidate, type PortState, type Position, type Quote, type Rules } from '../strategy.ts';
 import { sendTelegramQueued } from '../lib/telegram.ts';
 
 export const picksRules = (ctx: Ctx): Rules => {
@@ -36,9 +36,18 @@ export function etClock(at = new Date()) {
   return { day, minutes, tradingDay, open: tradingDay && minutes >= 9 * 60 + 35 && minutes <= 15 * 60 + 58 };
 }
 
-interface StateKv { cash: number; start: number; startedAt: string; startDay: string; startSpy: number | null; lastExit: Record<string, string> }
+interface StateKv { cash: number; start: number; startedAt: string; startDay: string; startSpy: number | null; lastExit: Record<string, string>;
+  /** SPY's price when the idle cash was last valued (picks.idleIn). */
+  idleSpy?: number | null }
+
+/** Pure: idle cash held in SPY, revalued to the latest price. The first check (no earlier price) only records it. */
+export function markIdle(cash: number, last: number | null | undefined, spy: number | null, on: boolean): { cash: number; idleSpy: number | null } {
+  if (!on) return { cash, idleSpy: null };
+  if (!spy) return { cash, idleSpy: last ?? null };
+  return { cash: last ? cash * (spy / last) : cash, idleSpy: spy };
+}
 type Row = { id: number; ticker: string; found_at: string; entry_date: string; entry_price: number; shares: number; cost: number; peak: number; score: number; setup: string; why: string | null; status: string;
-  exit_at: string | null; exit_date: string | null; exit_price: number | null; exit_reason: string | null; ret: number | null; days: number | null; last_price: number | null; last_at: string | null; notes: string };
+  exit_at: string | null; exit_date: string | null; exit_price: number | null; exit_reason: string | null; ret: number | null; days: number | null; last_price: number | null; last_at: string | null; notes: string; added_at: string | null };
 
 const avg = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
 const pct = (x: number) => `${x >= 0 ? '+' : ''}${(x * 100).toFixed(1)}%`;
@@ -58,7 +67,8 @@ async function liveQuote(ticker: string, today: string, withInd: boolean): Promi
   if (!withInd) return { close, ma20: null, ma50: null };
   const done = (await dailyHistory(ticker, new Date(Date.now() - 320 * 86_400_000).toISOString().slice(0, 10)).catch(() => [])).filter((b) => b.date < today);
   const ind = computeIndicators([...done, { date: today, close, high: close, low: close }]).at(-1)!;
-  return { close, ma20: ind.sma20, ma50: ind.sma50, ind };
+  const last = done.at(-1);
+  return { close, ma20: ind.sma20, ma50: ind.sma50, ind, settled: last ? { close: last.close, ind: computeIndicators(done).at(-1)! } : undefined };
 }
 
 type Watch = Record<string, { day0: string; lastSeen: string; firstPrice: number | null }>;
@@ -69,7 +79,7 @@ type Watch = Record<string, { day0: string; lastSeen: string; firstPrice: number
  */
 async function allowedEntries(candidates: Candidate[], buyNow: Set<string>, watch: Watch, r: Rules, sessions: string[], today: string, livePrice: (t: string) => number | null): Promise<Candidate[]> {
   const e = r.entry, timing = e.timing ?? 'close';
-  const plain = timing === 'close' && !e.delay && e.window == null && e.maxAge == null && !e.pullbackPct && e.maxChasePct == null && e.maxVolPct == null && (e.confirm ?? 'none') === 'none' && !e.topN && !e.sma3Above;
+  const plain = timing === 'close' && !e.delay && e.window == null && e.maxAge == null && e.maxFilingDays == null && !e.pullbackPct && e.maxChasePct == null && e.maxVolPct == null && (e.confirm ?? 'none') === 'none' && !e.topN && !e.sma3Above;
   if (plain) return candidates;
   const decision = timing === 'close' ? today : sessions.filter((d) => d < today).at(-1);
   if (!decision) return [];
@@ -93,16 +103,16 @@ async function allowedEntries(candidates: Candidate[], buyNow: Set<string>, watc
   return entryFilter({ date: decision, candidates: candidates.filter((c) => buyNow.has(c.ticker)), buy: [...buyNow] }, n, start, anchor, e, (t) => quotes.get(t) ?? null, cal, n);
 }
 
-/** The buy-rule gates in order: entry rule (score, wait, volatility, ...), next-close timing, SMA3H. Rank order is kept. */
+/** The buy-rule gates in order: entry rule (score, wait, volatility, ...), next-close timing, SMA4H. Rank order is kept. */
 export async function passingEntries(candidates: Candidate[], buys: Highlight[], watch: Watch, r: Rules, sessions: string[], today: string, quote: (t: string) => Quote | null, clockMinutes = Infinity): Promise<Candidate[]> {
   candidates = await allowedEntries(candidates, new Set(buys.map((h) => h.ticker)), watch, r, sessions, today, (t) => quote(t)?.close ?? null);
   if ((r.entry.timing ?? 'close') === 'nextClose' && clockMinutes < 15 * 60 + 30) return []; // 'next close': buy late in the session
-  if (r.entry.sma3h) {
+  if (r.entry.sma4h) {
     const kept: Candidate[] = [];
     for (const c of candidates.slice(0, r.maxPositions * 3)) {
       const done = (await dailyHistory(c.ticker, new Date(Date.now() - 30 * 86_400_000).toISOString().slice(0, 10)).catch(() => [])).filter((b) => b.date < today);
       const tb = await todayBar(c.ticker, today).catch(() => null);
-      if (tb && sma3hLiveOk(done, tb, r.entry.sma3h)) kept.push(c);
+      if (tb && sma4hLiveOk(done, tb, r.entry.sma4h)) kept.push(c);
     }
     candidates = kept;
   }
@@ -138,8 +148,9 @@ export async function runPicks(ctx: Ctx, highlights: Highlight[], at = new Date(
     log(`picks: portfolio started ${today} (${describeExit(r.exit)})`);
   }
   const rows = db.raw.prepare("SELECT * FROM picks WHERE status = 'open'").all() as unknown as Row[];
-  const st: PortState = { cash: kv.cash, start: kv.start, closed: [], lastExit: kv.lastExit,
-    positions: rows.map((p) => ({ ticker: p.ticker, entryDate: p.entry_date, entryPrice: p.entry_price, shares: p.shares, cost: p.cost, peak: p.peak, score: p.score, setup: p.setup, why: p.why ?? undefined })) };
+  const spy = await currentPrice('SPY'), idle = markIdle(kv.cash, kv.idleSpy, spy, r.idleIn === 'SPY');
+  const st: PortState = { cash: idle.cash, start: kv.start, closed: [], lastExit: kv.lastExit,
+    positions: rows.map((p) => ({ ticker: p.ticker, entryDate: p.entry_date, entryPrice: p.entry_price, shares: p.shares, cost: p.cost, peak: p.peak, score: p.score, setup: p.setup, why: p.why ?? undefined, added: !!p.added_at })) };
   let buys = highlights.filter((h) => h.assessment === 'buy');
   if (r.entry.skipNewInsiders) buys = await dropNewInsiderOnly(ctx, buys);
   let candidates: Candidate[] = buys.slice(0, 40).map((h) => ({ ticker: h.ticker, score: h.score, setup: h.setup, why: h.why, filed: h.buys.map((b) => b.filed ?? b.date).sort().at(-1) }));
@@ -156,9 +167,8 @@ export async function runPicks(ctx: Ctx, highlights: Highlight[], at = new Date(
     for (const h of buys) watch[h.ticker] = watch[h.ticker] ? { ...watch[h.ticker], lastSeen: session } : { day0: session, lastSeen: session, firstPrice: h.shape?.last ?? null };
     db.kvSet('picks:watch', watch);
   }
-  const e = r.exit, needMa = e.trend !== 'none' || (e.macd ?? 'none') !== 'none' || (e.rsi ?? 'none') !== 'none' || !!e.atrTrail || !!e.rsi2Over || !!e.downDays || !!e.sma3x5 || !!e.sma3Under;
   const quotes = new Map<string, Quote | null>();
-  for (const p of st.positions) quotes.set(p.ticker, await liveQuote(p.ticker, today, needMa));
+  for (const p of st.positions) quotes.set(p.ticker, await liveQuote(p.ticker, today, true));
   if (clock.open) for (const c of candidates.slice(0, r.maxPositions * 3)) if (!quotes.has(c.ticker)) quotes.set(c.ticker, await liveQuote(c.ticker, today, false));
   const quote = (t: string) => quotes.get(t) ?? null;
   if (clock.open) {
@@ -169,11 +179,11 @@ export async function runPicks(ctx: Ctx, highlights: Highlight[], at = new Date(
   }
 
   const heldBefore = new Set(st.positions.map((p) => p.ticker));
-  let opened: Position[] = [], closed: ReturnType<typeof stepDay>['closed'] = [];
+  let opened: Position[] = [], added: Position[] = [], closed: ReturnType<typeof stepDay>['closed'] = [];
   if (clock.open) {
     const earliest = [today, ...st.positions.map((p) => p.entryDate), ...Object.values(st.lastExit)].sort()[0];
     const tradingDays = await calendar(new Date(Date.parse(earliest + 'T00:00:00Z') - 10 * 86_400_000).toISOString().slice(0, 10), today);
-    ({ opened, closed } = stepDay(st, today, quote, candidates, new Set(buys.map((h) => h.ticker)), r, tradingDays));
+    ({ opened, closed, added } = stepDay(st, today, quote, candidates, new Set(buys.map((h) => h.ticker)), r, tradingDays));
   }
   // Persist: sells, buys, then marks on what is still open.
   for (const c of closed)
@@ -182,15 +192,16 @@ export async function runPicks(ctx: Ctx, highlights: Highlight[], at = new Date(
   for (const p of opened)
     db.raw.prepare('INSERT INTO picks (ticker, found_at, entry_date, entry_price, shares, cost, peak, score, setup, why, last_price, last_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
       .run(p.ticker, now, p.entryDate, p.entryPrice, p.shares, p.cost, p.peak, p.score, p.setup, p.why ?? null, p.entryPrice, now);
+  for (const p of added)
+    db.raw.prepare("UPDATE picks SET entry_price = ?, shares = ?, cost = ?, added_at = ? WHERE status = 'open' AND ticker = ?").run(p.entryPrice, p.shares, p.cost, now, p.ticker);
   for (const p of st.positions) {
     const q = quote(p.ticker);
     if (q) db.raw.prepare("UPDATE picks SET last_price = ?, last_at = ?, peak = ? WHERE status = 'open' AND ticker = ?").run(q.close, now, p.peak, p.ticker);
   }
   const value = st.cash + st.positions.reduce((a, p) => a + p.shares * (quote(p.ticker)?.close ?? p.entryPrice), 0);
-  const spy = await currentPrice('SPY');
   if (clock.tradingDay) db.raw.prepare('INSERT INTO pick_nav (day, value, cash, spy, positions, at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(day) DO UPDATE SET value = excluded.value, cash = excluded.cash, spy = excluded.spy, positions = excluded.positions, at = excluded.at')
     .run(today, value, st.cash, spy, st.positions.length, now); // one point per session (weekend marks would add flat days)
-  db.kvSet('picks:state', { ...kv, cash: st.cash, lastExit: st.lastExit });
+  db.kvSet('picks:state', { ...kv, cash: st.cash, lastExit: st.lastExit, idleSpy: idle.idleSpy });
 
   // The buy alert: one message for every stock that meets the entry rule at this check (each announced once per run on the list).
   const lastSignal = db.raw.prepare('SELECT day0, session FROM buy_signals WHERE ticker = ? ORDER BY at DESC LIMIT 1');
@@ -205,7 +216,7 @@ export async function runPicks(ctx: Ctx, highlights: Highlight[], at = new Date(
     db.raw.prepare('INSERT INTO buy_signals (ticker, day0, session, at, price, score, setup, why, bought) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
       .run(c.ticker, watch[c.ticker]?.day0 ?? session, session, now, quote(c.ticker)?.close ?? null, c.score, c.setup, c.why ?? null, boughtSet.has(c.ticker) ? 1 : 0);
   // Telegram: only what the paper portfolio does (its buys and sells); signals it skips (slots full, cooldown) stay on the dashboard.
-  if (opened.length || closed.length) {
+  if (opened.length || closed.length || added.length) {
     const spyRet = kv.startSpy && spy ? ` (SPY ${pct(spy / kv.startSpy - 1)})` : '';
     const byT = new Map(buys.map((h) => [h.ticker, h])), boughtNow = new Map(opened.map((p) => [p.ticker, p]));
     const usdTxt = (b: Highlight['buys'][number]) => (b.usdMin ? ` $${b.usdMin >= 1e6 ? `${(b.usdMin / 1e6).toFixed(1)}M` : `${Math.round(b.usdMin / 1e3)}K`}${b.usdMax && b.usdMax !== b.usdMin ? `–${b.usdMax >= 1e6 ? `${(b.usdMax / 1e6).toFixed(1)}M` : `${Math.round(b.usdMax / 1e3)}K`}` : ''}` : '');
@@ -225,12 +236,14 @@ export async function runPicks(ctx: Ctx, highlights: Highlight[], at = new Date(
         if (p) lines.push(`  Paper portfolio: BOUGHT at $${p.entryPrice.toFixed(2)} (${Math.round((p.cost / value) * 100)}% of the portfolio)`);
       }
     }
+    if (added.length) lines.push(...(lines.length ? [''] : []), ...added.map((p) => { const px = quote(p.ticker)?.close ?? p.entryPrice;
+      return `🟢 BUY MORE $${p.ticker} at $${px.toFixed(2)} · it closed up ${r.entry.addAtPct}%+ · now ${Math.round((p.shares * px / value) * 100)}% of the portfolio, average price $${p.entryPrice.toFixed(2)}`; }));
     if (closed.length) lines.push(...(lines.length ? [''] : []), ...closed.map((c) => `🔴 SELL $${c.ticker} at $${c.exitPrice.toFixed(2)} · ${pct(c.ret)} in ${c.days} trading days · ${c.reason}`));
     lines.push('', `📈 Paper portfolio ${pct(value / kv.start - 1)} since ${kv.startDay}${spyRet} · open (${st.positions.length}/${r.maxPositions}): ${st.positions.map((p) => p.ticker).join(',') || '—'}`);
     await sendTelegramQueued(ctx, `picks:${now}`, lines.join('\n'));
-    db.emit('picks', { opened: opened.map((p) => p.ticker), closed: closed.map((c) => c.ticker), signals: fresh.map((c) => c.ticker) });
+    db.emit('picks', { opened: opened.map((p) => p.ticker), added: added.map((p) => p.ticker), closed: closed.map((c) => c.ticker), signals: fresh.map((c) => c.ticker) });
   }
-  log(`picks: ${st.positions.length}/${r.maxPositions} open, ${opened.length} bought, ${closed.length} sold, value ${pct(value / kv.start - 1)}${clock.open ? '' : ' (market closed: marks only)'}`);
+  log(`picks: ${st.positions.length}/${r.maxPositions} open, ${opened.length} bought, ${added.length} added to, ${closed.length} sold, value ${pct(value / kv.start - 1)}${clock.open ? '' : ' (market closed: marks only)'}`);
 }
 
 /** An insider sold shares of a stock we hold: note it on the pick and say so (information, not an exit rule: untested). */

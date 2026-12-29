@@ -3,7 +3,7 @@
  *
  * Entry: each trading day, the "Buy candidate" stocks in rank order (score ≥ entry.minScore) fill any free slot.
  * Sizing: at most `maxPositions` (10) at once; each new pick gets `positionPct` (10%) of the portfolio's current value,
- *   or whatever cash is left if less. Cash earns nothing. Costs: `costBps` on each side.
+ *   or whatever cash is left if less. Cash earns nothing, or SPY's return with `idleIn: "SPY"`. Costs: `costBps` on each side.
  * Exit: the first of stop-loss, trailing stop, take-profit, trend break (close under the 20/50-day average),
  *   dropping off the buy list, or a maximum holding time — whichever the chosen rule enables.
  * Cumulative return = portfolio value ÷ starting value − 1 (compounding, cash drag included), shown against SPY.
@@ -33,6 +33,10 @@ export interface ExitRule {
   breakevenPct?: number | null;
   /** After this many sessions, sell if not above the entry price. */
   notWorkingDays?: number | null;
+  /** Starts to decline: sell a position in profit (0.2%+) that closes under this average. */
+  gainUnder?: SmaLen | null;
+  /** Stops gaining: after this many sessions held, sell once the close is not above the close that many sessions earlier. */
+  stalledDays?: 15 | 20 | null;
   /** Sell when RSI(2) reaches this (a short-term pop, e.g. 90). */
   rsi2Over?: number | null;
   /** Sell after this many down closes in a row (e.g. 2). */
@@ -49,6 +53,8 @@ export type SmaLen = 10 | 20 | 50 | 200;
  */
 export interface EntryRule {
   minScore: number;
+  /** Add to a winner, once: after a close this % above the entry price, buy `addPct`% of a normal position more. The entry price becomes the average. */
+  addAtPct?: number | null; addPct?: number;
   /** Live only: skip stocks whose only buys are Form 4s by new insiders (first Form 4 under 3 years before the filing). */
   skipNewInsiders?: boolean;
   /** 'close' = that session's close (optimistic for filings made after the bell); 'nextOpen' / 'nextClose' = the following session. */
@@ -59,6 +65,8 @@ export interface EntryRule {
   window?: number | null;
   /** Newest buy filing public at most this many sessions ago. */
   maxAge?: number | null;
+  /** Drop a stock from the watch list this many calendar days after its newest buy filing became public. */
+  maxFilingDays?: number | null;
   /** Buy only once the close is at least this % below its close on day 0 (a pullback). */
   pullbackPct?: number | null;
   /** Skip if the close is more than this % above its close on day 0 (no chasing). */
@@ -68,23 +76,30 @@ export interface EntryRule {
   topN?: number | null;
   /** Skip stocks whose annualised volatility (EWMA, λ 0.94) on the decision session is above this % (e.g. 60). */
   maxVolPct?: number | null;
-  /** SMA3H gate on the session of the buy: 'above' = that session's high above its 3-day average of highs (SMA3H), or the
-   * previous close above the previous SMA3H; 'aboveRising' = also SMA3H and SMA3L (3-day average of lows) rising. See sma3hTrigger. */
-  sma3h?: Sma3hMode | null;
+  /** SMA4H gate on the session of the buy: 'above' = that session's high above its 4-day average of highs (SMA4H), or the
+   * previous close above the previous SMA4H; 'aboveRising' = also SMA4H and SMA4L (4-day average of lows) rising. See sma4hTrigger. */
+  sma4h?: Sma4hMode | null;
   /** Buy only while the 3-day average of closes is above this slower average; 'all' = above the 10, 20, 50 and 200-day averages. */
   sma3Above?: SmaLen | 'all' | null;
 }
-export type Sma3hMode = 'above' | 'aboveRising';
-export interface Rules { maxPositions: number; positionPct: number; costBps: number; cooldownDays: number; entry: EntryRule; exit: ExitRule }
+export type Sma4hMode = 'above' | 'aboveRising';
+export interface Rules { maxPositions: number; positionPct: number; costBps: number; cooldownDays: number; entry: EntryRule; exit: ExitRule;
+  /** Money not in a pick is held in SPY (price return). Every buy and sale then also trades SPY: IDLE_COST_BPS more on each side. */
+  idleIn?: 'SPY' | null }
+export const IDLE_COST_BPS = 5;
 /** Indicators for one session (null until enough history). `p*` = the previous session's value. */
 export interface Ind { sma5: number | null; sma10: number | null; sma20: number | null; sma50: number | null; sma200?: number | null; pclose: number | null; psma5: number | null; psma10: number | null; psma20: number | null; psma50: number | null;
   hist: number | null; int5: number | null; int10: number | null; rsi: number | null; prsi: number | null; atr: number | null;
   /** RSI(2), stochastic %K(14), annualised EWMA volatility (fraction, 0.6 = 60%), the close two sessions back. */
   rsi2?: number | null; stoch?: number | null; vol?: number | null; pclose2?: number | null; sma3?: number | null;
-  /** 3-day averages of the highs and of the lows (SMA3H, SMA3L). */
-  sma3h?: number | null; sma3l?: number | null }
-export interface Quote { close: number; ma20: number | null; ma50: number | null; ind?: Ind }
-export interface Position { ticker: string; entryDate: string; entryPrice: number; shares: number; cost: number; peak: number; score: number; setup: string; why?: string }
+  /** 4-day averages of the highs and of the lows (SMA4H, SMA4L). */
+  sma4h?: number | null; sma4l?: number | null;
+  /** The closes 15 and 20 sessions back. */
+  pclose15?: number | null; pclose20?: number | null }
+export interface Quote { close: number; ma20: number | null; ma50: number | null; ind?: Ind;
+  /** Live only: the last finished session. Sales are decided on it, as in the backtest, not on the moving price. */
+  settled?: { close: number; ind: Ind } }
+export interface Position { /** Bought more of since the entry (entry.addAtPct). */ added?: boolean; ticker: string; entryDate: string; entryPrice: number; shares: number; cost: number; peak: number; score: number; setup: string; why?: string }
 export interface Closed extends Position { exitDate: string; exitPrice: number; reason: string; ret: number; days: number }
 export interface Candidate { ticker: string; score: number; setup: string; why?: string; /** newest buy filing's public date */ filed?: string }
 export interface PortState { cash: number; start: number; positions: Position[]; closed: Closed[]; lastExit: Record<string, string> }
@@ -96,11 +111,12 @@ export const DEFAULT_RULES: Rules = {
 
 const TREND_N: Record<Trend, string> = { none: '', sma5: '5', sma10: '10', ma20: '20', ma50: '50' };
 export const describeEntry = (e: EntryRule) => [
-  e.minScore ? `score ≥ ${e.minScore}` : '', e.topN ? `top ${e.topN} only` : '', e.maxAge != null ? `filing ≤ ${e.maxAge} sessions old` : '',
+  e.minScore ? `score ≥ ${e.minScore}` : '', e.topN ? `top ${e.topN} only` : '', e.maxAge != null ? `filing ≤ ${e.maxAge} sessions old` : '', e.maxFilingDays != null ? `filed in the last ${e.maxFilingDays} days` : '',
   e.delay ? `wait ${e.delay} session${e.delay > 1 ? 's' : ''}` : '', e.window != null ? `within ${e.window} session${e.window === 1 ? '' : 's'}` : '',
-  e.maxVolPct != null ? `volatility ≤ ${e.maxVolPct}%` : '', e.skipNewInsiders ? 'no new-insider-only buys' : '', e.sma3h ? (e.sma3h === 'aboveRising' ? 'high above SMA3H (or prior close above it) · SMA3H & SMA3L rising' : 'high above SMA3H (or prior close above it)') : '', e.sma3Above ? (e.sma3Above === 'all' ? '3-day avg above 10, 20, 50 & 200-day avgs' : `3-day avg above ${e.sma3Above}-day avg`) : '', e.pullbackPct ? `after a ${e.pullbackPct}% pullback` : '', e.maxChasePct != null ? `skip if ${e.maxChasePct}%+ above day-0 price` : '',
+  e.maxVolPct != null ? `volatility ≤ ${e.maxVolPct}%` : '', e.skipNewInsiders ? 'no new-insider-only buys' : '', e.sma4h ? (e.sma4h === 'aboveRising' ? 'high above SMA4H (or prior close above it) · SMA4H & SMA4L rising' : 'high above SMA4H (or prior close above it)') : '', e.sma3Above ? (e.sma3Above === 'all' ? '3-day avg above 10, 20, 50 & 200-day avgs' : `3-day avg above ${e.sma3Above}-day avg`) : '', e.pullbackPct ? `after a ${e.pullbackPct}% pullback` : '', e.maxChasePct != null ? `skip if ${e.maxChasePct}%+ above day-0 price` : '',
   e.confirm && e.confirm !== 'none' ? ({ upDay: 'on an up day', downDay: 'on a down day', aboveSma5: 'close above 5-day avg', belowSma5: 'close below 5-day avg', aboveSma20: 'close above 20-day avg', rsiUnder50: 'RSI < 50', rsiOver50: 'RSI > 50', macdUp: 'MACD histogram > 0' } as const)[e.confirm] : '',
   ({ close: 'buy at that close', nextOpen: 'buy at next open', nextClose: 'buy at next close' } as const)[e.timing ?? 'close'],
+  e.addAtPct ? `add ${e.addPct ?? 100}% more once up ${e.addAtPct}%` : '',
 ].filter(Boolean).join(' · ');
 
 export const describeExit = (r: ExitRule) => [
@@ -110,6 +126,7 @@ export const describeExit = (r: ExitRule) => [
   r.macd && r.macd !== 'none' ? (r.macd === 'hist' ? 'MACD histogram < 0' : `MACD ${r.macd === 'int5' ? '5' : '10'}-day integral < 0`) : '',
   r.rsi && r.rsi !== 'none' ? (r.rsi === 'drop70' ? 'RSI back under 70' : 'RSI ≥ 80') : '', r.rsi2Over ? `RSI(2) ≥ ${r.rsi2Over}` : '',
   r.downDays ? `${r.downDays} down days in a row` : '', r.sma3x5 ? '3-day avg under 5-day avg' : '', r.sma3Under ? `3-day avg under ${r.sma3Under}-day avg` : '', r.notWorkingDays ? `not up after ${r.notWorkingDays} days` : '',
+  r.gainUnder ? `in profit and closes under ${r.gainUnder}-day avg` : '', r.stalledDays ? `no gain in ${r.stalledDays} days` : '',
   r.onSignalLoss ? 'leaves buy list' : '', r.maxHoldDays !== null ? `max ${r.maxHoldDays} trading days` : '',
 ].filter(Boolean).join(' · ') || 'hold (no exit)';
 
@@ -118,8 +135,8 @@ export const describeExit = (r: ExitRule) => [
 export function computeIndicators(bars: Bar[]): Ind[] {
   const n = bars.length, out: Ind[] = [], c = bars.map((b) => b.close);
   const sma = (len: number) => { const v: (number | null)[] = []; let sum = 0; for (let i = 0; i < n; i++) { sum += c[i]; if (i >= len) sum -= c[i - len]; v.push(i + 1 >= len ? sum / len : null); } return v; };
-  const s3 = sma(3), avg3 = (xs: number[]) => xs.map((_, i) => (i >= 2 ? (xs[i] + xs[i - 1] + xs[i - 2]) / 3 : null));
-  const s3h = avg3(bars.map((b) => b.high ?? b.close)), s3l = avg3(bars.map((b) => b.low ?? b.close));
+  const s3 = sma(3), avg4 = (xs: number[]) => xs.map((_, i) => (i >= 3 ? (xs[i] + xs[i - 1] + xs[i - 2] + xs[i - 3]) / 4 : null));
+  const s4h = avg4(bars.map((b) => b.high ?? b.close)), s4l = avg4(bars.map((b) => b.low ?? b.close));
   const s5 = sma(5), s10 = sma(10), s20 = sma(20), s50 = sma(50), s200 = sma(200);
   const k12 = 2 / 13, k26 = 2 / 27, k9 = 2 / 10;
   let e12 = c[0] ?? 0, e26 = c[0] ?? 0, sig = 0;
@@ -162,7 +179,7 @@ export function computeIndicators(bars: Bar[]): Ind[] {
     ev = 0.94 * ev + 0.06 * lr[i] ** 2;
     vol.push(i >= 20 ? Math.sqrt(ev * 252) : null);
   }
-  for (let i = 0; i < n; i++) out.push({ sma3: s3[i], sma3h: s3h[i], sma3l: s3l[i], rsi2: rsi2[i], stoch: stoch[i], vol: vol[i], pclose2: i >= 2 ? c[i - 2] : null, sma5: s5[i], sma10: s10[i], sma20: s20[i], sma50: s50[i], sma200: s200[i], pclose: i ? c[i - 1] : null, psma5: i ? s5[i - 1] : null, psma10: i ? s10[i - 1] : null, psma20: i ? s20[i - 1] : null, psma50: i ? s50[i - 1] : null,
+  for (let i = 0; i < n; i++) out.push({ sma3: s3[i], sma4h: s4h[i], sma4l: s4l[i], rsi2: rsi2[i], stoch: stoch[i], vol: vol[i], pclose2: i >= 2 ? c[i - 2] : null, pclose15: i >= 15 ? c[i - 15] : null, pclose20: i >= 20 ? c[i - 20] : null, sma5: s5[i], sma10: s10[i], sma20: s20[i], sma50: s50[i], sma200: s200[i], pclose: i ? c[i - 1] : null, psma5: i ? s5[i - 1] : null, psma10: i ? s10[i - 1] : null, psma20: i ? s20[i - 1] : null, psma50: i ? s50[i - 1] : null,
     hist: hist[i], int5: i5[i], int10: i10[i], rsi: rsi[i], prsi: i ? rsi[i - 1] : null, atr: atr[i] });
   return out;
 }
@@ -176,6 +193,10 @@ export function sma3AboveOk(x: Ind | undefined, mode: SmaLen | 'all'): boolean {
 
 /** Pure: why a position should be sold today, or null to keep it. Checked on the close (live: the latest price). */
 export function exitReason(p: Pick<Position, 'entryPrice' | 'peak'>, q: Quote, daysHeld: number, stillBuy: boolean, r: ExitRule): string | null {
+  if (q.settled) {
+    if (daysHeld < 1) return null; // on the entry day the last finished close is from before the buy
+    q = { close: q.settled.close, ma20: q.settled.ind.sma20, ma50: q.settled.ind.sma50, ind: q.settled.ind };
+  }
   const chg = q.close / p.entryPrice - 1;
   if (r.stopPct !== null && chg <= -r.stopPct / 100) return `stop-loss (−${r.stopPct}%)`;
   if (r.trailPct !== null && q.close <= p.peak * (1 - r.trailPct / 100)) return `trailing stop (${r.trailPct}% off the high of $${p.peak.toFixed(2)})`;
@@ -200,6 +221,12 @@ export function exitReason(p: Pick<Position, 'entryPrice' | 'peak'>, q: Quote, d
   if (x && r.sma3x5 && x.sma3 != null && x.sma5 != null && x.sma3 < x.sma5) return '3-day average fell under the 5-day average';
   if (x && r.sma3Under) { const slow = smaOf(x, r.sma3Under); if (x.sma3 != null && slow != null && x.sma3 < slow) return `3-day average fell under the ${r.sma3Under}-day average`; }
   if (r.notWorkingDays && daysHeld >= r.notWorkingDays && q.close <= p.entryPrice) return `not working (not up after ${r.notWorkingDays} sessions)`;
+  if (x && daysHeld >= 1) {
+    const avg = r.gainUnder ? smaOf(x, r.gainUnder) : null;
+    if (avg != null && q.close > p.entryPrice * 1.002 && q.close < avg) return `starting to decline (in profit, closed under its ${r.gainUnder}-day average of $${avg.toFixed(2)})`;
+    const ago = r.stalledDays === 15 ? x.pclose15 : r.stalledDays === 20 ? x.pclose20 : null;
+    if (r.stalledDays && ago != null && daysHeld >= r.stalledDays && q.close <= ago) return `stopped gaining (no gain in ${r.stalledDays} sessions)`;
+  }
   if (r.onSignalLoss && !stillBuy) return 'dropped off the buy list';
   if (r.maxHoldDays !== null && daysHeld >= r.maxHoldDays) return `time exit (${r.maxHoldDays} trading days)`;
   return null;
@@ -213,13 +240,14 @@ export const portfolioValue = (st: PortState, quote: (t: string) => Quote | null
  * Mutates `st`; returns what changed.
  */
 export function stepDay(st: PortState, date: string, quote: (t: string) => Quote | null, candidates: Candidate[], buySet: Set<string>, r: Rules,
-  tradingDays: (a: string, b: string) => number, opts: { allowEntries?: boolean; entryPrice?: (t: string) => number | null } = {}): { opened: Position[]; closed: Closed[]; value: number } {
-  const cost = r.costBps / 10_000, opened: Position[] = [], closed: Closed[] = [];
-  for (const p of [...st.positions]) {
+  tradingDays: (a: string, b: string) => number, opts: { allowEntries?: boolean; allowExits?: boolean; entryPrice?: (t: string) => number | null; markPrice?: (t: string) => number | null } = {}): { opened: Position[]; closed: Closed[]; added: Position[]; value: number } {
+  const cost = (r.costBps + (r.idleIn ? IDLE_COST_BPS : 0)) / 10_000, opened: Position[] = [], closed: Closed[] = [], added: Position[] = [];
+  const mark = opts.markPrice, worth = () => (mark ? st.cash + st.positions.reduce((a, p) => a + p.shares * (mark(p.ticker) ?? p.entryPrice), 0) : portfolioValue(st, quote));
+  if (opts.allowExits !== false) for (const p of [...st.positions]) {
     const q = quote(p.ticker);
     if (!q) continue; // no price today (halt / missing bar): hold
-    p.peak = Math.max(p.peak, q.close);
     const days = tradingDays(p.entryDate, date);
+    p.peak = Math.max(p.peak, q.settled ? (days >= 1 ? q.settled.close : 0) : q.close); // the highest close since entry
     const why = exitReason(p, q, days, buySet.has(p.ticker), r.exit);
     if (!why) continue;
     st.cash += p.shares * q.close * (1 - cost);
@@ -227,6 +255,16 @@ export function stepDay(st: PortState, date: string, quote: (t: string) => Quote
     st.positions.splice(st.positions.indexOf(p), 1); st.closed.push(c); closed.push(c); st.lastExit[p.ticker] = date;
   }
   if (opts.allowEntries !== false) {
+    // Winners first: decided on the last finished close, bought at this price, only while there is cash for at least half of it.
+    if (r.entry.addAtPct) for (const p of st.positions) {
+      const q = quote(p.ticker), seen = q?.settled?.close ?? mark?.(p.ticker) ?? q?.close;
+      if (!q || p.added || seen === undefined || tradingDays(p.entryDate, date) < 1 || seen < p.entryPrice * (1 + r.entry.addAtPct / 100)) continue;
+      const target = worth() * (r.positionPct / 100) * ((r.entry.addPct ?? 100) / 100), alloc = Math.min(st.cash, target);
+      if (alloc < target * 0.5) continue;
+      const shares = (alloc * (1 - cost)) / (opts.entryPrice?.(p.ticker) ?? q.close), px = opts.entryPrice?.(p.ticker) ?? q.close;
+      p.entryPrice = (p.entryPrice * p.shares + px * shares) / (p.shares + shares);
+      p.shares += shares; p.cost += alloc; p.added = true; st.cash -= alloc; added.push(p);
+    }
     for (const c of candidates) {
       if (st.positions.length >= r.maxPositions) break;
       if (c.score < r.entry.minScore || st.positions.some((p) => p.ticker === c.ticker)) continue;
@@ -235,13 +273,13 @@ export function stepDay(st: PortState, date: string, quote: (t: string) => Quote
       const q = quote(c.ticker);
       if (!q) continue;
       const px = opts.entryPrice?.(c.ticker) ?? q.close;
-      const target = portfolioValue(st, quote) * r.positionPct / 100, alloc = Math.min(st.cash, target);
+      const target = worth() * r.positionPct / 100, alloc = Math.min(st.cash, target);
       if (alloc < target * 0.5) break; // out of cash
-      const p: Position = { ticker: c.ticker, entryDate: date, entryPrice: px, shares: (alloc * (1 - cost)) / px, cost: alloc, peak: Math.max(px, q.close), score: c.score, setup: c.setup, why: c.why };
+      const p: Position = { ticker: c.ticker, entryDate: date, entryPrice: px, shares: (alloc * (1 - cost)) / px, cost: alloc, peak: opts.markPrice ? px : Math.max(px, q.close), score: c.score, setup: c.setup, why: c.why };
       st.cash -= alloc; st.positions.push(p); opened.push(p);
     }
   }
-  return { opened, closed, value: portfolioValue(st, quote) };
+  return { opened, closed, added, value: portfolioValue(st, quote) };
 }
 
 // ── backtest ────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -279,6 +317,7 @@ export async function replayRankings(ctx: Ctx, start: string, log = ctx.log): Pr
       if (bars.length >= 25) ser.set(t, series(bars));
     }
   }));
+  ser.set('SPY', spy); // idle cash
   const days: DayRank[] = [];
   const cal = spy.dates.filter((d) => d >= start);
   for (const [n, d] of cal.entries()) {
@@ -317,6 +356,7 @@ export function entryFilter(day: DayRank, n: number, start: Map<string, number>,
     const listDays = n - (start.get(c.ticker) ?? n), delay = e.delay ?? 0;
     if (listDays < delay || (e.window != null && listDays > delay + e.window)) continue;
     if (e.maxAge != null && c.filed && calPos - sessionAtOrAfter(cal, c.filed) > e.maxAge) continue;
+    if (e.maxFilingDays != null && !(c.filed && (Date.parse(day.date) - Date.parse(c.filed.slice(0, 10))) / 86_400_000 <= e.maxFilingDays)) continue;
     const q = quote(c.ticker), a = anchor.get(c.ticker);
     if (!q) continue;
     if (e.maxVolPct != null && !(q.ind?.vol != null && q.ind.vol * 100 <= e.maxVolPct)) continue;
@@ -337,41 +377,43 @@ export function entryFilter(day: DayRank, n: number, start: Map<string, number>,
 }
 
 /**
- * Pure: the SMA3H gate for buying on bar i, from the bars before it. "Bar i's high above its SMA3H" (the average of the
- * highs of bars i-2..i) is the same as the high rising above (H[i-1] + H[i-2]) / 2, a level known before the session
- * opens. If the previous close was above the previous SMA3H, no level is needed (−Infinity). 'aboveRising' also needs
- * SMA3H rising (the high above H[i-3]) and SMA3L rising (the low staying above L[i-3]).
+ * Pure: the SMA4H gate for buying on bar i, from the bars before it. "Bar i's high above its SMA4H" (the average of the
+ * highs of bars i-3..i) is the same as the high rising above (H[i-1] + H[i-2] + H[i-3]) / 3, a level known before the session
+ * opens. If the previous close was above the previous SMA4H, no level is needed (−Infinity). 'aboveRising' also needs
+ * SMA4H rising (the high above H[i-4]) and SMA4L rising (the low staying above L[i-4]).
  */
-export function sma3hTrigger(bars: Bar[], i: number, mode: Sma3hMode): { level: number; minLow: number | null } | null {
+export function sma4hTrigger(bars: Bar[], i: number, mode: Sma4hMode): { level: number; minLow: number | null } | null {
   if (i < 4) return null;
   const H = (k: number) => bars[k].high ?? bars[k].close, L = (k: number) => bars[k].low ?? bars[k].close;
-  const prevSma3h = (H(i - 1) + H(i - 2) + H(i - 3)) / 3;
-  let level = bars[i - 1].close > prevSma3h ? -Infinity : (H(i - 1) + H(i - 2)) / 2;
-  if (mode === 'aboveRising') level = Math.max(level, H(i - 3));
-  return { level, minLow: mode === 'aboveRising' ? L(i - 3) : null };
+  const prevSma4h = (H(i - 1) + H(i - 2) + H(i - 3) + H(i - 4)) / 4;
+  let level = bars[i - 1].close > prevSma4h ? -Infinity : (H(i - 1) + H(i - 2) + H(i - 3)) / 3;
+  if (mode === 'aboveRising') level = Math.max(level, H(i - 4));
+  return { level, minLow: mode === 'aboveRising' ? L(i - 4) : null };
 }
 /**
- * Pure: the buy price on bar i under the SMA3H gate, or null when the gate is not met that session. At the next open it
+ * Pure: the buy price on bar i under the SMA4H gate, or null when the gate is not met that session. At the next open it
  * is a stop order: bought at the open if already past the level, else at the level once the high reaches it; the low so
  * far is taken as the open (daily bars don't say whether the day's low came before or after the buy). At a close: the
  * whole session must pass, bought at the close.
  */
-export function sma3hFill(bars: Bar[], i: number, mode: Sma3hMode, timing: EntryRule['timing']): number | null {
-  const g = sma3hTrigger(bars, i, mode);
+export function sma4hFill(bars: Bar[], i: number, mode: Sma4hMode, timing: EntryRule['timing']): number | null {
+  const g = sma4hTrigger(bars, i, mode);
   if (!g) return null;
   const b = bars[i], hi = b.high ?? b.close, lo = b.low ?? b.close, open = b.open ?? b.close;
   if (!(hi > g.level)) return null;
   if (timing === 'nextOpen') return g.minLow !== null && !(open > g.minLow) ? null : Math.max(open, g.level);
   return g.minLow !== null && !(lo > g.minLow) ? null : b.close;
 }
-/** Pure: the SMA3H gate live, during the session: completed bars before today, and today's high and low so far. */
-export function sma3hLiveOk(done: Bar[], today: { high: number; low: number }, mode: Sma3hMode): boolean {
+/** Pure: the SMA4H gate live, during the session: completed bars before today, and today's high and low so far. */
+export function sma4hLiveOk(done: Bar[], today: { high: number; low: number }, mode: Sma4hMode): boolean {
   const bars = [...done, { date: '', close: today.high, high: today.high, low: today.low }];
-  const g = sma3hTrigger(bars, bars.length - 1, mode);
+  const g = sma4hTrigger(bars, bars.length - 1, mode);
   return !!g && today.high > g.level && (g.minLow === null || today.low > g.minLow);
 }
 
 export function simulate(days: DayRank[], ser: Map<string, Series>, r: Rules, calendar: string[]): SimResult {
+  const idle = r.idleIn ? ser.get(r.idleIn) : undefined;
+  if (r.idleIn && !idle) throw new Error(`idle cash in ${r.idleIn}: no price history`);
   const st: PortState = { cash: 100, start: 100, positions: [], closed: [], lastExit: {} };
   const pos = new Map(calendar.map((d, i) => [d, i]));
   const tradingDays = (a: string, b: string) => (pos.get(b) ?? 0) - (pos.get(a) ?? 0);
@@ -386,19 +428,30 @@ export function simulate(days: DayRank[], ser: Map<string, Series>, r: Rules, ca
       const i = s.idx.get(day.date); if (i === undefined) return null;
       return { close: s.close[i], ma20: s.ma20[i], ma50: s.ma50[i], ind: s.ind[i] };
     };
+    // Idle cash follows SPY: last close to this open, then (after the buys at the open) this open to this close.
+    const k = n ? idle?.idx.get(day.date) : undefined, atOpen = timing === 'nextOpen' && k ? (idle!.bars[k].open ?? idle!.close[k]) : null;
+    if (k) st.cash *= (atOpen ?? idle!.close[k]) / idle!.close[k - 1];
     const buy = new Set(day.buy);
     for (const t of buy) if (!prevBuy.has(t)) { start.set(t, n); const q = quote(t); if (q) anchor.set(t, q.close); else anchor.delete(t); }
     for (const t of prevBuy) if (!buy.has(t)) { start.delete(t); anchor.delete(t); }
     prevBuy = buy;
     const today = entryFilter(day, n, start, anchor, e, quote, calendar, pos.get(day.date) ?? 0);
     let res;
-    // The SMA3H gate is checked on the session of the buy itself; at the next open it works as a stop order (see sma3hFill).
+    // The SMA4H gate is checked on the session of the buy itself; at the next open it works as a stop order (see sma4hFill).
     const fill = (t: string) => { const s = ser.get(t), i = s?.idx.get(day.date); if (!s || i === undefined) return null;
-      return e.sma3h ? sma3hFill(s.bars, i, e.sma3h, timing) : timing === 'nextOpen' ? (s.bars[i].open ?? null) : s.close[i]; };
-    const gated = (cs: Candidate[]) => (e.sma3h ? cs.filter((c) => fill(c.ticker) !== null) : cs);
+      return e.sma4h ? sma4hFill(s.bars, i, e.sma4h, timing) : timing === 'nextOpen' ? (s.bars[i].open ?? null) : s.close[i]; };
+    const gated = (cs: Candidate[]) => (e.sma4h ? cs.filter((c) => fill(c.ticker) !== null) : cs);
     if (timing === 'close') res = stepDay(st, day.date, quote, gated(today), buy, r, tradingDays);
     else {
-      res = stepDay(st, day.date, quote, gated(pending), buy, r, tradingDays, timing === 'nextOpen' ? { entryPrice: fill } : {});
+      if (timing === 'nextOpen') {
+        // Bought during the session, so before that day's sales at the close: their cash and slots are free only the next
+        // day, and positions are sized on the previous close.
+        const markPrice = (t: string) => { const s = ser.get(t), i = s ? upto(s, day.date) : -1; if (!s || i < 0) return null; return s.close[s.dates[i] === day.date ? i - 1 : i] ?? null; };
+        const bought = stepDay(st, day.date, quote, gated(pending), buy, r, tradingDays, { allowExits: false, entryPrice: fill, markPrice });
+        if (k && atOpen) st.cash *= idle!.close[k] / atOpen;
+        res = stepDay(st, day.date, quote, [], buy, r, tradingDays, { allowEntries: false });
+        res.opened = bought.opened;
+      } else res = stepDay(st, day.date, quote, gated(pending), buy, r, tradingDays);
       pending = today;
     }
     value.push(res.value);

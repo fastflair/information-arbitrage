@@ -1,0 +1,1104 @@
+version,ticker,bought_under,buy_date,buy_price,buy_rules,sold_under,sell_date,sell_or_last_price,sell_rule_that_fired,return_pct_after_costs
+1 rule,NAVN,Q1-2026,2026-01-02,16.92,Opening gap 2%+ (3 days) bullish,Q1-2026,2026-01-20,14.43,SMA 5/20 crossed in last 3 days bearish,-14.89
+1 rule,ASST,Q1-2026,2026-01-02,15.18,Opening gap 2%+ (3 days) bullish,Q1-2026,2026-01-23,17.58,SMA 5/20 crossed in last 3 days bearish,15.58
+1 rule,AISP,Q1-2026,2026-01-02,2.92,Opening gap 2%+ (3 days) bullish,Q1-2026,2026-01-30,3.2,SMA 5/20 crossed in last 3 days bearish,9.37
+1 rule,NRXS,Q1-2026,2026-01-02,4.42,Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-02,4.23,SMA 5/20 crossed in last 3 days bearish,-4.49
+1 rule,BNTC,Q1-2026,2026-01-02,13.61,Opening gap 2%+ (3 days) bullish,Q1-2026,2026-01-08,12.18,SMA 5/20 crossed in last 3 days bearish,-10.69
+1 rule,AMD,Q1-2026,2026-01-05,230.245,Opening gap 2%+ (3 days) bullish,Q1-2026,2026-01-12,201.18,SMA 5/20 crossed in last 3 days bearish,-12.8
+1 rule,BABA,Q1-2026,2026-01-05,155.775,Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-06,160.46,SMA 5/20 crossed in last 3 days bearish,2.8
+1 rule,HOOD,Q1-2026,2026-01-05,117.92,Opening gap 2%+ (3 days) bullish,Q1-2026,2026-01-15,119.61,SMA 5/20 crossed in last 3 days bearish,1.23
+1 rule,ABTC,Q1-2026,2026-01-05,29.25,Opening gap 2%+ (3 days) bullish,Q1-2026,2026-01-16,25.2,SMA 5/20 crossed in last 3 days bearish,-14.02
+1 rule,BFLY,Q1-2026,2026-01-05,3.8,Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-02,3.95,SMA 5/20 crossed in last 3 days bearish,3.74
+1 rule,IRD,Q1-2026,2026-01-05,2.16,Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-25,4.585,SMA 5/20 crossed in last 3 days bearish,111.84
+1 rule,AAON,Q1-2026,2026-01-05,80.33,Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-05,95.45,SMA 5/20 crossed in last 3 days bearish,18.58
+1 rule,CLYM,Q1-2026,2026-01-05,3.76,Opening gap 2%+ (3 days) bullish,Q1-2026,2026-01-08,4.29,SMA 5/20 crossed in last 3 days bearish,13.87
+1 rule,WBI,Q1-2026,2026-01-06,19.7,Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-10,25.07,SMA 5/20 crossed in last 3 days bearish,27.0
+1 rule,AVGO,Q1-2026,2026-01-06,343.6,Opening gap 2%+ (3 days) bullish,Q1-2026,2026-01-21,335.505,SMA 5/20 crossed in last 3 days bearish,-2.55
+1 rule,FBRX,Q1-2026,2026-01-06,22.61,Opening gap 2%+ (3 days) bullish,Q1-2026,2026-01-07,23.61,SMA 5/20 crossed in last 3 days bearish,4.21
+1 rule,BRR,Q1-2026,2026-01-06,3.73,Opening gap 2%+ (3 days) bullish,Q1-2026,2026-01-22,3.2,SMA 5/20 crossed in last 3 days bearish,-14.38
+1 rule,UPXI,Q1-2026,2026-01-06,2.415,Opening gap 2%+ (3 days) bullish,Q1-2026,2026-01-27,1.9,SMA 5/20 crossed in last 3 days bearish,-21.48
+1 rule,UNFI,Q1-2026,2026-01-07,34.0,Opening gap 2%+ (3 days) bullish,Q1-2026,2026-01-12,32.52,SMA 5/20 crossed in last 3 days bearish,-4.54
+1 rule,IMVT,Q1-2026,2026-01-07,26.05,Opening gap 2%+ (3 days) bullish,Q1-2026,2026-01-08,26.32,SMA 5/20 crossed in last 3 days bearish,0.83
+1 rule,LB,Q1-2026,2026-01-08,44.06,Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-06,55.36,SMA 5/20 crossed in last 3 days bearish,25.4
+1 rule,KOD,Q1-2026,2026-01-08,26.75,Opening gap 2%+ (3 days) bullish,Q1-2026,2026-01-09,27.04,SMA 5/20 crossed in last 3 days bearish,0.88
+1 rule,SRRK,Q1-2026,2026-01-08,43.63,Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-02,43.04,SMA 5/20 crossed in last 3 days bearish,-1.55
+1 rule,LMNR,Q1-2026,2026-01-08,13.02,Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-12,14.18,SMA 5/20 crossed in last 3 days bearish,8.69
+1 rule,NTLA,Q1-2026,2026-01-09,10.98,Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-06,11.32,SMA 5/20 crossed in last 3 days bearish,2.89
+1 rule,GOOGL,Q1-2026,2026-01-12,325.8,Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-10,320.97,SMA 5/20 crossed in last 3 days bearish,-1.68
+1 rule,IMNM,Q1-2026,2026-01-12,20.97,Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-12,24.2,SMA 5/20 crossed in last 3 days bearish,15.17
+1 rule,MSTR,Q1-2026,2026-01-15,179.125,Opening gap 2%+ (3 days) bullish,Q1-2026,2026-01-27,160.305,SMA 5/20 crossed in last 3 days bearish,-10.69
+1 rule,TSM,Q1-2026,2026-01-16,346.51,Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-06,343.5,SMA 5/20 crossed in last 3 days bearish,-1.07
+1 rule,MU,Q1-2026,2026-01-20,364.68,Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-11,395.385,SMA 5/20 crossed in last 3 days bearish,8.2
+1 rule,APG,Q1-2026,2026-01-21,42.96,Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-05,42.62,SMA 5/20 crossed in last 3 days bearish,-0.99
+1 rule,FBRX,Q1-2026,2026-01-22,31.45,Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-10,29.73,SMA 5/20 crossed in last 3 days bearish,-5.66
+1 rule,GME,Q1-2026,2026-01-23,23.14,Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-19,23.77,SMA 5/20 crossed in last 3 days bearish,2.52
+1 rule,UUU,Q1-2026,2026-01-27,5.15,Opening gap 2%+ (3 days) bullish,Q2-2026,2026-04-16,5.81,SMA 12/26 crossed in last 3 days bearish,12.59
+1 rule,YYAI,Q1-2026,2026-01-27,1280.0,Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-04,920.0,SMA 5/20 crossed in last 3 days bearish,-28.27
+1 rule,MIRM,Q1-2026,2026-01-30,102.85,Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-02,90.86,SMA 5/20 crossed in last 3 days bearish,-11.83
+1 rule,IBM,Q1-2026,2026-02-02,307.51,Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-06,292.5,SMA 5/20 crossed in last 3 days bearish,-5.07
+1 rule,USAR,Q1-2026,2026-02-02,24.245,Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-12,21.21,SMA 5/20 crossed in last 3 days bearish,-12.69
+1 rule,WS,Q1-2026,2026-02-05,45.55,Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-25,43.43,SMA 5/20 crossed in last 3 days bearish,-4.84
+1 rule,THC,Q1-2026,2026-02-06,198.45,Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-13,226.57,SMA 5/20 crossed in last 3 days bearish,13.94
+1 rule,ENPH,Q1-2026,2026-02-06,48.62,Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-04,43.36,SMA 5/20 crossed in last 3 days bearish,-11.0
+1 rule,ZBIO,Q1-2026,2026-02-06,21.48,Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-11,25.58,SMA 5/20 crossed in last 3 days bearish,18.85
+1 rule,JCI,Q1-2026,2026-02-06,136.05,Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-09,130.19,SMA 5/20 crossed in last 3 days bearish,-4.5
+1 rule,NVDA,Q1-2026,2026-02-10,191.38,Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-04,180.44,SMA 5/20 crossed in last 3 days bearish,-5.9
+1 rule,LW,Q1-2026,2026-02-10,50.38,Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-26,47.48,SMA 5/20 crossed in last 3 days bearish,-5.94
+1 rule,VST,Q1-2026,2026-02-11,165.0,Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-09,155.9,SMA 5/20 crossed in last 3 days bearish,-5.7
+1 rule,MNRO,Q1-2026,2026-02-12,23.52,Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-04,20.165,SMA 5/20 crossed in last 3 days bearish,-14.44
+1 rule,HWKN,Q1-2026,2026-02-12,149.6,Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-16,140.77,SMA 5/20 crossed in last 3 days bearish,-6.09
+1 rule,PMN,Q1-2026,2026-02-12,14.44,Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-17,19.46,SMA 5/20 crossed in last 3 days bearish,34.5
+1 rule,NPB,Q1-2026,2026-02-19,17.76,Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-16,17.76,SMA 5/20 crossed in last 3 days bearish,-0.2
+1 rule,MPLT,Q1-2026,2026-02-25,17.72,Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-20,17.5,SMA 5/20 crossed in last 3 days bearish,-1.44
+1 rule,ALXO,Q1-2026,2026-02-26,2.42,Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-04,2.07,SMA 5/20 crossed in last 3 days bearish,-14.63
+1 rule,VERX,Q1-2026,2026-03-02,14.23,Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-17,13.25,SMA 5/20 crossed in last 3 days bearish,-7.07
+1 rule,LIFE,Q1-2026,2026-03-02,12.02,Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-18,11.85,SMA 5/20 crossed in last 3 days bearish,-1.61
+1 rule,BCAX,Q1-2026,2026-03-04,17.92,Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-25,18.55,SMA 5/20 crossed in last 3 days bearish,3.31
+1 rule,MYGN,Q1-2026,2026-03-04,5.3,Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-18,4.68,SMA 5/20 crossed in last 3 days bearish,-11.87
+1 rule,COCH,Q1-2026,2026-03-04,6.701,Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-27,6.791,SMA 5/20 crossed in last 3 days bearish,1.14
+1 rule,IDYA,Q1-2026,2026-03-05,34.13,Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-24,31.11,SMA 5/20 crossed in last 3 days bearish,-9.03
+1 rule,TWN,Q1-2026,2026-03-05,62.51,Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-10,60.7,SMA 5/20 crossed in last 3 days bearish,-3.09
+1 rule,ABTC,Q1-2026,2026-03-06,16.8,Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-19,15.15,SMA 5/20 crossed in last 3 days bearish,-10.0
+1 rule,TTD,Q1-2026,2026-03-09,28.77,Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-19,23.205,SMA 5/20 crossed in last 3 days bearish,-19.5
+1 rule,TZOO,Q1-2026,2026-03-09,6.57,Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-24,6.15,SMA 5/20 crossed in last 3 days bearish,-6.58
+1 rule,WGS,Q1-2026,2026-03-10,94.87,Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-17,76.06,SMA 5/20 crossed in last 3 days bearish,-19.99
+1 rule,LAW,Q1-2026,2026-03-10,4.42,Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-26,3.84,SMA 5/20 crossed in last 3 days bearish,-13.3
+1 rule,LRMR,Q1-2026,2026-03-11,5.61,Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-19,4.27,SMA 5/20 crossed in last 3 days bearish,-24.04
+1 rule,KOS,Q1-2026,2026-03-13,2.26,Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-18,2.47,SMA 5/20 crossed in last 3 days bearish,9.07
+1 rule,AOSL,Q1-2026,2026-03-16,21.92,Opening gap 2%+ (3 days) bullish,Q2-2026,2026-05-22,39.5,SMA 12/26 crossed in last 3 days bearish,79.84
+1 rule,VAC,Q1-2026,2026-03-16,65.0,Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-31,65.77,SMA 5/20 crossed in last 3 days bearish,0.98
+1 rule,MU,Q1-2026,2026-03-17,452.535,Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-26,370.02,SMA 5/20 crossed in last 3 days bearish,-18.4
+1 rule,CPNG,Q1-2026,2026-03-17,20.165,Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-26,18.67,SMA 5/20 crossed in last 3 days bearish,-7.6
+1 rule,CVRX,Q1-2026,2026-03-17,7.83,Opening gap 2%+ (3 days) bullish,Q2-2026,2026-04-16,7.45,SMA 12/26 crossed in last 3 days bearish,-5.04
+1 rule,UBER,Q1-2026,2026-03-18,77.43,Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-25,73.0,SMA 5/20 crossed in last 3 days bearish,-5.91
+1 rule,MTN,Q1-2026,2026-03-18,142.93,Opening gap 2%+ (3 days) bullish,Q3-2026,2026-09-02,133.29,EMA 10 vs 50 bearish,-6.93
+1 rule,PTLO,Q1-2026,2026-03-18,5.8,Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-31,5.31,SMA 5/20 crossed in last 3 days bearish,-8.63
+1 rule,WEST,Q1-2026,2026-03-19,4.39,Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-25,3.94,SMA 5/20 crossed in last 3 days bearish,-10.43
+1 rule,ALKT,Q1-2026,2026-03-19,17.51,Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-25,16.16,SMA 5/20 crossed in last 3 days bearish,-7.89
+1 rule,DSGR,Q1-2026,2026-03-20,26.85,Opening gap 2%+ (3 days) bullish,Q2-2026,2026-05-22,27.15,SMA 12/26 crossed in last 3 days bearish,0.92
+1 rule,STEP,Q1-2026,2026-03-24,46.82,Opening gap 2%+ (3 days) bullish,Q2-2026,2026-05-29,50.01,SMA 12/26 crossed in last 3 days bearish,6.6
+1 rule,NSP,Q1-2026,2026-03-24,25.67,Opening gap 2%+ (3 days) bullish,Q2-2026,2026-05-18,30.01,SMA 12/26 crossed in last 3 days bearish,16.67
+1 rule,LKFN,Q1-2026,2026-03-25,57.6,Opening gap 2%+ (3 days) bullish,Q2-2026,2026-05-15,57.78,SMA 12/26 crossed in last 3 days bearish,0.11
+1 rule,STAA,Q1-2026,2026-03-25,18.96,Opening gap 2%+ (3 days) bullish,Q2-2026,2026-06-11,29.55,SMA 12/26 crossed in last 3 days bearish,55.54
+1 rule,ST,Q1-2026,2026-03-25,36.81,Opening gap 2%+ (3 days) bullish,Q2-2026,2026-06-25,49.26,SMA 12/26 crossed in last 3 days bearish,33.55
+1 rule,STT,Q1-2026,2026-03-25,127.59,Opening gap 2%+ (3 days) bullish,Q3-2026,2026-09-25,181.58,EMA 10 vs 50 bearish,42.03
+1 rule,TPC,Q1-2026,2026-03-25,76.45,Opening gap 2%+ (3 days) bullish,Q2-2026,2026-05-19,74.03,SMA 12/26 crossed in last 3 days bearish,-3.36
+1 rule,KKR,Q1-2026,2026-03-25,92.3,Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-31,92.12,SMA 5/20 crossed in last 3 days bearish,-0.39
+1 rule,AUPH,Q1-2026,2026-03-26,14.13,Opening gap 2%+ (3 days) bullish,Q2-2026,2026-05-08,15.15,SMA 12/26 crossed in last 3 days bearish,7.0
+1 rule,FMNB,Q1-2026,2026-03-26,12.79,Opening gap 2%+ (3 days) bullish,Q2-2026,2026-05-19,13.82,SMA 12/26 crossed in last 3 days bearish,7.84
+1 rule,TCBI,Q1-2026,2026-03-26,94.15,Opening gap 2%+ (3 days) bullish,Q2-2026,2026-05-08,100.56,SMA 12/26 crossed in last 3 days bearish,6.59
+1 rule,GO,Q1-2026,2026-03-27,7.03,Opening gap 2%+ (3 days) bullish,Q2-2026,2026-05-26,8.09,SMA 12/26 crossed in last 3 days bearish,14.85
+1 rule,BORR,Q1-2026,2026-03-31,5.8,Opening gap 2%+ (3 days) bullish,Q2-2026,2026-04-28,5.8,SMA 12/26 crossed in last 3 days bearish,-0.2
+1 rule,CDNL,Q1-2026,2026-03-31,37.22,Opening gap 2%+ (3 days) bullish,Q2-2026,2026-06-01,55.02,SMA 12/26 crossed in last 3 days bearish,47.53
+1 rule,NEXT,Q1-2026,2026-03-31,7.955,Opening gap 2%+ (3 days) bullish,Q2-2026,2026-04-24,7.37,SMA 12/26 crossed in last 3 days bearish,-7.54
+1 rule,MNR,Q2-2026,2026-04-16,12.69,Below 5% envelope,Q2-2026,2026-06-05,13.68,SMA 12/26 crossed in last 3 days bearish,7.59
+1 rule,CAG,Q2-2026,2026-04-16,14.32,Below 5% envelope,Q3-2026,2026-07-01,13.9,EMA 10 vs 50 bearish,-3.13
+1 rule,TBN,Q2-2026,2026-04-24,35.51,Below 5% envelope,Q2-2026,2026-04-27,35.99,SMA 12/26 crossed in last 3 days bearish,1.15
+1 rule,BMI,Q2-2026,2026-04-27,122.21,Below 5% envelope,Q3-2026,2026-07-27,127.19,EMA 10 vs 50 bearish,3.87
+1 rule,WASH,Q2-2026,2026-04-28,32.08,Below 5% envelope,Q2-2026,2026-04-29,32.04,SMA 12/26 crossed in last 3 days bearish,-0.32
+1 rule,CHTR,Q2-2026,2026-04-29,174.4,Below 5% envelope,Q2-2026,2026-04-30,158.75,SMA 12/26 crossed in last 3 days bearish,-9.16
+1 rule,IPX,Q2-2026,2026-04-30,30.9,Below 5% envelope,Q2-2026,2026-06-17,31.73,SMA 12/26 crossed in last 3 days bearish,2.48
+1 rule,SRAD,Q2-2026,2026-05-08,13.94,Below 5% envelope,Q3-2026,2026-07-22,14.48,EMA 10 vs 50 bearish,3.67
+1 rule,OPCH,Q2-2026,2026-05-08,21.03,Below 5% envelope,Q3-2026,2026-07-01,21.25,EMA 10 vs 50 bearish,0.84
+1 rule,UPST,Q2-2026,2026-05-15,29.055,Below 5% envelope,Q3-2026,2026-07-20,29.505,EMA 10 vs 50 bearish,1.35
+1 rule,TFIN,Q2-2026,2026-05-18,61.6,Below 5% envelope,Q2-2026,2026-05-19,63.21,SMA 12/26 crossed in last 3 days bearish,2.41
+1 rule,BH,Q2-2026,2026-05-19,273.8,Below 5% envelope,Q3-2026,2026-09-11,367.69,EMA 10 vs 50 bearish,34.02
+1 rule,ZBIO,Q2-2026,2026-05-19,17.92,Below 5% envelope,Q3-2026,2026-09-28,27.07,EMA 10 vs 50 bearish,50.76
+1 rule,POOL,Q2-2026,2026-05-19,181.47,Below 5% envelope,Q3-2026,2026-07-24,183.33,EMA 10 vs 50 bearish,0.82
+1 rule,AMR,Q2-2026,2026-05-22,173.29,Below 5% envelope,Q2-2026,2026-06-24,163.98,SMA 12/26 crossed in last 3 days bearish,-5.56
+1 rule,EVTC,Q2-2026,2026-05-22,24.6,Below 5% envelope,Q3-2026,2026-09-16,28.32,EMA 10 vs 50 bearish,14.89
+1 rule,FCN,Q2-2026,2026-05-22,152.55,Below 5% envelope,Q2-2026,2026-06-25,143.11,SMA 12/26 crossed in last 3 days bearish,-6.38
+1 rule,CTEV,Q2-2026,2026-05-26,21.96,Below 5% envelope,Q2-2026,2026-05-27,21.62,SMA 12/26 crossed in last 3 days bearish,-1.75
+1 rule,SHAK,Q2-2026,2026-05-27,62.355,Below 5% envelope,Q3-2026,2026-07-01,56.58,EMA 10 vs 50 bearish,-9.44
+1 rule,BRCB,Q2-2026,2026-05-29,8.5,Below 5% envelope,Q3-2026,2026-07-01,8.29,EMA 10 vs 50 bearish,-2.67
+1 rule,NAKA,Q2-2026,2026-06-01,6.18,Below 5% envelope,Q3-2026,2026-07-01,3.98,EMA 10 vs 50 bearish,-35.73
+1 rule,SMMT,Q2-2026,2026-06-05,15.24,Below 5% envelope,Q3-2026,2026-07-01,14.59,EMA 10 vs 50 bearish,-4.46
+1 rule,MSFT,Q2-2026,2026-06-11,395.205,Below 5% envelope,Q2-2026,2026-06-17,390.25,SMA 12/26 crossed in last 3 days bearish,-1.45
+1 rule,BORR,Q2-2026,2026-06-17,4.32,Below 5% envelope,Q3-2026,2026-07-01,4.18,EMA 10 vs 50 bearish,-3.43
+1 rule,INR,Q2-2026,2026-06-17,12.69,Below 5% envelope,Q3-2026,2026-07-01,12.78,EMA 10 vs 50 bearish,0.51
+1 rule,ADSK,Q2-2026,2026-06-24,188.98,Below 5% envelope,Q3-2026,2026-07-01,200.0,EMA 10 vs 50 bearish,5.62
+1 rule,TXO,Q2-2026,2026-06-25,12.5,Below 5% envelope,Q3-2026,2026-07-01,12.49,EMA 10 vs 50 bearish,-0.28
+1 rule,HLNE,Q2-2026,2026-06-25,74.42,Below 5% envelope,Q3-2026,2026-07-01,79.27,EMA 10 vs 50 bearish,6.3
+1 rule,MSTR,Q3-2026,2026-07-01,87.695,Opening gap 2%+ (3 days) bullish,Q3-2026,2026-07-02,99.85,EMA 10 vs 50 bearish,13.63
+1 rule,AVGO,Q3-2026,2026-07-01,371.87,Opening gap 2%+ (3 days) bullish,Q3-2026,2026-07-02,365.725,EMA 10 vs 50 bearish,-1.85
+1 rule,ARTV,Q3-2026,2026-07-01,9.62,Opening gap 2%+ (3 days) bullish,Q3-2026,2026-09-16,8.89,EMA 10 vs 50 bearish,-7.77
+1 rule,FTH,Q3-2026,2026-07-01,24.18,Opening gap 2%+ (3 days) bullish,Q3-2026,2026-09-29,27.77,EMA 10 vs 50 bearish,14.62
+1 rule,PGY,Q3-2026,2026-07-01,18.29,Opening gap 2%+ (3 days) bullish,Q3-2026,2026-09-28,17.12,EMA 10 vs 50 bearish,-6.58
+1 rule,NRDY,Q3-2026,2026-07-01,13.35,Opening gap 2%+ (3 days) bullish,Q3-2026,2026-07-20,12.3,EMA 10 vs 50 bearish,-8.05
+1 rule,ADBE,Q3-2026,2026-07-02,215.55,Opening gap 2%+ (3 days) bullish,Q3-2026,2026-07-06,216.1,EMA 10 vs 50 bearish,0.05
+1 rule,AVO,Q3-2026,2026-07-02,12.55,Opening gap 2%+ (3 days) bullish,Q3-2026,2026-07-06,12.5,EMA 10 vs 50 bearish,-0.6
+1 rule,FISV,Q3-2026,2026-07-02,51.215,Opening gap 2%+ (3 days) bullish,Q3-2026,2026-07-06,52.25,EMA 10 vs 50 bearish,1.82
+1 rule,TUSK,Q3-2026,2026-07-02,3.22,Opening gap 2%+ (3 days) bullish,Q3-2026,2026-07-13,2.8,EMA 10 vs 50 bearish,-13.22
+1 rule,HNRG,Q3-2026,2026-07-02,17.0,Opening gap 2%+ (3 days) bullish,Q3-2026,2026-07-06,16.39,EMA 10 vs 50 bearish,-3.78
+1 rule,RH,Q3-2026,2026-07-06,171.32,Opening gap 2%+ (3 days) bullish,Q3-2026,2026-08-25,145.2,EMA 10 vs 50 bearish,-15.42
+1 rule,NVCT,Q3-2026,2026-07-06,20.57,Opening gap 2%+ (3 days) bullish,Q4-2026,2026-10-14,18.27,EMA 20/50 crossed in last 3 days bearish,-11.36
+1 rule,SBSW,Q3-2026,2026-07-06,9.09,Opening gap 2%+ (3 days) bullish,Q3-2026,2026-07-07,8.9,EMA 10 vs 50 bearish,-2.29
+1 rule,AGX,Q3-2026,2026-07-07,704.71,Opening gap 2%+ (3 days) bullish,Q3-2026,2026-07-15,616.88,EMA 10 vs 50 bearish,-12.64
+1 rule,YPF,Q3-2026,2026-07-07,46.31,Opening gap 2%+ (3 days) bullish,Q3-2026,2026-07-08,47.77,EMA 10 vs 50 bearish,2.95
+1 rule,WBX,Q3-2026,2026-07-07,5.51,Opening gap 2%+ (3 days) bullish,Q3-2026,2026-07-31,3.23,EMA 10 vs 50 bearish,-41.5
+1 rule,IBM,Q3-2026,2026-07-08,300.77,Opening gap 2%+ (3 days) bullish,Q3-2026,2026-07-16,208.82,EMA 10 vs 50 bearish,-30.71
+1 rule,BBD,Q3-2026,2026-07-13,3.67,Opening gap 2%+ (3 days) bullish,Q3-2026,2026-07-14,3.69,EMA 10 vs 50 bearish,0.34
+1 rule,YEXT,Q3-2026,2026-07-14,5.33,Opening gap 2%+ (3 days) bullish,open,,7.09,,32.89
+1 rule,NTSK,Q3-2026,2026-07-15,14.48,Opening gap 2%+ (3 days) bullish,open,,40.38,,178.59
+1 rule,GGAL,Q3-2026,2026-07-16,52.23,Opening gap 2%+ (3 days) bullish,Q3-2026,2026-08-07,47.26,EMA 10 vs 50 bearish,-9.7
+1 rule,CRM,Q3-2026,2026-07-20,167.86,Opening gap 2%+ (3 days) bullish,Q3-2026,2026-07-21,167.06,EMA 10 vs 50 bearish,-0.68
+1 rule,GLOO,Q3-2026,2026-07-20,3.3,Opening gap 2%+ (3 days) bullish,Q3-2026,2026-07-21,3.38,EMA 10 vs 50 bearish,2.22
+1 rule,FCEL,Q3-2026,2026-07-21,20.1,Opening gap 2%+ (3 days) bullish,Q3-2026,2026-08-12,20.12,EMA 10 vs 50 bearish,-0.1
+1 rule,YPF,Q3-2026,2026-07-22,52.0,Opening gap 2%+ (3 days) bullish,Q4-2026,2026-10-12,50.69,EMA 20/50 crossed in last 3 days bearish,-2.71
+1 rule,IPX,Q3-2026,2026-07-22,24.14,Opening gap 2%+ (3 days) bullish,Q3-2026,2026-07-23,23.04,EMA 10 vs 50 bearish,-4.75
+1 rule,CAG,Q3-2026,2026-07-23,14.7,Opening gap 2%+ (3 days) bullish,Q3-2026,2026-09-22,14.95,EMA 10 vs 50 bearish,1.5
+1 rule,CBIO,Q3-2026,2026-07-24,17.15,Opening gap 2%+ (3 days) bullish,Q3-2026,2026-07-27,16.81,EMA 10 vs 50 bearish,-2.18
+1 rule,FSBC,Q3-2026,2026-07-28,47.4,Opening gap 2%+ (3 days) bullish,Q3-2026,2026-08-24,45.11,EMA 10 vs 50 bearish,-5.02
+1 rule,BOT,Q3-2026,2026-07-28,25.07,Opening gap 2%+ (3 days) bullish,Q3-2026,2026-07-29,29.05,EMA 10 vs 50 bearish,15.64
+1 rule,ACI,Q3-2026,2026-07-30,12.28,Opening gap 2%+ (3 days) bullish,Q3-2026,2026-07-31,11.55,EMA 10 vs 50 bearish,-6.13
+1 rule,TSM,Q3-2026,2026-07-31,419.5,Opening gap 2%+ (3 days) bullish,Q3-2026,2026-08-03,400.585,EMA 10 vs 50 bearish,-4.7
+1 rule,LBRT,Q3-2026,2026-07-31,18.58,Opening gap 2%+ (3 days) bullish,Q3-2026,2026-08-03,17.95,EMA 10 vs 50 bearish,-3.58
+1 rule,BWMX,Q3-2026,2026-08-03,17.2,Opening gap 2%+ (3 days) bullish,Q3-2026,2026-08-04,17.15,EMA 10 vs 50 bearish,-0.49
+1 rule,LTH,Q3-2026,2026-08-04,44.73,Opening gap 2%+ (3 days) bullish,Q3-2026,2026-09-17,41.27,EMA 10 vs 50 bearish,-7.92
+1 rule,FTAI,Q3-2026,2026-08-04,230.92,Opening gap 2%+ (3 days) bullish,Q3-2026,2026-08-05,225.0,EMA 10 vs 50 bearish,-2.76
+1 rule,HOG,Q3-2026,2026-08-05,26.55,Opening gap 2%+ (3 days) bullish,Q3-2026,2026-09-24,25.97,EMA 10 vs 50 bearish,-2.38
+1 rule,TM,Q3-2026,2026-08-07,189.55,Opening gap 2%+ (3 days) bullish,Q3-2026,2026-09-30,186.71,EMA 10 vs 50 bearish,-1.7
+1 rule,DMC,Q3-2026,2026-08-12,30.25,Opening gap 2%+ (3 days) bullish,Q3-2026,2026-08-13,30.3,EMA 10 vs 50 bearish,-0.03
+1 rule,WCC,Q3-2026,2026-08-13,366.46,Opening gap 2%+ (3 days) bullish,Q3-2026,2026-09-02,328.98,EMA 10 vs 50 bearish,-10.41
+1 rule,BKKT,Q3-2026,2026-08-24,8.8,Opening gap 2%+ (3 days) bullish,Q3-2026,2026-08-25,8.25,EMA 10 vs 50 bearish,-6.44
+1 rule,REFI,Q3-2026,2026-08-25,10.85,Opening gap 2%+ (3 days) bullish,Q3-2026,2026-08-26,10.84,EMA 10 vs 50 bearish,-0.29
+1 rule,MDXH,Q3-2026,2026-08-25,14.83,Opening gap 2%+ (3 days) bullish,Q3-2026,2026-09-21,12.6,EMA 10 vs 50 bearish,-15.21
+1 rule,BORR,Q3-2026,2026-08-26,4.4,Opening gap 2%+ (3 days) bullish,Q3-2026,2026-08-27,4.45,EMA 10 vs 50 bearish,0.93
+1 rule,INFQ,Q3-2026,2026-08-27,14.42,Opening gap 2%+ (3 days) bullish,Q4-2026,2026-10-13,10.15,EMA 20/50 crossed in last 3 days bearish,-29.75
+1 rule,KLAR,Q3-2026,2026-09-02,14.22,Opening gap 2%+ (3 days) bullish,Q3-2026,2026-09-03,14.725,EMA 10 vs 50 bearish,3.34
+1 rule,IMTX,Q3-2026,2026-09-02,9.47,Opening gap 2%+ (3 days) bullish,Q3-2026,2026-09-03,9.53,EMA 10 vs 50 bearish,0.43
+1 rule,EMPD,Q3-2026,2026-09-03,3.2387,Opening gap 2%+ (3 days) bullish,Q3-2026,2026-09-04,3.36,EMA 10 vs 50 bearish,3.54
+1 rule,AUGO,Q3-2026,2026-09-03,88.02,Opening gap 2%+ (3 days) bullish,Q4-2026,2026-11-03,66.76,EMA 20/50 crossed in last 3 days bearish,-24.31
+1 rule,SGI,Q3-2026,2026-09-04,69.11,Opening gap 2%+ (3 days) bullish,Q3-2026,2026-09-08,70.18,EMA 10 vs 50 bearish,1.35
+1 rule,EQPT,Q3-2026,2026-09-08,19.51,Opening gap 2%+ (3 days) bullish,Q3-2026,2026-09-09,19.29,EMA 10 vs 50 bearish,-1.33
+1 rule,TTMI,Q3-2026,2026-09-09,129.75,Opening gap 2%+ (3 days) bullish,Q3-2026,2026-09-10,121.94,EMA 10 vs 50 bearish,-6.21
+1 rule,INBX,Q3-2026,2026-09-10,109.23,Opening gap 2%+ (3 days) bullish,Q4-2026,2026-10-07,92.02,EMA 20/50 crossed in last 3 days bearish,-15.92
+1 rule,AMR,Q3-2026,2026-09-11,217.0,Opening gap 2%+ (3 days) bullish,Q3-2026,2026-09-25,171.22,EMA 10 vs 50 bearish,-21.25
+1 rule,GME,Q3-2026,2026-09-16,21.48,Opening gap 2%+ (3 days) bullish,Q4-2026,2026-12-16,20.69,EMA 20/50 crossed in last 3 days bearish,-3.87
+1 rule,ATEC,Q3-2026,2026-09-16,10.63,Opening gap 2%+ (3 days) bullish,Q4-2026,2026-11-04,7.45,EMA 20/50 crossed in last 3 days bearish,-30.06
+1 rule,MIR,Q3-2026,2026-09-17,16.18,Opening gap 2%+ (3 days) bullish,Q3-2026,2026-09-18,16.28,EMA 10 vs 50 bearish,0.42
+1 rule,TH,Q3-2026,2026-09-18,20.91,Opening gap 2%+ (3 days) bullish,Q4-2026,2026-10-19,15.78,EMA 20/50 crossed in last 3 days bearish,-24.68
+1 rule,BWMX,Q3-2026,2026-09-21,17.16,Opening gap 2%+ (3 days) bullish,Q3-2026,2026-09-22,16.65,EMA 10 vs 50 bearish,-3.17
+1 rule,BBD,Q3-2026,2026-09-22,3.49,Opening gap 2%+ (3 days) bullish,Q4-2026,2026-10-30,2.54,EMA 20/50 crossed in last 3 days bearish,-27.37
+1 rule,SEI,Q3-2026,2026-09-24,67.73,Opening gap 2%+ (3 days) bullish,Q4-2026,2026-11-06,54.58,EMA 20/50 crossed in last 3 days bearish,-19.58
+1 rule,CRM,Q3-2026,2026-09-25,237.03,Opening gap 2%+ (3 days) bullish,Q4-2026,2026-11-12,218.53,EMA 20/50 crossed in last 3 days bearish,-7.99
+1 rule,CROX,Q3-2026,2026-09-25,123.98,Opening gap 2%+ (3 days) bullish,Q3-2026,2026-09-28,124.07,EMA 10 vs 50 bearish,-0.13
+1 rule,NYAX,Q3-2026,2026-09-28,44.63,Opening gap 2%+ (3 days) bullish,Q3-2026,2026-09-29,44.58,EMA 10 vs 50 bearish,-0.31
+1 rule,DKS,Q3-2026,2026-09-28,134.0,Opening gap 2%+ (3 days) bullish,Q3-2026,2026-09-29,136.0,EMA 10 vs 50 bearish,1.29
+1 rule,HHH,Q3-2026,2026-09-28,68.08,Opening gap 2%+ (3 days) bullish,Q4-2026,2026-12-18,71.29,EMA 20/50 crossed in last 3 days bearish,4.51
+1 rule,ENHA,Q3-2026,2026-09-28,14.6,Opening gap 2%+ (3 days) bullish,Q3-2026,2026-09-29,14.3,EMA 10 vs 50 bearish,-2.25
+1 rule,MX,Q3-2026,2026-09-29,3.99,Opening gap 2%+ (3 days) bullish,Q3-2026,2026-09-30,3.84,EMA 10 vs 50 bearish,-3.95
+1 rule,INR,Q3-2026,2026-09-29,12.64,Opening gap 2%+ (3 days) bullish,Q3-2026,2026-09-30,12.72,EMA 10 vs 50 bearish,0.43
+1 rule,DMRA,Q3-2026,2026-09-29,20.67,Opening gap 2%+ (3 days) bullish,Q3-2026,2026-09-30,20.78,EMA 10 vs 50 bearish,0.33
+1 rule,PAM,Q4-2026,2026-10-01,77.11,Below 5% envelope,open,,71.03,,-7.98
+1 rule,AOMR,Q4-2026,2026-10-01,7.29,Below 5% envelope,open,,4.98,,-31.76
+1 rule,CX,Q4-2026,2026-10-01,9.4,Below 5% envelope,Q4-2026,2026-11-19,9.8,EMA 20/50 crossed in last 3 days bearish,4.05
+1 rule,ORCL,Q4-2026,2026-10-02,142.09,Below 5% envelope,open,,117.71,,-17.24
+1 rule,XENE,Q4-2026,2026-10-02,39.1,Below 5% envelope,open,,53.0,,35.41
+1 rule,OLN,Q4-2026,2026-10-13,14.71,Below 5% envelope,open,,15.14,,2.82
+1 rule,AVO,Q4-2026,2026-10-14,12.25,Below 5% envelope,open,,11.53,,-5.97
+1 rule,SAR,Q4-2026,2026-10-14,14.99,Below 5% envelope,open,,9.71,,-35.29
+1 rule,ON,Q4-2026,2026-10-19,72.97,Below 5% envelope,open,,69.19,,-5.28
+1 rule,DINO,Q4-2026,2026-10-30,113.85,Below 5% envelope,Q4-2026,2026-11-13,102.87,EMA 20/50 crossed in last 3 days bearish,-9.82
+1 rule,TTMI,Q4-2026,2026-11-03,79.15,Below 5% envelope,open,,68.48,,-13.57
+1 rule,RAPP,Q4-2026,2026-11-04,26.12,Below 5% envelope,open,,22.32,,-14.63
+1 rule,LRN,Q4-2026,2026-11-06,73.65,Below 5% envelope,open,,81.09,,9.99
+1 rule,INTC,Q4-2026,2026-11-12,59.685,Below 5% envelope,open,,58.44,,-2.18
+1 rule,MNR,Q4-2026,2026-11-13,9.14,Below 5% envelope,open,,7.15,,-21.85
+1 rule,EQPT,Q4-2026,2026-11-19,15.35,Below 5% envelope,Q4-2026,2026-12-15,15.83,EMA 20/50 crossed in last 3 days bearish,2.92
+1 rule,FUN,Q4-2026,2026-12-15,9.56,Below 5% envelope,open,,9.57,,0.0
+1 rule,GLXY,Q4-2026,2026-12-16,8.9,Below 5% envelope,open,,10.65,,19.54
+1 rule,TXO,Q4-2026,2026-12-18,11.74,Below 5% envelope,open,,11.94,,1.6
+1 rule,LKFN,Q4-2026,2026-12-18,52.19,Below 5% envelope,open,,52.21,,-0.06
+2 rules,NAVN,Q1-2026,2026-01-02,16.92,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-01-15,16.22,Relative strength vs SPY (50-day) bearish,-4.33
+2 rules,AISP,Q1-2026,2026-01-02,2.92,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-01-05,3.15,Relative strength vs SPY (50-day) bearish,7.66
+2 rules,NRXS,Q1-2026,2026-01-02,4.42,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-03,4.42,SMA 9/21 crossed in last 3 days bearish,-0.2
+2 rules,BNTC,Q1-2026,2026-01-02,13.61,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-01-05,12.5,Relative strength vs SPY (50-day) bearish,-8.34
+2 rules,AMD,Q1-2026,2026-01-05,230.245,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-01-06,222.71,Relative strength vs SPY (50-day) bearish,-3.47
+2 rules,BABA,Q1-2026,2026-01-05,155.775,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-01-06,155.22,Relative strength vs SPY (50-day) bearish,-0.56
+2 rules,BFLY,Q1-2026,2026-01-05,3.8,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-04,3.89,SMA 9/21 crossed in last 3 days bearish,2.16
+2 rules,IRD,Q1-2026,2026-01-05,2.16,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-01-07,2.06,Relative strength vs SPY (50-day) bearish,-4.82
+2 rules,AAON,Q1-2026,2026-01-05,80.33,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-01-06,81.0,Relative strength vs SPY (50-day) bearish,0.63
+2 rules,WBI,Q1-2026,2026-01-06,19.7,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-01-07,19.67,Relative strength vs SPY (50-day) bearish,-0.35
+2 rules,ABTC,Q1-2026,2026-01-06,30.6,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-01-07,29.1,Relative strength vs SPY (50-day) bearish,-5.09
+2 rules,ASST,Q1-2026,2026-01-06,21.4,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-01-07,20.4,Relative strength vs SPY (50-day) bearish,-4.86
+2 rules,UPXI,Q1-2026,2026-01-06,2.415,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-01-07,2.24,Relative strength vs SPY (50-day) bearish,-7.43
+2 rules,UNFI,Q1-2026,2026-01-07,34.0,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-01-08,32.68,Relative strength vs SPY (50-day) bearish,-4.07
+2 rules,LB,Q1-2026,2026-01-08,44.06,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-01-09,47.88,Relative strength vs SPY (50-day) bearish,8.45
+2 rules,LMNR,Q1-2026,2026-01-08,13.02,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-01-09,13.3,Relative strength vs SPY (50-day) bearish,1.95
+2 rules,NTLA,Q1-2026,2026-01-09,10.98,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-10,12.32,SMA 9/21 crossed in last 3 days bearish,11.98
+2 rules,CLYM,Q1-2026,2026-01-12,5.06,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-01-13,4.67,SMA 9/21 crossed in last 3 days bearish,-7.89
+2 rules,ZBIO,Q1-2026,2026-01-13,20.1,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-01-14,21.475,Relative strength vs SPY (50-day) bearish,6.63
+2 rules,SRZN,Q1-2026,2026-01-13,17.9,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-01-21,19.38,Relative strength vs SPY (50-day) bearish,8.05
+2 rules,LPG,Q1-2026,2026-01-14,28.87,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-13,29.71,SMA 9/21 crossed in last 3 days bearish / Relative strength vs SPY (50-day) bearish,2.7
+2 rules,IMNM,Q1-2026,2026-01-14,20.16,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-17,22.13,SMA 9/21 crossed in last 3 days bearish,9.55
+2 rules,MSTR,Q1-2026,2026-01-15,179.125,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-01-16,171.925,Relative strength vs SPY (50-day) bearish,-4.21
+2 rules,AVGO,Q1-2026,2026-01-16,346.265,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-01-20,344.1,Relative strength vs SPY (50-day) bearish,-0.82
+2 rules,TSM,Q1-2026,2026-01-16,346.51,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-10,348.47,SMA 9/21 crossed in last 3 days bearish,0.36
+2 rules,MU,Q1-2026,2026-01-16,353.1,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-17,400.95,SMA 9/21 crossed in last 3 days bearish,13.32
+2 rules,APG,Q1-2026,2026-01-16,42.73,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-06,41.12,SMA 9/21 crossed in last 3 days bearish,-3.96
+2 rules,AISP,Q1-2026,2026-01-20,4.0,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-01-27,3.25,Relative strength vs SPY (50-day) bearish,-18.91
+2 rules,AIRJ,Q1-2026,2026-01-21,3.4,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-01-22,3.65,SMA 9/21 crossed in last 3 days bearish / Relative strength vs SPY (50-day) bearish,7.14
+2 rules,FBRX,Q1-2026,2026-01-21,30.19,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-10,29.73,SMA 9/21 crossed in last 3 days bearish,-1.72
+2 rules,GME,Q1-2026,2026-01-22,22.4,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-23,23.24,SMA 9/21 crossed in last 3 days bearish,3.54
+2 rules,PLTR,Q1-2026,2026-01-23,167.27,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-01-26,168.21,Relative strength vs SPY (50-day) bearish,0.36
+2 rules,SHOP,Q1-2026,2026-01-23,137.2,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-01-26,136.73,Relative strength vs SPY (50-day) bearish,-0.54
+2 rules,CPAY,Q1-2026,2026-01-27,323.47,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-01-30,320.15,SMA 9/21 crossed in last 3 days bearish,-1.22
+2 rules,UUU,Q1-2026,2026-01-27,5.15,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-01-28,4.84,SMA 9/21 crossed in last 3 days bearish,-6.21
+2 rules,YYAI,Q1-2026,2026-01-27,1280.0,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-06,848.0,Relative strength vs SPY (50-day) bearish,-33.88
+2 rules,THC,Q1-2026,2026-01-28,187.12,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-01-29,189.25,Relative strength vs SPY (50-day) bearish,0.94
+2 rules,CBRL,Q1-2026,2026-01-29,29.38,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-01-30,28.17,Relative strength vs SPY (50-day) bearish,-4.31
+2 rules,MIRM,Q1-2026,2026-01-29,100.7,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-03,88.87,SMA 9/21 crossed in last 3 days bearish / Relative strength vs SPY (50-day) bearish,-11.92
+2 rules,IBM,Q1-2026,2026-01-30,307.6,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-04,291.41,Relative strength vs SPY (50-day) bearish,-5.45
+2 rules,USAR,Q1-2026,2026-02-02,24.245,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-17,19.25,SMA 9/21 crossed in last 3 days bearish,-20.76
+2 rules,ASST,Q1-2026,2026-02-02,16.0,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-03,14.6,Relative strength vs SPY (50-day) bearish,-8.93
+2 rules,CR,Q1-2026,2026-02-04,190.54,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-05,188.48,Relative strength vs SPY (50-day) bearish,-1.28
+2 rules,IREN,Q1-2026,2026-02-05,42.64,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-06,39.955,Relative strength vs SPY (50-day) bearish,-6.48
+2 rules,ZBIO,Q1-2026,2026-02-05,20.25,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-06,21.48,Relative strength vs SPY (50-day) bearish,5.86
+2 rules,DXC,Q1-2026,2026-02-05,14.11,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-06,14.21,SMA 9/21 crossed in last 3 days bearish / Relative strength vs SPY (50-day) bearish,0.51
+2 rules,WS,Q1-2026,2026-02-05,45.55,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-27,42.96,SMA 9/21 crossed in last 3 days bearish,-5.87
+2 rules,TEM,Q1-2026,2026-02-06,53.46,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-09,55.47,Relative strength vs SPY (50-day) bearish,3.55
+2 rules,ENPH,Q1-2026,2026-02-06,48.62,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-04,43.36,SMA 9/21 crossed in last 3 days bearish,-11.0
+2 rules,JCI,Q1-2026,2026-02-06,136.05,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-10,133.36,SMA 9/21 crossed in last 3 days bearish,-2.17
+2 rules,FEAM,Q1-2026,2026-02-06,2.22,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-09,2.24,Relative strength vs SPY (50-day) bearish,0.7
+2 rules,NVDA,Q1-2026,2026-02-09,184.26,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-10,191.38,SMA 9/21 crossed in last 3 days bearish,3.66
+2 rules,LUMN,Q1-2026,2026-02-09,7.84,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-10,7.78,SMA 9/21 crossed in last 3 days bearish / Relative strength vs SPY (50-day) bearish,-0.96
+2 rules,NAVN,Q1-2026,2026-02-09,10.84,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-10,10.88,Relative strength vs SPY (50-day) bearish,0.17
+2 rules,APH,Q1-2026,2026-02-09,68.58,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-10,73.03,SMA 9/21 crossed in last 3 days bearish,6.28
+2 rules,PMN,Q1-2026,2026-02-09,13.23,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-20,19.0043,SMA 9/21 crossed in last 3 days bearish,43.36
+2 rules,ALXO,Q1-2026,2026-02-09,2.08,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-06,2.16,SMA 9/21 crossed in last 3 days bearish,3.64
+2 rules,MSTR,Q1-2026,2026-02-10,133.66,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-11,133.685,Relative strength vs SPY (50-day) bearish,-0.18
+2 rules,GLXY,Q1-2026,2026-02-10,21.01,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-11,21.07,Relative strength vs SPY (50-day) bearish,0.09
+2 rules,TVA,Q1-2026,2026-02-10,11.0,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-26,10.67,SMA 9/21 crossed in last 3 days bearish / Relative strength vs SPY (50-day) bearish,-3.19
+2 rules,LW,Q1-2026,2026-02-10,50.38,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-02,47.61,SMA 9/21 crossed in last 3 days bearish,-5.69
+2 rules,TENB,Q1-2026,2026-02-10,22.52,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-11,22.665,Relative strength vs SPY (50-day) bearish,0.44
+2 rules,TBBK,Q1-2026,2026-02-10,62.01,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-11,60.39,Relative strength vs SPY (50-day) bearish,-2.81
+2 rules,VST,Q1-2026,2026-02-11,165.0,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-12,160.73,Relative strength vs SPY (50-day) bearish,-2.78
+2 rules,ARES,Q1-2026,2026-02-11,139.72,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-12,138.35,Relative strength vs SPY (50-day) bearish,-1.18
+2 rules,HWKN,Q1-2026,2026-02-11,144.19,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-19,143.18,Relative strength vs SPY (50-day) bearish,-0.9
+2 rules,VRNS,Q1-2026,2026-02-12,26.17,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-13,25.58,Relative strength vs SPY (50-day) bearish,-2.45
+2 rules,MNRO,Q1-2026,2026-02-12,23.52,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-04,20.165,Relative strength vs SPY (50-day) bearish,-14.44
+2 rules,BMI,Q1-2026,2026-02-13,159.21,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-17,159.15,Relative strength vs SPY (50-day) bearish,-0.24
+2 rules,RDDT,Q1-2026,2026-02-13,141.85,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-17,138.2,Relative strength vs SPY (50-day) bearish,-2.77
+2 rules,PSEC,Q1-2026,2026-02-17,3.05,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-27,2.74,Relative strength vs SPY (50-day) bearish,-10.34
+2 rules,MPLT,Q1-2026,2026-02-17,17.22,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-18,17.2,Relative strength vs SPY (50-day) bearish,-0.32
+2 rules,NPB,Q1-2026,2026-02-18,18.02,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-25,17.63,Relative strength vs SPY (50-day) bearish,-2.36
+2 rules,COCH,Q1-2026,2026-02-18,7.2,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-31,6.94,SMA 9/21 crossed in last 3 days bearish,-3.8
+2 rules,ONEW,Q1-2026,2026-02-18,12.23,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-20,12.2,Relative strength vs SPY (50-day) bearish,-0.44
+2 rules,DKNG,Q1-2026,2026-02-19,23.01,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-20,22.4,Relative strength vs SPY (50-day) bearish,-2.85
+2 rules,KVYO,Q1-2026,2026-02-19,18.04,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-20,18.11,Relative strength vs SPY (50-day) bearish,0.19
+2 rules,DEI,Q1-2026,2026-02-20,9.9,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-23,10.41,Relative strength vs SPY (50-day) bearish,4.94
+2 rules,SRZN,Q1-2026,2026-02-20,27.05,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-18,25.39,SMA 9/21 crossed in last 3 days bearish,-6.32
+2 rules,MSCI,Q1-2026,2026-02-23,544.45,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-24,534.66,Relative strength vs SPY (50-day) bearish,-1.99
+2 rules,USAC,Q1-2026,2026-02-23,26.82,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q2-2026,2026-04-17,26.56,Not up after 30 days,-1.17
+2 rules,CMRC,Q1-2026,2026-02-23,2.96,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-24,2.71,Relative strength vs SPY (50-day) bearish,-8.63
+2 rules,CVRX,Q1-2026,2026-02-24,6.76,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q2-2026,2026-05-11,6.92,SMA 50/200 crossed in last 3 days bearish,2.16
+2 rules,MH,Q1-2026,2026-02-24,13.15,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-25,13.28,Relative strength vs SPY (50-day) bearish,0.79
+2 rules,ARDX,Q1-2026,2026-02-25,6.49,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-26,6.585,Relative strength vs SPY (50-day) bearish,1.26
+2 rules,LPX,Q1-2026,2026-02-25,85.54,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-26,82.83,SMA 9/21 crossed in last 3 days bearish / Relative strength vs SPY (50-day) bearish,-3.36
+2 rules,TZOO,Q1-2026,2026-02-26,6.44,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-24,6.15,SMA 9/21 crossed in last 3 days bearish,-4.69
+2 rules,FIG,Q1-2026,2026-02-26,30.42,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-27,28.59,Relative strength vs SPY (50-day) bearish,-6.2
+2 rules,OCUL,Q1-2026,2026-02-26,9.41,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-27,9.5,Relative strength vs SPY (50-day) bearish,0.75
+2 rules,HLNE,Q1-2026,2026-02-27,105.32,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-02,101.73,Relative strength vs SPY (50-day) bearish,-3.6
+2 rules,STEP,Q1-2026,2026-02-27,45.37,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-02,42.47,Relative strength vs SPY (50-day) bearish,-6.58
+2 rules,BLCO,Q1-2026,2026-02-27,18.24,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-12,17.26,SMA 9/21 crossed in last 3 days bearish,-5.56
+2 rules,NBR,Q1-2026,2026-02-27,78.71,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q3-2026,2026-09-23,84.04,EMA 20/50 crossed in last 3 days bearish,6.56
+2 rules,GSHD,Q1-2026,2026-03-02,53.0,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-03,53.68,Relative strength vs SPY (50-day) bearish,1.08
+2 rules,TYL,Q1-2026,2026-03-02,350.95,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-03,350.16,Relative strength vs SPY (50-day) bearish,-0.42
+2 rules,LIFE,Q1-2026,2026-03-02,12.02,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-20,10.09,SMA 9/21 crossed in last 3 days bearish,-16.22
+2 rules,NFLX,Q1-2026,2026-03-03,96.01,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-25,91.71,SMA 9/21 crossed in last 3 days bearish,-4.67
+2 rules,PVLA,Q1-2026,2026-03-03,130.15,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-23,114.32,SMA 9/21 crossed in last 3 days bearish,-12.34
+2 rules,TPL,Q1-2026,2026-03-03,530.4,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-30,519.07,SMA 9/21 crossed in last 3 days bearish,-2.33
+2 rules,BCAX,Q1-2026,2026-03-04,17.92,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-30,19.13,SMA 9/21 crossed in last 3 days bearish,6.54
+2 rules,MYGN,Q1-2026,2026-03-04,5.3,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-05,5.11,Relative strength vs SPY (50-day) bearish,-3.78
+2 rules,TWN,Q1-2026,2026-03-05,62.51,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-13,62.4,SMA 9/21 crossed in last 3 days bearish,-0.38
+2 rules,TTD,Q1-2026,2026-03-06,29.165,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-09,28.77,Relative strength vs SPY (50-day) bearish,-1.55
+2 rules,ABTC,Q1-2026,2026-03-06,16.8,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-09,16.65,Relative strength vs SPY (50-day) bearish,-1.09
+2 rules,BH,Q1-2026,2026-03-09,301.06,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-10,314.73,Relative strength vs SPY (50-day) bearish,4.33
+2 rules,WGS,Q1-2026,2026-03-09,86.75,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-10,94.87,Relative strength vs SPY (50-day) bearish,9.14
+2 rules,DUOL,Q1-2026,2026-03-10,100.42,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-11,95.6,Relative strength vs SPY (50-day) bearish,-4.99
+2 rules,GPK,Q1-2026,2026-03-10,10.77,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-11,10.5,Relative strength vs SPY (50-day) bearish,-2.7
+2 rules,HOG,Q1-2026,2026-03-11,18.71,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-12,18.0,Relative strength vs SPY (50-day) bearish,-3.99
+2 rules,PRCT,Q1-2026,2026-03-11,24.13,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-12,27.18,Relative strength vs SPY (50-day) bearish,12.41
+2 rules,ARVN,Q1-2026,2026-03-11,13.74,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-16,12.37,Relative strength vs SPY (50-day) bearish,-10.15
+2 rules,LRMR,Q1-2026,2026-03-11,5.61,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-23,4.56,SMA 9/21 crossed in last 3 days bearish,-18.88
+2 rules,UBER,Q1-2026,2026-03-12,74.87,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-13,73.295,Relative strength vs SPY (50-day) bearish,-2.3
+2 rules,VSNT,Q1-2026,2026-03-12,38.26,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-31,35.98,SMA 9/21 crossed in last 3 days bearish,-6.15
+2 rules,AOSL,Q1-2026,2026-03-12,21.07,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-18,21.25,Relative strength vs SPY (50-day) bearish,0.65
+2 rules,LEE,Q1-2026,2026-03-13,8.96,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-20,8.55,SMA 9/21 crossed in last 3 days bearish,-4.77
+2 rules,KOS,Q1-2026,2026-03-13,2.26,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q2-2026,2026-06-25,2.08,Not up after 30 days,-8.15
+2 rules,VAC,Q1-2026,2026-03-13,66.73,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,open,,125.59,,88.02
+2 rules,AMR,Q1-2026,2026-03-16,190.2,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-17,187.81,Relative strength vs SPY (50-day) bearish,-1.45
+2 rules,MU,Q1-2026,2026-03-17,452.535,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-26,370.02,Relative strength vs SPY (50-day) bearish,-18.4
+2 rules,MTN,Q1-2026,2026-03-18,142.93,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-24,129.0,Relative strength vs SPY (50-day) bearish,-9.93
+2 rules,CPNG,Q1-2026,2026-03-18,20.7,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-30,18.27,SMA 9/21 crossed in last 3 days bearish,-11.92
+2 rules,IFF,Q1-2026,2026-03-20,68.42,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-23,68.11,Relative strength vs SPY (50-day) bearish,-0.65
+2 rules,GO,Q1-2026,2026-03-20,5.83,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-23,6.155,Relative strength vs SPY (50-day) bearish,5.36
+2 rules,DSGR,Q1-2026,2026-03-20,26.85,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-23,26.72,Relative strength vs SPY (50-day) bearish,-0.68
+2 rules,GPGI,Q1-2026,2026-03-23,17.34,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-24,17.39,Relative strength vs SPY (50-day) bearish,0.09
+2 rules,NSP,Q1-2026,2026-03-23,24.85,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-24,25.67,Relative strength vs SPY (50-day) bearish,3.09
+2 rules,CORT,Q1-2026,2026-03-23,35.0,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-24,33.17,Relative strength vs SPY (50-day) bearish,-5.42
+2 rules,KLC,Q1-2026,2026-03-23,2.21,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-24,2.25,Relative strength vs SPY (50-day) bearish,1.61
+2 rules,STAA,Q1-2026,2026-03-23,17.0,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q3-2026,2026-07-21,23.97,EMA 20/50 crossed in last 3 days bearish,40.72
+2 rules,C,Q1-2026,2026-03-24,110.17,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q3-2026,2026-08-31,132.31,EMA 20/50 crossed in last 3 days bearish,19.86
+2 rules,LKFN,Q1-2026,2026-03-24,56.24,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-26,56.39,Relative strength vs SPY (50-day) bearish,0.07
+2 rules,PTLO,Q1-2026,2026-03-24,5.37,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q2-2026,2026-05-06,4.81,Not up after 30 days,-10.61
+2 rules,AUPH,Q1-2026,2026-03-24,14.5,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q3-2026,2026-07-24,15.41,EMA 20/50 crossed in last 3 days bearish,6.06
+2 rules,IP,Q1-2026,2026-03-24,35.03,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-25,36.67,Relative strength vs SPY (50-day) bearish,4.47
+2 rules,TCBI,Q1-2026,2026-03-24,92.89,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q3-2026,2026-08-03,99.68,EMA 20/50 crossed in last 3 days bearish,7.1
+2 rules,ST,Q1-2026,2026-03-25,36.81,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q3-2026,2026-07-21,45.9,EMA 20/50 crossed in last 3 days bearish,24.45
+2 rules,STT,Q1-2026,2026-03-25,127.59,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,open,,158.75,,24.3
+2 rules,VNO,Q1-2026,2026-03-26,25.78,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-27,25.38,Relative strength vs SPY (50-day) bearish,-1.75
+2 rules,ZION,Q1-2026,2026-03-26,56.51,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q3-2026,2026-09-17,66.24,EMA 20/50 crossed in last 3 days bearish,16.98
+2 rules,BORR,Q1-2026,2026-03-27,5.86,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q2-2026,2026-05-11,5.95,Not up after 30 days,1.33
+2 rules,PICS,Q1-2026,2026-03-30,10.34,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q2-2026,2026-06-04,9.1,Not up after 30 days,-12.17
+2 rules,NEXT,Q1-2026,2026-03-30,8.37,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q2-2026,2026-05-12,8.17,Not up after 30 days,-2.58
+2 rules,XRAY,Q1-2026,2026-03-30,11.53,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-31,11.44,Relative strength vs SPY (50-day) bearish,-0.98
+2 rules,PANW,Q1-2026,2026-03-31,155.03,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,open,,500.11,,222.27
+2 rules,CDNL,Q1-2026,2026-03-31,37.22,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q3-2026,2026-08-11,51.08,EMA 20/50 crossed in last 3 days bearish,36.96
+2 rules,IPX,Q1-2026,2026-03-31,24.61,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q2-2026,2026-04-08,30.15,SMA 50/200 crossed in last 3 days bearish,22.27
+2 rules,MLYS,Q2-2026,2026-04-08,28.91,Elder force index bullish + 25%+ below ~52-week high,Q2-2026,2026-05-20,26.5,Not up after 30 days,-8.52
+2 rules,MESO,Q2-2026,2026-04-17,16.29,Elder force index bullish + 25%+ below ~52-week high,Q2-2026,2026-06-01,15.19,Not up after 30 days,-6.94
+2 rules,IPX,Q2-2026,2026-05-06,35.998,Elder force index bullish + 25%+ below ~52-week high,Q2-2026,2026-06-18,32.0,Not up after 30 days,-11.28
+2 rules,JEF,Q2-2026,2026-05-11,52.72,Elder force index bullish + 25%+ below ~52-week high,Q2-2026,2026-06-26,51.61,Not up after 30 days,-2.3
+2 rules,ALKT,Q2-2026,2026-05-11,18.1,Elder force index bullish + 25%+ below ~52-week high,Q2-2026,2026-06-24,15.0,Not up after 30 days,-17.29
+2 rules,ARE,Q2-2026,2026-05-12,46.01,Elder force index bullish + 25%+ below ~52-week high,Q3-2026,2026-07-07,50.04,Within 10% of / 40%+ below ~52-week high bearish,8.54
+2 rules,AFCG,Q2-2026,2026-05-20,3.42,Elder force index bullish + 25%+ below ~52-week high,Q3-2026,2026-07-10,2.93,EMA 20/50 crossed in last 3 days bearish,-14.5
+2 rules,NCLH,Q2-2026,2026-06-01,17.88,Elder force index bullish + 25%+ below ~52-week high,Q3-2026,2026-08-18,17.78,EMA 20/50 crossed in last 3 days bearish,-0.76
+2 rules,HOOD,Q2-2026,2026-06-04,83.255,Elder force index bullish + 25%+ below ~52-week high,Q3-2026,2026-07-30,90.912,Within 10% of / 40%+ below ~52-week high bearish,8.98
+2 rules,WGS,Q2-2026,2026-06-18,57.4,Elder force index bullish + 25%+ below ~52-week high,Q3-2026,2026-07-01,69.0,Within 10% of / 40%+ below ~52-week high bearish,19.97
+2 rules,COR,Q2-2026,2026-06-24,283.28,Elder force index bullish + 25%+ below ~52-week high,open,,365.36,,28.85
+2 rules,CXT,Q2-2026,2026-06-25,46.3,Elder force index bullish + 25%+ below ~52-week high,Q3-2026,2026-09-18,45.24,EMA 20/50 crossed in last 3 days bearish,-2.48
+2 rules,PGY,Q2-2026,2026-06-26,15.68,Elder force index bullish + 25%+ below ~52-week high,Q3-2026,2026-07-01,18.29,Within 10% of / 40%+ below ~52-week high bearish,16.41
+2 rules,ARTV,Q3-2026,2026-07-01,9.62,Opening gap 2%+ (3 days) bullish + SPY above / below SMA50 bullish,Q3-2026,2026-09-17,8.66,Within 10% of / 40%+ below ~52-week high bearish,-10.16
+2 rules,NRDY,Q3-2026,2026-07-01,13.35,Opening gap 2%+ (3 days) bullish + SPY above / below SMA50 bullish,Q3-2026,2026-07-15,13.73,Within 10% of / 40%+ below ~52-week high bearish,2.64
+2 rules,AVO,Q3-2026,2026-07-07,13.34,Opening gap 2%+ (3 days) bullish + SPY above / below SMA50 bullish,Q4-2026,2026-10-01,13.1,Not up after 15 days,-2.0
+2 rules,IBM,Q3-2026,2026-07-10,297.26,Opening gap 2%+ (3 days) bullish + SPY above / below SMA50 bullish,Q3-2026,2026-07-20,210.07,EMA 20/50 crossed in last 3 days bearish,-29.47
+2 rules,RH,Q3-2026,2026-07-15,176.75,Opening gap 2%+ (3 days) bullish + SPY above / below SMA50 bullish,Q3-2026,2026-08-25,145.2,Within 10% of / 40%+ below ~52-week high bearish,-18.01
+2 rules,YPF,Q3-2026,2026-07-22,52.0,Opening gap 2%+ (3 days) bullish + SPY above / below SMA50 bullish,Q4-2026,2026-10-01,50.0,Not up after 15 days,-4.04
+2 rules,BOT,Q3-2026,2026-07-22,28.0,Opening gap 2%+ (3 days) bullish + SPY above / below SMA50 bullish,Q4-2026,2026-10-01,26.44,Not up after 15 days,-5.76
+2 rules,IPX,Q3-2026,2026-07-22,24.14,Opening gap 2%+ (3 days) bullish + SPY above / below SMA50 bullish,Q3-2026,2026-07-23,23.04,Within 10% of / 40%+ below ~52-week high bearish,-4.75
+2 rules,CAG,Q3-2026,2026-07-23,14.7,Opening gap 2%+ (3 days) bullish + SPY above / below SMA50 bullish,Q3-2026,2026-09-28,14.26,EMA 20/50 crossed in last 3 days bearish,-3.19
+2 rules,TSM,Q3-2026,2026-08-03,400.585,Opening gap 2%+ (3 days) bullish + SPY above / below SMA50 bullish,Q4-2026,2026-11-03,404.99,Not up after 15 days,0.9
+2 rules,ACI,Q3-2026,2026-08-03,11.59,Opening gap 2%+ (3 days) bullish + SPY above / below SMA50 bullish,Q4-2026,2026-10-06,11.51,Not up after 15 days,-0.89
+2 rules,FCEL,Q3-2026,2026-08-03,20.68,Opening gap 2%+ (3 days) bullish + SPY above / below SMA50 bullish,Q3-2026,2026-08-04,21.85,Within 10% of / 40%+ below ~52-week high bearish,5.45
+2 rules,FTAI,Q3-2026,2026-08-04,230.92,Opening gap 2%+ (3 days) bullish + SPY above / below SMA50 bullish,Q3-2026,2026-09-01,187.48,Within 10% of / 40%+ below ~52-week high bearish,-18.97
+2 rules,TM,Q3-2026,2026-08-11,189.62,Opening gap 2%+ (3 days) bullish + SPY above / below SMA50 bullish,Q4-2026,2026-10-01,183.7,Not up after 15 days,-3.32
+2 rules,BSX,Q3-2026,2026-08-18,52.38,Opening gap 2%+ (3 days) bullish + SPY above / below SMA50 bullish,Q3-2026,2026-08-19,50.8,Within 10% of / 40%+ below ~52-week high bearish,-3.21
+2 rules,CSGP,Q3-2026,2026-08-19,31.28,Opening gap 2%+ (3 days) bullish + SPY above / below SMA50 bullish,Q3-2026,2026-08-20,33.46,Within 10% of / 40%+ below ~52-week high bearish,6.76
+2 rules,ANGX,Q3-2026,2026-08-20,4.57,Opening gap 2%+ (3 days) bullish + SPY above / below SMA50 bullish,Q4-2026,2026-10-02,4.28,Not up after 15 days,-6.53
+2 rules,BKKT,Q3-2026,2026-08-25,8.25,Opening gap 2%+ (3 days) bullish + SPY above / below SMA50 bullish,Q3-2026,2026-08-26,8.38,Within 10% of / 40%+ below ~52-week high bearish,1.37
+2 rules,BORR,Q3-2026,2026-08-26,4.4,Opening gap 2%+ (3 days) bullish + SPY above / below SMA50 bullish,Q3-2026,2026-09-11,4.41,EMA 20/50 crossed in last 3 days bearish,0.03
+2 rules,NOMD,Q3-2026,2026-08-31,11.78,Opening gap 2%+ (3 days) bullish + SPY above / below SMA50 bullish,Q3-2026,2026-09-17,11.1,EMA 20/50 crossed in last 3 days bearish,-5.96
+2 rules,IMTX,Q3-2026,2026-09-01,9.38,Opening gap 2%+ (3 days) bullish + SPY above / below SMA50 bullish,Q4-2026,2026-10-01,8.72,Not up after 15 days,-7.22
+2 rules,RLMD,Q3-2026,2026-09-14,4.52,Opening gap 2%+ (3 days) bullish + SPY above / below SMA50 bullish,Q3-2026,2026-09-15,4.44,Within 10% of / 40%+ below ~52-week high bearish,-1.97
+2 rules,GME,Q3-2026,2026-09-15,21.51,Opening gap 2%+ (3 days) bullish + SPY above / below SMA50 bullish,Q4-2026,2026-12-14,20.71,Not up after 15 days,-3.91
+2 rules,VST,Q3-2026,2026-09-18,143.395,Opening gap 2%+ (3 days) bullish + SPY above / below SMA50 bullish,Q4-2026,2026-10-23,139.06,Not up after 15 days,-3.22
+2 rules,TH,Q3-2026,2026-09-18,20.91,Opening gap 2%+ (3 days) bullish + SPY above / below SMA50 bullish,Q4-2026,2026-10-09,18.28,Not up after 15 days,-12.75
+2 rules,EQPT,Q3-2026,2026-09-18,18.35,Opening gap 2%+ (3 days) bullish + SPY above / below SMA50 bullish,Q4-2026,2026-10-09,15.81,Not up after 15 days,-14.01
+2 rules,FTK,Q3-2026,2026-09-18,30.32,Opening gap 2%+ (3 days) bullish + SPY above / below SMA50 bullish,Q4-2026,2026-10-09,27.53,Not up after 15 days,-9.38
+2 rules,BBD,Q3-2026,2026-09-23,3.58,Opening gap 2%+ (3 days) bullish + SPY above / below SMA50 bullish,Q4-2026,2026-10-27,3.0,Volatility ≤ 40% / > 100% bearish / Not up after 15 days,-16.37
+2 rules,HHH,Q3-2026,2026-09-28,68.08,Opening gap 2%+ (3 days) bullish + SPY above / below SMA50 bullish,Q4-2026,2026-10-20,67.38,Not up after 15 days,-1.23
+2 rules,BPRE,Q4-2026,2026-10-01,12.54,Volume rate of change bullish + 25%+ below ~52-week high,Q4-2026,2026-10-22,12.35,Not up after 15 days,-1.71
+2 rules,MX,Q4-2026,2026-10-01,3.78,Volume rate of change bullish + 25%+ below ~52-week high,Q4-2026,2026-10-22,2.51,Not up after 15 days,-33.73
+2 rules,INBX,Q4-2026,2026-10-01,100.71,Volume rate of change bullish + 25%+ below ~52-week high,Q4-2026,2026-10-22,96.94,Not up after 15 days,-3.94
+2 rules,NYAX,Q4-2026,2026-10-01,48.64,Volume rate of change bullish + 25%+ below ~52-week high,Q4-2026,2026-10-26,51.15,Not up after 15 days,4.95
+2 rules,DKS,Q4-2026,2026-10-01,133.38,Volume rate of change bullish + 25%+ below ~52-week high,Q4-2026,2026-11-23,134.55,Not up after 15 days,0.68
+2 rules,GRAB,Q4-2026,2026-10-02,3.15,Volume rate of change bullish + 25%+ below ~52-week high,Q4-2026,2026-10-23,2.83,Not up after 15 days,-10.34
+2 rules,XENE,Q4-2026,2026-10-06,37.78,Volume rate of change bullish + 25%+ below ~52-week high,Q4-2026,2026-10-07,36.19,Volatility ≤ 40% / > 100% bearish,-4.4
+2 rules,MNSO,Q4-2026,2026-10-07,8.87,Volume rate of change bullish + 25%+ below ~52-week high,open,,9.22,,3.84
+2 rules,ORCL,Q4-2026,2026-10-09,136.7,Volume rate of change bullish + 25%+ below ~52-week high,Q4-2026,2026-11-02,125.88,Not up after 15 days,-8.1
+2 rules,BORR,Q4-2026,2026-10-09,4.58,Volume rate of change bullish + 25%+ below ~52-week high,Q4-2026,2026-10-30,3.99,Not up after 15 days,-13.06
+2 rules,OLN,Q4-2026,2026-10-13,14.71,Volume rate of change bullish + 25%+ below ~52-week high,Q4-2026,2026-12-11,14.51,Not up after 15 days,-1.56
+2 rules,CXM,Q4-2026,2026-10-20,6.21,Volume rate of change bullish + 25%+ below ~52-week high,Q4-2026,2026-12-14,6.03,Not up after 15 days,-3.09
+2 rules,NXPI,Q4-2026,2026-10-22,237.38,Volume rate of change bullish + 25%+ below ~52-week high,Q4-2026,2026-11-23,259.085,Not up after 15 days,8.93
+2 rules,APLD,Q4-2026,2026-10-22,20.0,Volume rate of change bullish + 25%+ below ~52-week high,Q4-2026,2026-11-04,17.0,Volatility ≤ 40% / > 100% bearish,-15.17
+2 rules,BHE,Q4-2026,2026-10-23,66.17,Volume rate of change bullish + 25%+ below ~52-week high,Q4-2026,2026-11-13,65.06,Not up after 15 days,-1.87
+2 rules,RAPP,Q4-2026,2026-10-23,27.54,Volume rate of change bullish + 25%+ below ~52-week high,Q4-2026,2026-10-29,22.58,Volatility ≤ 40% / > 100% bearish,-18.17
+2 rules,NXG,Q4-2026,2026-10-26,45.5,Volume rate of change bullish + 25%+ below ~52-week high,Q4-2026,2026-11-17,42.8,Not up after 15 days,-6.12
+2 rules,RENT,Q4-2026,2026-10-27,2.89,Volume rate of change bullish + 25%+ below ~52-week high,Q4-2026,2026-10-28,2.66,Volatility ≤ 40% / > 100% bearish,-8.14
+2 rules,THRM,Q4-2026,2026-10-28,31.96,Volume rate of change bullish + 25%+ below ~52-week high,Q4-2026,2026-11-18,28.65,Not up after 15 days,-10.54
+2 rules,TTMI,Q4-2026,2026-10-29,90.68,Volume rate of change bullish + 25%+ below ~52-week high,Q4-2026,2026-10-30,81.31,Volatility ≤ 40% / > 100% bearish,-10.51
+2 rules,XYL,Q4-2026,2026-10-30,92.11,Volume rate of change bullish + 25%+ below ~52-week high,Q4-2026,2026-12-17,90.0,Not up after 15 days,-2.49
+2 rules,SRRK,Q4-2026,2026-10-30,44.04,Volume rate of change bullish + 25%+ below ~52-week high,open,,44.67,,1.33
+2 rules,ENPH,Q4-2026,2026-11-03,28.275,Volume rate of change bullish + 25%+ below ~52-week high,Q4-2026,2026-11-24,20.52,Volatility ≤ 40% / > 100% bearish / Not up after 15 days,-27.57
+2 rules,LSTR,Q4-2026,2026-11-03,147.38,Volume rate of change bullish + 25%+ below ~52-week high,Q4-2026,2026-12-16,145.44,Not up after 15 days,-1.51
+2 rules,SITE,Q4-2026,2026-11-04,117.44,Volume rate of change bullish + 25%+ below ~52-week high,Q4-2026,2026-11-25,112.66,Not up after 15 days,-4.26
+2 rules,FLOC,Q4-2026,2026-11-13,21.11,Volume rate of change bullish + 25%+ below ~52-week high,Q4-2026,2026-12-14,20.62,Not up after 15 days,-2.52
+2 rules,CRH,Q4-2026,2026-11-17,91.4,Volume rate of change bullish + 25%+ below ~52-week high,Q4-2026,2026-12-11,90.38,Not up after 15 days,-1.31
+2 rules,ANGX,Q4-2026,2026-11-18,4.41,Volume rate of change bullish + 25%+ below ~52-week high,Q4-2026,2026-12-11,4.44,Not up after 15 days,0.48
+2 rules,PEPG,Q4-2026,2026-11-23,3.99,Volume rate of change bullish + 25%+ below ~52-week high,Q4-2026,2026-11-24,3.84,Volatility ≤ 40% / > 100% bearish,-3.95
+2 rules,ASR,Q4-2026,2026-11-23,276.66,Volume rate of change bullish + 25%+ below ~52-week high,Q4-2026,2026-12-15,255.81,Not up after 15 days,-7.72
+2 rules,BORR,Q4-2026,2026-11-24,3.9,Volume rate of change bullish + 25%+ below ~52-week high,open,,4.85,,24.23
+2 rules,TH,Q4-2026,2026-11-24,12.11,Volume rate of change bullish + 25%+ below ~52-week high,Q4-2026,2026-11-25,11.71,Volatility ≤ 40% / > 100% bearish,-3.5
+2 rules,MNR,Q4-2026,2026-11-25,7.63,Volume rate of change bullish + 25%+ below ~52-week high,Q4-2026,2026-12-17,6.71,Not up after 15 days,-12.23
+2 rules,CRMD,Q4-2026,2026-11-25,5.63,Volume rate of change bullish + 25%+ below ~52-week high,Q4-2026,2026-11-27,5.7,Volatility ≤ 40% / > 100% bearish,1.04
+2 rules,ANAB,Q4-2026,2026-11-27,51.34,Volume rate of change bullish + 25%+ below ~52-week high,Q4-2026,2026-12-21,48.89,Not up after 15 days,-4.96
+2 rules,SKYD,Q4-2026,2026-12-11,6.97,Volume rate of change bullish + 25%+ below ~52-week high,open,,8.92,,27.85
+2 rules,DEI,Q4-2026,2026-12-11,9.55,Volume rate of change bullish + 25%+ below ~52-week high,open,,10.1,,5.65
+2 rules,ABTC,Q4-2026,2026-12-14,4.29,Volume rate of change bullish + 25%+ below ~52-week high,Q4-2026,2026-12-15,4.2,Volatility ≤ 40% / > 100% bearish,-2.29
+2 rules,KRT,Q4-2026,2026-12-14,37.76,Volume rate of change bullish + 25%+ below ~52-week high,open,,35.02,,-7.35
+2 rules,NLY,Q4-2026,2026-12-14,17.82,Volume rate of change bullish + 25%+ below ~52-week high,open,,18.04,,1.13
+2 rules,BPRE,Q4-2026,2026-12-15,11.5,Volume rate of change bullish + 25%+ below ~52-week high,open,,11.76,,2.16
+2 rules,PAM,Q4-2026,2026-12-15,64.78,Volume rate of change bullish + 25%+ below ~52-week high,open,,71.03,,9.54
+2 rules,UTI,Q4-2026,2026-12-16,23.89,Volume rate of change bullish + 25%+ below ~52-week high,open,,27.0,,12.9
+2 rules,LMND,Q4-2026,2026-12-17,40.935,Volume rate of change bullish + 25%+ below ~52-week high,open,,43.75,,6.77
+2 rules,ILPT,Q4-2026,2026-12-17,5.93,Volume rate of change bullish + 25%+ below ~52-week high,open,,6.29,,5.96
+2 rules,GLXY,Q4-2026,2026-12-21,10.875,Volume rate of change bullish + 25%+ below ~52-week high,Q4-2026,2026-12-22,10.1,Volatility ≤ 40% / > 100% bearish,-7.31
+2 rules,BRSL,Q4-2026,2026-12-22,9.2,Volume rate of change bullish + 25%+ below ~52-week high,open,,9.06,,-1.62
+3 rules,NAVN,Q1-2026,2026-01-02,16.92,Negative volume index bullish + Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-01-14,17.14,Negative volume index bearish,1.1
+3 rules,NRXS,Q1-2026,2026-01-02,4.42,Negative volume index bullish + Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-01-05,4.39,Mass index bulge bearish,-0.88
+3 rules,BNTC,Q1-2026,2026-01-02,13.61,Negative volume index bullish + Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-01-06,11.83,Negative volume index bearish,-13.25
+3 rules,AMD,Q1-2026,2026-01-05,230.245,Negative volume index bullish + Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-01-09,205.72,Negative volume index bearish,-10.83
+3 rules,IRD,Q1-2026,2026-01-05,2.16,Negative volume index bullish + Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-01-07,2.06,Negative volume index bearish,-4.82
+3 rules,AAON,Q1-2026,2026-01-05,80.33,Negative volume index bullish + Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-09,97.0,Mass index bulge bearish,20.51
+3 rules,WBI,Q1-2026,2026-01-06,19.7,Negative volume index bullish + Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-01-20,21.46,Negative volume index bearish,8.72
+3 rules,LB,Q1-2026,2026-01-08,44.06,Negative volume index bullish + Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q4-2026,2026-11-06,62.08,Trailing stop 25%,40.62
+3 rules,LMNR,Q1-2026,2026-01-08,13.02,Negative volume index bullish + Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q2-2026,2026-04-14,12.76,SMA 50/100 crossed in last 3 days bearish,-2.19
+3 rules,ZBIO,Q1-2026,2026-01-13,20.1,Negative volume index bullish + Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-30,18.5,Not up after 30 days,-8.14
+3 rules,SRZN,Q1-2026,2026-01-13,17.9,Negative volume index bullish + Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-01-14,20.36,Mass index bulge bearish,13.52
+3 rules,NTLA,Q1-2026,2026-01-13,11.61,Negative volume index bullish + Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-01-23,15.815,Mass index bulge bearish,35.95
+3 rules,LPG,Q1-2026,2026-01-14,28.87,Negative volume index bullish + Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-01-29,29.24,Mass index bulge bearish,1.08
+3 rules,AVGO,Q1-2026,2026-01-16,346.265,Negative volume index bullish + Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-03,313.0,Not up after 30 days,-9.79
+3 rules,TSM,Q1-2026,2026-01-16,346.51,Negative volume index bullish + Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-09,348.76,Mass index bulge bearish,0.45
+3 rules,MU,Q1-2026,2026-01-16,353.1,Negative volume index bullish + Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-03,442.16,Mass index bulge bearish,24.97
+3 rules,APG,Q1-2026,2026-01-16,42.73,Negative volume index bullish + Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-06,43.53,Mass index bulge bearish,1.67
+3 rules,FBRX,Q1-2026,2026-01-21,30.19,Negative volume index bullish + Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-01-22,31.45,Mass index bulge bearish,3.97
+3 rules,PLTR,Q1-2026,2026-01-23,167.27,Negative volume index bullish + Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-06,135.33,Negative volume index bearish,-19.26
+3 rules,SHOP,Q1-2026,2026-01-23,137.2,Negative volume index bullish + Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-19,120.13,Mass index bulge bearish,-12.62
+3 rules,CPAY,Q1-2026,2026-01-27,323.47,Negative volume index bullish + Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-06,337.78,Mass index bulge bearish,4.22
+3 rules,UUU,Q1-2026,2026-01-27,5.15,Negative volume index bullish + Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-06,4.33,Negative volume index bearish,-16.09
+3 rules,MIRM,Q1-2026,2026-01-29,100.7,Negative volume index bullish + Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-13,90.13,Not up after 30 days,-10.68
+3 rules,IBM,Q1-2026,2026-01-30,307.6,Negative volume index bullish + Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-09,295.91,Mass index bulge bearish,-3.99
+3 rules,DXC,Q1-2026,2026-02-05,14.11,Negative volume index bullish + Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-09,14.76,Mass index bulge bearish,4.4
+3 rules,WS,Q1-2026,2026-02-05,45.55,Negative volume index bullish + Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-10,48.38,Mass index bulge bearish,6.0
+3 rules,JCI,Q1-2026,2026-02-06,136.05,Negative volume index bullish + Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-09,136.0,Mass index bulge bearish,-0.24
+3 rules,FEAM,Q1-2026,2026-02-06,2.22,Negative volume index bullish + Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-19,1.84,Negative volume index bearish,-17.28
+3 rules,NVDA,Q1-2026,2026-02-09,184.26,Negative volume index bullish + Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-11,192.45,Mass index bulge bearish,4.24
+3 rules,MSTR,Q1-2026,2026-02-09,127.37,Negative volume index bullish + Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-06,134.895,Negative volume index bearish,5.7
+3 rules,TEM,Q1-2026,2026-02-09,55.47,Negative volume index bullish + Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-02,50.945,Negative volume index bearish,-8.34
+3 rules,APH,Q1-2026,2026-02-09,68.58,Negative volume index bullish + Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-10,73.03,Mass index bulge bearish,6.28
+3 rules,TBBK,Q1-2026,2026-02-09,61.28,Negative volume index bullish + Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-26,57.52,Mass index bulge bearish,-6.32
+3 rules,ALXO,Q1-2026,2026-02-09,2.08,Negative volume index bullish + Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-10,2.32,Mass index bulge bearish,11.32
+3 rules,GLXY,Q1-2026,2026-02-10,21.01,Negative volume index bullish + Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-27,18.9,Not up after 30 days,-10.22
+3 rules,LW,Q1-2026,2026-02-10,50.38,Negative volume index bullish + Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-10,45.62,Negative volume index bearish,-9.63
+3 rules,TENB,Q1-2026,2026-02-10,22.52,Negative volume index bullish + Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-11,22.665,Mass index bulge bearish,0.44
+3 rules,VST,Q1-2026,2026-02-11,165.0,Negative volume index bullish + Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-26,149.5,Not up after 30 days,-9.58
+3 rules,ARES,Q1-2026,2026-02-11,139.72,Negative volume index bullish + Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-26,105.91,Not up after 30 days,-24.35
+3 rules,HWKN,Q1-2026,2026-02-11,144.19,Negative volume index bullish + Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-19,135.54,Negative volume index bearish,-6.19
+3 rules,PMN,Q1-2026,2026-02-11,14.28,Negative volume index bullish + Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-12,14.44,Mass index bulge bearish,0.92
+3 rules,VRNS,Q1-2026,2026-02-12,26.17,Negative volume index bullish + Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-13,25.58,Negative volume index bearish,-2.45
+3 rules,MNRO,Q1-2026,2026-02-12,23.52,Negative volume index bullish + Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-03,20.345,Negative volume index bearish,-13.67
+3 rules,BMI,Q1-2026,2026-02-13,159.21,Negative volume index bullish + Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-30,151.4,Not up after 30 days,-5.1
+3 rules,PSEC,Q1-2026,2026-02-17,3.05,Negative volume index bullish + Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-20,2.91,Mass index bulge bearish,-4.78
+3 rules,RDDT,Q1-2026,2026-02-17,138.2,Negative volume index bullish + Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-24,142.93,Negative volume index bearish,3.22
+3 rules,DKNG,Q1-2026,2026-02-19,23.01,Negative volume index bullish + Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-20,22.4,Negative volume index bearish,-2.85
+3 rules,ONEW,Q1-2026,2026-02-19,12.67,Negative volume index bullish + Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-23,12.14,Negative volume index bearish,-4.37
+3 rules,SRZN,Q1-2026,2026-02-20,27.05,Negative volume index bullish + Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q2-2026,2026-06-02,24.31,Stop-loss 8%,-10.31
+3 rules,MSCI,Q1-2026,2026-02-23,544.45,Negative volume index bullish + Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-25,554.2,Mass index bulge bearish,1.59
+3 rules,CMRC,Q1-2026,2026-02-23,2.96,Negative volume index bullish + Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-16,2.71,Negative volume index bearish,-8.63
+3 rules,AMD,Q1-2026,2026-02-25,214.82,Negative volume index bullish + Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-02,193.845,Negative volume index bearish,-9.94
+3 rules,NP,Q1-2026,2026-02-25,21.95,Negative volume index bullish + Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q4-2026,2026-12-03,26.35,Trailing stop 25%,19.81
+3 rules,OCUL,Q1-2026,2026-02-26,9.41,Negative volume index bullish + Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-30,7.56,Negative volume index bearish,-19.82
+3 rules,GSHD,Q1-2026,2026-03-02,53.0,Negative volume index bullish + Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-12,43.61,Negative volume index bearish,-17.88
+3 rules,TYL,Q1-2026,2026-03-02,350.95,Negative volume index bullish + Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-03,350.16,Mass index bulge bearish,-0.42
+3 rules,NFLX,Q1-2026,2026-03-03,96.01,Negative volume index bullish + Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-12,94.86,Negative volume index bearish,-1.4
+3 rules,PVLA,Q1-2026,2026-03-03,130.15,Negative volume index bullish + Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q2-2026,2026-05-08,113.61,Stop-loss 8%,-12.88
+3 rules,TPL,Q1-2026,2026-03-03,530.4,Negative volume index bullish + Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-04,520.2,Mass index bulge bearish,-2.12
+3 rules,BCAX,Q1-2026,2026-03-04,17.92,Negative volume index bullish + Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q2-2026,2026-05-19,19.18,Keltner breakout bearish,6.82
+3 rules,CARG,Q1-2026,2026-03-06,33.93,Negative volume index bullish + Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-09,33.37,Negative volume index bearish,-1.85
+3 rules,PMN,Q1-2026,2026-03-09,22.79,Negative volume index bullish + Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-10,23.9,Mass index bulge bearish,4.66
+3 rules,WGS,Q1-2026,2026-03-10,94.87,Negative volume index bullish + Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-17,76.06,Negative volume index bearish,-19.99
+3 rules,MYGN,Q1-2026,2026-03-11,5.08,Negative volume index bullish + Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-16,4.66,Negative volume index bearish,-8.45
+3 rules,UBER,Q1-2026,2026-03-12,74.87,Negative volume index bullish + Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-13,73.295,Negative volume index bearish,-2.3
+3 rules,VSNT,Q1-2026,2026-03-12,38.26,Negative volume index bullish + Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-13,37.5,Negative volume index bearish,-2.18
+3 rules,FNV,Q1-2026,2026-03-13,260.92,Negative volume index bullish + Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q2-2026,2026-04-29,231.0,Stop-loss 8%,-11.64
+3 rules,AMR,Q1-2026,2026-03-13,191.24,Negative volume index bullish + Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q2-2026,2026-04-08,200.07,SMA 50/100 crossed in last 3 days bearish,4.41
+3 rules,KOS,Q1-2026,2026-03-13,2.26,Negative volume index bullish + Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-16,2.31,Mass index bulge bearish,2.01
+3 rules,MU,Q1-2026,2026-03-16,446.16,Negative volume index bullish + Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q2-2026,2026-04-01,348.905,Stop-loss 8%,-21.95
+3 rules,IP,Q1-2026,2026-03-16,37.65,Negative volume index bullish + Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q2-2026,2026-04-08,36.79,Stop-loss 8%,-2.48
+3 rules,LOAR,Q1-2026,2026-03-16,66.0,Negative volume index bullish + Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q2-2026,2026-04-01,58.25,Stop-loss 8%,-11.92
+3 rules,CPNG,Q1-2026,2026-03-17,20.165,Negative volume index bullish + Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q2-2026,2026-05-07,18.12,Keltner breakout bearish / Stop-loss 8%,-10.32
+3 rules,SCM,Q1-2026,2026-03-19,9.45,Negative volume index bullish + Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-23,9.23,Negative volume index bearish,-2.52
+3 rules,CORT,Q1-2026,2026-03-23,35.0,Negative volume index bullish + Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q4-2026,2026-10-26,86.1,Trailing stop 25%,145.51
+3 rules,TCBI,Q1-2026,2026-03-26,94.15,Negative volume index bullish + Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q2-2026,2026-05-01,100.7,SMA 50/100 crossed in last 3 days bearish,6.74
+3 rules,ZION,Q1-2026,2026-03-26,56.51,Negative volume index bullish + Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q2-2026,2026-04-22,62.39,SMA 50/100 crossed in last 3 days bearish,10.18
+3 rules,BORR,Q1-2026,2026-03-27,5.86,Negative volume index bullish + Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q2-2026,2026-05-27,5.26,Stop-loss 8%,-10.42
+3 rules,NEXT,Q1-2026,2026-03-30,8.37,Negative volume index bullish + Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-31,7.955,Mass index bulge bearish,-5.15
+3 rules,ARVN,Q1-2026,2026-03-30,10.11,Negative volume index bullish + Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q2-2026,2026-04-14,10.61,SMA 50/100 crossed in last 3 days bearish,4.74
+3 rules,PANW,Q1-2026,2026-03-31,155.03,Negative volume index bullish + Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q4-2026,2026-11-06,331.5,Trailing stop 25%,113.4
+3 rules,CDNL,Q1-2026,2026-03-31,37.22,Negative volume index bullish + Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q3-2026,2026-08-13,36.18,Not up after 15 days,-2.99
+3 rules,NAVN,Q2-2026,2026-04-01,13.4,Ease of movement bullish + Opening gap 2%+ (3 days) bullish + Relative strength vs SPY (50-day) bullish,Q2-2026,2026-04-06,12.06,Stop-loss 8%,-10.18
+3 rules,PAGS,Q2-2026,2026-04-02,10.2,Ease of movement bullish + Opening gap 2%+ (3 days) bullish + Relative strength vs SPY (50-day) bullish,Q2-2026,2026-04-27,10.21,SMA 50/100 crossed in last 3 days bearish,-0.1
+3 rules,IMNM,Q2-2026,2026-04-06,21.63,Ease of movement bullish + Opening gap 2%+ (3 days) bullish + Relative strength vs SPY (50-day) bullish,Q2-2026,2026-04-23,23.67,SMA 50/100 crossed in last 3 days bearish,9.21
+3 rules,AMD,Q2-2026,2026-04-09,233.014,Ease of movement bullish + Opening gap 2%+ (3 days) bullish + Relative strength vs SPY (50-day) bullish,Q4-2026,2026-11-03,479.99,Trailing stop 25%,105.58
+3 rules,TSM,Q2-2026,2026-04-09,363.3,Ease of movement bullish + Opening gap 2%+ (3 days) bullish + Relative strength vs SPY (50-day) bullish,Q4-2026,2026-11-06,380.56,Trailing stop 25% / Not up after 15 days,4.54
+3 rules,BETR,Q2-2026,2026-04-14,35.48,Ease of movement bullish + Opening gap 2%+ (3 days) bullish + Relative strength vs SPY (50-day) bullish,Q2-2026,2026-05-08,31.24,Keltner breakout bearish / Stop-loss 8%,-12.13
+3 rules,TBN,Q2-2026,2026-04-14,36.85,Ease of movement bullish + Opening gap 2%+ (3 days) bullish + Relative strength vs SPY (50-day) bullish,Q2-2026,2026-05-27,33.66,Stop-loss 8%,-8.84
+3 rules,BA,Q2-2026,2026-04-23,231.51,Ease of movement bullish + Opening gap 2%+ (3 days) bullish + Relative strength vs SPY (50-day) bullish,Q2-2026,2026-06-04,213.0,Stop-loss 8%,-8.18
+3 rules,IBIT,Q2-2026,2026-04-23,43.99,Ease of movement bullish + Opening gap 2%+ (3 days) bullish + Relative strength vs SPY (50-day) bullish,Q2-2026,2026-06-02,39.02,Keltner breakout bearish,-11.48
+3 rules,PRLD,Q2-2026,2026-04-27,4.92,Ease of movement bullish + Opening gap 2%+ (3 days) bullish + Relative strength vs SPY (50-day) bullish,Q2-2026,2026-04-28,4.53,Stop-loss 8%,-8.11
+3 rules,TORO,Q2-2026,2026-04-28,7.47,Ease of movement bullish + Opening gap 2%+ (3 days) bullish + Relative strength vs SPY (50-day) bullish,Q2-2026,2026-05-05,6.1,Stop-loss 8%,-18.5
+3 rules,TEN,Q2-2026,2026-05-04,42.49,Ease of movement bullish + Opening gap 2%+ (3 days) bullish + Relative strength vs SPY (50-day) bullish,Q2-2026,2026-05-29,37.61,Keltner breakout bearish / Stop-loss 8%,-11.66
+3 rules,CECO,Q2-2026,2026-05-04,77.82,Ease of movement bullish + Opening gap 2%+ (3 days) bullish + Relative strength vs SPY (50-day) bullish,Q3-2026,2026-07-27,75.75,Not up after 15 days,-2.85
+3 rules,TENB,Q2-2026,2026-05-07,21.68,Ease of movement bullish + Opening gap 2%+ (3 days) bullish + Relative strength vs SPY (50-day) bullish,Q4-2026,2026-11-18,39.05,Trailing stop 25%,79.76
+3 rules,JEF,Q2-2026,2026-05-08,51.85,Ease of movement bullish + Opening gap 2%+ (3 days) bullish + Relative strength vs SPY (50-day) bullish,Q2-2026,2026-06-26,51.61,Keltner breakout bearish,-0.66
+3 rules,NSP,Q2-2026,2026-05-08,32.35,Ease of movement bullish + Opening gap 2%+ (3 days) bullish + Relative strength vs SPY (50-day) bullish,Q2-2026,2026-05-14,29.17,Stop-loss 8%,-10.01
+3 rules,MRVL,Q2-2026,2026-05-14,180.875,Ease of movement bullish + Opening gap 2%+ (3 days) bullish + Relative strength vs SPY (50-day) bullish,Q3-2026,2026-07-29,174.03,Not up after 15 days,-3.98
+3 rules,WEST,Q2-2026,2026-05-19,8.25,Ease of movement bullish + Opening gap 2%+ (3 days) bullish + Relative strength vs SPY (50-day) bullish,Q2-2026,2026-06-05,7.46,Stop-loss 8%,-9.76
+3 rules,ENPH,Q2-2026,2026-05-27,68.07,Ease of movement bullish + Opening gap 2%+ (3 days) bullish + Relative strength vs SPY (50-day) bullish,Q2-2026,2026-06-08,60.0,Stop-loss 8%,-12.03
+3 rules,BKKT,Q2-2026,2026-05-27,11.57,Ease of movement bullish + Opening gap 2%+ (3 days) bullish + Relative strength vs SPY (50-day) bullish,Q2-2026,2026-06-02,10.24,Stop-loss 8%,-11.67
+3 rules,BOC,Q2-2026,2026-05-29,13.39,Ease of movement bullish + Opening gap 2%+ (3 days) bullish + Relative strength vs SPY (50-day) bullish,Q3-2026,2026-08-18,13.19,Not up after 15 days,-1.69
+3 rules,CDW,Q2-2026,2026-06-02,140.46,Ease of movement bullish + Opening gap 2%+ (3 days) bullish + Relative strength vs SPY (50-day) bullish,Q2-2026,2026-06-12,129.13,Stop-loss 8%,-8.25
+3 rules,TMCI,Q2-2026,2026-06-02,3.74,Ease of movement bullish + Opening gap 2%+ (3 days) bullish + Relative strength vs SPY (50-day) bullish,Q2-2026,2026-06-04,3.42,Stop-loss 8%,-8.74
+3 rules,QTTB,Q2-2026,2026-06-04,11.85,Ease of movement bullish + Opening gap 2%+ (3 days) bullish + Relative strength vs SPY (50-day) bullish,Q3-2026,2026-07-13,18.31,Not up after 15 days,54.21
+3 rules,PGY,Q2-2026,2026-06-05,15.18,Ease of movement bullish + Opening gap 2%+ (3 days) bullish + Relative strength vs SPY (50-day) bullish,Q4-2026,2026-10-01,17.45,Trailing stop 25%,14.72
+3 rules,LODE,Q2-2026,2026-06-05,4.31,Ease of movement bullish + Opening gap 2%+ (3 days) bullish + Relative strength vs SPY (50-day) bullish,Q2-2026,2026-06-08,4.0,Stop-loss 8%,-7.38
+3 rules,TWFG,Q2-2026,2026-06-08,19.57,Ease of movement bullish + Opening gap 2%+ (3 days) bullish + Relative strength vs SPY (50-day) bullish,Q4-2026,2026-12-16,21.13,Trailing stop 25%,7.76
+3 rules,NSP,Q2-2026,2026-06-08,35.21,Ease of movement bullish + Opening gap 2%+ (3 days) bullish + Relative strength vs SPY (50-day) bullish,open,,43.49,,23.39
+3 rules,IFF,Q2-2026,2026-06-12,78.63,Ease of movement bullish + Opening gap 2%+ (3 days) bullish + Relative strength vs SPY (50-day) bullish,Q3-2026,2026-07-10,79.13,Not up after 15 days,0.43
+3 rules,INTC,Q2-2026,2026-06-26,128.705,Ease of movement bullish + Opening gap 2%+ (3 days) bullish + Relative strength vs SPY (50-day) bullish,Q3-2026,2026-07-20,97.58,Stop-loss 25% / Not up after 15 days,-24.33
+3 rules,SVRE,Q3-2026,2026-07-13,7.53,Accelerator oscillator bullish + Volume rate of change bullish + 25%+ below ~52-week high,Q3-2026,2026-09-11,7.23,Not up after 15 days,-4.18
+3 rules,NTSK,Q3-2026,2026-07-15,14.48,Accelerator oscillator bullish + Volume rate of change bullish + 25%+ below ~52-week high,Q3-2026,2026-08-05,14.0,Not up after 15 days,-3.51
+3 rules,CRM,Q3-2026,2026-07-21,167.06,Accelerator oscillator bullish + Volume rate of change bullish + 25%+ below ~52-week high,Q4-2026,2026-11-18,193.07,Trailing stop 25%,15.34
+3 rules,IPX,Q3-2026,2026-07-27,22.3,Accelerator oscillator bullish + Volume rate of change bullish + 25%+ below ~52-week high,Q3-2026,2026-08-19,22.09,Not up after 15 days,-1.14
+3 rules,CBIO,Q3-2026,2026-07-29,16.47,Accelerator oscillator bullish + Volume rate of change bullish + 25%+ below ~52-week high,Q3-2026,2026-08-21,16.39,Not up after 15 days,-0.68
+3 rules,CVNA,Q3-2026,2026-08-05,69.32,Accelerator oscillator bullish + Volume rate of change bullish + 25%+ below ~52-week high,Q3-2026,2026-09-14,69.3,Not up after 15 days,-0.23
+3 rules,BSX,Q3-2026,2026-08-13,51.57,Accelerator oscillator bullish + Volume rate of change bullish + 25%+ below ~52-week high,Q3-2026,2026-09-03,48.58,Not up after 15 days,-5.99
+3 rules,MDXH,Q3-2026,2026-08-18,16.6,Accelerator oscillator bullish + Volume rate of change bullish + 25%+ below ~52-week high,Q3-2026,2026-09-09,14.4,Not up after 15 days,-13.43
+3 rules,BORR,Q3-2026,2026-08-19,4.51,Accelerator oscillator bullish + Volume rate of change bullish + 25%+ below ~52-week high,Q3-2026,2026-09-10,4.445,Not up after 15 days,-1.64
+3 rules,ANGX,Q3-2026,2026-08-21,4.43,Accelerator oscillator bullish + Volume rate of change bullish + 25%+ below ~52-week high,Q4-2026,2026-10-02,4.28,Not up after 15 days,-3.58
+3 rules,SGI,Q3-2026,2026-09-03,69.81,Accelerator oscillator bullish + Volume rate of change bullish + 25%+ below ~52-week high,Q3-2026,2026-09-25,62.63,Not up after 15 days,-10.46
+3 rules,SITE,Q3-2026,2026-09-09,98.29,Accelerator oscillator bullish + Volume rate of change bullish + 25%+ below ~52-week high,Q3-2026,2026-09-30,90.64,Not up after 15 days,-7.97
+3 rules,GME,Q3-2026,2026-09-10,19.88,Accelerator oscillator bullish + Volume rate of change bullish + 25%+ below ~52-week high,Q4-2026,2026-12-14,20.71,Trailing stop 25%,3.97
+3 rules,MIR,Q3-2026,2026-09-11,15.84,Accelerator oscillator bullish + Volume rate of change bullish + 25%+ below ~52-week high,Q4-2026,2026-10-02,14.58,Not up after 15 days,-8.14
+3 rules,DKS,Q3-2026,2026-09-14,131.87,Accelerator oscillator bullish + Volume rate of change bullish + 25%+ below ~52-week high,Q4-2026,2026-10-08,130.5,Not up after 15 days,-1.24
+3 rules,FTK,Q3-2026,2026-09-25,29.13,Accelerator oscillator bullish + Volume rate of change bullish + 25%+ below ~52-week high,Q4-2026,2026-10-16,24.52,Not up after 15 days,-15.99
+3 rules,MX,Q3-2026,2026-09-30,3.84,Accelerator oscillator bullish + Volume rate of change bullish + 25%+ below ~52-week high,Q4-2026,2026-10-13,2.8,Stop-loss 25% / Trailing stop 25%,-27.23
+3 rules,GRAB,Q4-2026,2026-10-01,3.11,Price vs KAMA bullish + QQE bullish + 25%+ below ~52-week high,Q4-2026,2026-10-22,2.788,Not up after 15 days,-10.53
+3 rules,BPRE,Q4-2026,2026-10-02,12.71,Price vs KAMA bullish + QQE bullish + 25%+ below ~52-week high,Q4-2026,2026-10-23,12.37,Not up after 15 days,-2.87
+3 rules,NYAX,Q4-2026,2026-10-02,49.58,Price vs KAMA bullish + QQE bullish + 25%+ below ~52-week high,Q4-2026,2026-10-23,49.0,Not up after 15 days,-1.37
+3 rules,BORR,Q4-2026,2026-10-08,4.4,Price vs KAMA bullish + QQE bullish + 25%+ below ~52-week high,Q4-2026,2026-10-29,4.36,Not up after 15 days,-1.11
+3 rules,TDIC,Q4-2026,2026-10-16,2.15,Price vs KAMA bullish + QQE bullish + 25%+ below ~52-week high,Q4-2026,2026-10-26,1.52,Stop-loss 25% / Trailing stop 25%,-29.44
+3 rules,INBX,Q4-2026,2026-10-22,96.94,Price vs KAMA bullish + QQE bullish + 25%+ below ~52-week high,Q4-2026,2026-11-02,72.45,Stop-loss 25% / Trailing stop 25%,-25.41
+3 rules,NXPI,Q4-2026,2026-10-23,236.15,Price vs KAMA bullish + QQE bullish + 25%+ below ~52-week high,Q4-2026,2026-11-23,259.085,Not up after 15 days,9.49
+3 rules,RENT,Q4-2026,2026-10-27,2.89,Price vs KAMA bullish + QQE bullish + 25%+ below ~52-week high,Q4-2026,2026-11-17,2.15,Not up after 15 days,-25.75
+3 rules,SRRK,Q4-2026,2026-10-28,43.82,Price vs KAMA bullish + QQE bullish + 25%+ below ~52-week high,open,,44.67,,1.84
+3 rules,THRM,Q4-2026,2026-10-28,31.96,Price vs KAMA bullish + QQE bullish + 25%+ below ~52-week high,Q4-2026,2026-11-18,28.65,Not up after 15 days,-10.54
+3 rules,APLD,Q4-2026,2026-10-29,19.59,Price vs KAMA bullish + QQE bullish + 25%+ below ~52-week high,Q4-2026,2026-11-06,15.49,Stop-loss 25% / Trailing stop 25%,-21.09
+3 rules,NXG,Q4-2026,2026-11-02,48.86,Price vs KAMA bullish + QQE bullish + 25%+ below ~52-week high,Q4-2026,2026-11-23,42.12,Not up after 15 days,-13.97
+3 rules,JBLU,Q4-2026,2026-11-03,3.28,Price vs KAMA bullish + QQE bullish + 25%+ below ~52-week high,Q4-2026,2026-12-11,3.45,Not up after 15 days,4.97
+3 rules,ENPH,Q4-2026,2026-11-04,32.31,Price vs KAMA bullish + QQE bullish + 25%+ below ~52-week high,Q4-2026,2026-11-18,23.09,Stop-loss 25% / Trailing stop 25%,-28.68
+3 rules,LKQ,Q4-2026,2026-11-06,20.02,Price vs KAMA bullish + QQE bullish + 25%+ below ~52-week high,Q4-2026,2026-11-30,19.46,Not up after 15 days,-2.99
+3 rules,BXMT,Q4-2026,2026-11-06,11.49,Price vs KAMA bullish + QQE bullish + 25%+ below ~52-week high,Q4-2026,2026-11-30,10.68,Not up after 15 days,-7.24
+3 rules,FBRT,Q4-2026,2026-11-06,6.4,Price vs KAMA bullish + QQE bullish + 25%+ below ~52-week high,Q4-2026,2026-11-30,6.12,Not up after 15 days,-4.57
+3 rules,SITE,Q4-2026,2026-11-06,111.1,Price vs KAMA bullish + QQE bullish + 25%+ below ~52-week high,Q4-2026,2026-12-22,111.17,Not up after 15 days,-0.14
+3 rules,MGM,Q4-2026,2026-11-06,31.94,Price vs KAMA bullish + QQE bullish + 25%+ below ~52-week high,open,,33.33,,4.25
+3 rules,FLOC,Q4-2026,2026-11-17,20.76,Price vs KAMA bullish + QQE bullish + 25%+ below ~52-week high,Q4-2026,2026-12-14,20.62,Not up after 15 days,-0.87
+3 rules,FUN,Q4-2026,2026-11-18,10.785,Price vs KAMA bullish + QQE bullish + 25%+ below ~52-week high,Q4-2026,2026-12-11,10.43,Not up after 15 days,-3.48
+3 rules,ANGX,Q4-2026,2026-11-18,4.41,Price vs KAMA bullish + QQE bullish + 25%+ below ~52-week high,Q4-2026,2026-12-11,4.44,Not up after 15 days,0.48
+3 rules,BOOT,Q4-2026,2026-11-18,134.54,Price vs KAMA bullish + QQE bullish + 25%+ below ~52-week high,Q4-2026,2026-12-10,130.98,Not up after 15 days,-2.84
+3 rules,STVN,Q4-2026,2026-11-18,15.18,Price vs KAMA bullish + QQE bullish + 25%+ below ~52-week high,Q4-2026,2026-12-10,14.29,Not up after 15 days,-6.05
+3 rules,ASR,Q4-2026,2026-11-18,265.48,Price vs KAMA bullish + QQE bullish + 25%+ below ~52-week high,Q4-2026,2026-12-10,258.24,Not up after 15 days,-2.92
+3 rules,OFRM,Q4-2026,2026-11-23,12.45,Price vs KAMA bullish + QQE bullish + 25%+ below ~52-week high,Q4-2026,2026-12-15,11.84,Not up after 15 days,-5.09
+3 rules,BORR,Q4-2026,2026-11-24,3.9,Price vs KAMA bullish + QQE bullish + 25%+ below ~52-week high,open,,4.85,,24.23
+3 rules,COHR,Q4-2026,2026-11-30,232.0,Price vs KAMA bullish + QQE bullish + 25%+ below ~52-week high,open,,252.0,,8.51
+3 rules,ANAB,Q4-2026,2026-11-30,51.71,Price vs KAMA bullish + QQE bullish + 25%+ below ~52-week high,Q4-2026,2026-12-21,48.89,Not up after 15 days,-5.64
+3 rules,APC,Q4-2026,2026-11-30,14.42,Price vs KAMA bullish + QQE bullish + 25%+ below ~52-week high,open,,16.96,,17.5
+3 rules,HOS,Q4-2026,2026-12-03,5.8,Price vs KAMA bullish + QQE bullish + 25%+ below ~52-week high,Q4-2026,2026-12-24,5.39,Not up after 15 days,-7.25
+3 rules,HOOD,Q4-2026,2026-12-10,73.08,Price vs KAMA bullish + QQE bullish + 25%+ below ~52-week high,open,,73.83,,0.93
+3 rules,BKD,Q4-2026,2026-12-10,9.79,Price vs KAMA bullish + QQE bullish + 25%+ below ~52-week high,open,,10.66,,8.78
+3 rules,LINC,Q4-2026,2026-12-10,22.96,Price vs KAMA bullish + QQE bullish + 25%+ below ~52-week high,open,,26.28,,14.35
+3 rules,JBS,Q4-2026,2026-12-11,13.08,Price vs KAMA bullish + QQE bullish + 25%+ below ~52-week high,open,,13.58,,3.72
+3 rules,NLY,Q4-2026,2026-12-11,17.58,Price vs KAMA bullish + QQE bullish + 25%+ below ~52-week high,open,,18.04,,2.51
+3 rules,SKYD,Q4-2026,2026-12-11,6.97,Price vs KAMA bullish + QQE bullish + 25%+ below ~52-week high,open,,8.92,,27.85
+3 rules,LOMA,Q4-2026,2026-12-14,9.27,Price vs KAMA bullish + QQE bullish + 25%+ below ~52-week high,open,,9.76,,5.18
+3 rules,KRT,Q4-2026,2026-12-14,37.76,Price vs KAMA bullish + QQE bullish + 25%+ below ~52-week high,open,,35.02,,-7.35
+3 rules,PAM,Q4-2026,2026-12-15,64.78,Price vs KAMA bullish + QQE bullish + 25%+ below ~52-week high,open,,71.03,,9.54
+3 rules,UTI,Q4-2026,2026-12-16,23.89,Price vs KAMA bullish + QQE bullish + 25%+ below ~52-week high,open,,27.0,,12.9
+3 rules,GLXY,Q4-2026,2026-12-21,10.875,Price vs KAMA bullish + QQE bullish + 25%+ below ~52-week high,open,,10.65,,-2.17
+3 rules,BRSL,Q4-2026,2026-12-22,9.2,Price vs KAMA bullish + QQE bullish + 25%+ below ~52-week high,open,,9.06,,-1.62
+3 rules,CECO,Q4-2026,2026-12-24,64.78,Price vs KAMA bullish + QQE bullish + 25%+ below ~52-week high,open,,65.41,,0.87
+up to 3 rules (main test),NAVN,Q1-2026,2026-01-02,16.92,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-01-15,16.22,Relative strength vs SPY (50-day) bearish / Technical rating (10 votes) bearish,-4.33
+up to 3 rules (main test),AISP,Q1-2026,2026-01-02,2.92,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-01-05,3.15,Relative strength vs SPY (50-day) bearish,7.66
+up to 3 rules (main test),NRXS,Q1-2026,2026-01-02,4.42,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-03,4.42,SMA 9/21 crossed in last 3 days bearish,-0.2
+up to 3 rules (main test),BNTC,Q1-2026,2026-01-02,13.61,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-01-05,12.5,Relative strength vs SPY (50-day) bearish,-8.34
+up to 3 rules (main test),AMD,Q1-2026,2026-01-05,230.245,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-01-06,222.71,Relative strength vs SPY (50-day) bearish,-3.47
+up to 3 rules (main test),BABA,Q1-2026,2026-01-05,155.775,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-01-06,155.22,Relative strength vs SPY (50-day) bearish,-0.56
+up to 3 rules (main test),BFLY,Q1-2026,2026-01-05,3.8,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-04,3.89,SMA 9/21 crossed in last 3 days bearish,2.16
+up to 3 rules (main test),IRD,Q1-2026,2026-01-05,2.16,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-01-07,2.06,Relative strength vs SPY (50-day) bearish,-4.82
+up to 3 rules (main test),AAON,Q1-2026,2026-01-05,80.33,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-01-06,81.0,Relative strength vs SPY (50-day) bearish,0.63
+up to 3 rules (main test),WBI,Q1-2026,2026-01-06,19.7,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-01-07,19.67,Relative strength vs SPY (50-day) bearish / Technical rating (10 votes) bearish,-0.35
+up to 3 rules (main test),ABTC,Q1-2026,2026-01-06,30.6,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-01-07,29.1,Relative strength vs SPY (50-day) bearish,-5.09
+up to 3 rules (main test),ASST,Q1-2026,2026-01-06,21.4,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-01-07,20.4,Relative strength vs SPY (50-day) bearish,-4.86
+up to 3 rules (main test),UPXI,Q1-2026,2026-01-06,2.415,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-01-07,2.24,Relative strength vs SPY (50-day) bearish,-7.43
+up to 3 rules (main test),UNFI,Q1-2026,2026-01-07,34.0,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-01-08,32.68,Relative strength vs SPY (50-day) bearish,-4.07
+up to 3 rules (main test),LB,Q1-2026,2026-01-08,44.06,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-01-09,47.88,Relative strength vs SPY (50-day) bearish / Technical rating (10 votes) bearish,8.45
+up to 3 rules (main test),LMNR,Q1-2026,2026-01-08,13.02,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-01-09,13.3,Relative strength vs SPY (50-day) bearish / Technical rating (10 votes) bearish,1.95
+up to 3 rules (main test),NTLA,Q1-2026,2026-01-09,10.98,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-06,11.32,Technical rating (10 votes) bearish,2.89
+up to 3 rules (main test),CLYM,Q1-2026,2026-01-12,5.06,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-01-13,4.67,SMA 9/21 crossed in last 3 days bearish,-7.89
+up to 3 rules (main test),ZBIO,Q1-2026,2026-01-13,20.1,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-01-14,21.475,Relative strength vs SPY (50-day) bearish / Technical rating (10 votes) bearish,6.63
+up to 3 rules (main test),SRZN,Q1-2026,2026-01-13,17.9,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-01-21,19.38,Relative strength vs SPY (50-day) bearish / Technical rating (10 votes) bearish,8.05
+up to 3 rules (main test),LPG,Q1-2026,2026-01-14,28.87,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-13,29.71,SMA 9/21 crossed in last 3 days bearish / Relative strength vs SPY (50-day) bearish / Technical rating (10 votes) bearish,2.7
+up to 3 rules (main test),IMNM,Q1-2026,2026-01-14,20.16,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-17,22.13,SMA 9/21 crossed in last 3 days bearish / Technical rating (10 votes) bearish,9.55
+up to 3 rules (main test),MSTR,Q1-2026,2026-01-15,179.125,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-01-16,171.925,Relative strength vs SPY (50-day) bearish,-4.21
+up to 3 rules (main test),AVGO,Q1-2026,2026-01-16,346.265,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-01-20,344.1,Relative strength vs SPY (50-day) bearish,-0.82
+up to 3 rules (main test),TSM,Q1-2026,2026-01-16,346.51,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-09,335.6,Technical rating (10 votes) bearish,-3.34
+up to 3 rules (main test),MU,Q1-2026,2026-01-16,353.1,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-17,400.95,SMA 9/21 crossed in last 3 days bearish,13.32
+up to 3 rules (main test),APG,Q1-2026,2026-01-16,42.73,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-06,41.12,SMA 9/21 crossed in last 3 days bearish / Technical rating (10 votes) bearish,-3.96
+up to 3 rules (main test),AISP,Q1-2026,2026-01-20,4.0,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-01-27,3.25,Relative strength vs SPY (50-day) bearish,-18.91
+up to 3 rules (main test),AIRJ,Q1-2026,2026-01-21,3.4,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-01-22,3.65,SMA 9/21 crossed in last 3 days bearish / Relative strength vs SPY (50-day) bearish / Technical rating (10 votes) bearish,7.14
+up to 3 rules (main test),FBRX,Q1-2026,2026-01-21,30.19,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-10,29.73,SMA 9/21 crossed in last 3 days bearish,-1.72
+up to 3 rules (main test),GME,Q1-2026,2026-01-22,22.4,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-18,23.25,Technical rating (10 votes) bearish,3.59
+up to 3 rules (main test),PLTR,Q1-2026,2026-01-23,167.27,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-01-26,168.21,Relative strength vs SPY (50-day) bearish / Technical rating (10 votes) bearish,0.36
+up to 3 rules (main test),SHOP,Q1-2026,2026-01-23,137.2,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-01-26,136.73,Relative strength vs SPY (50-day) bearish / Technical rating (10 votes) bearish,-0.54
+up to 3 rules (main test),CPAY,Q1-2026,2026-01-27,323.47,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-01-30,320.15,SMA 9/21 crossed in last 3 days bearish,-1.22
+up to 3 rules (main test),UUU,Q1-2026,2026-01-27,5.15,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-01-28,4.84,SMA 9/21 crossed in last 3 days bearish / Technical rating (10 votes) bearish,-6.21
+up to 3 rules (main test),YYAI,Q1-2026,2026-01-27,1280.0,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-06,848.0,Relative strength vs SPY (50-day) bearish / Technical rating (10 votes) bearish,-33.88
+up to 3 rules (main test),THC,Q1-2026,2026-01-28,187.12,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-01-29,189.25,Relative strength vs SPY (50-day) bearish / Technical rating (10 votes) bearish,0.94
+up to 3 rules (main test),CBRL,Q1-2026,2026-01-29,29.38,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-01-30,28.17,Relative strength vs SPY (50-day) bearish / Technical rating (10 votes) bearish,-4.31
+up to 3 rules (main test),MIRM,Q1-2026,2026-01-29,100.7,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-03,88.87,SMA 9/21 crossed in last 3 days bearish / Relative strength vs SPY (50-day) bearish / Technical rating (10 votes) bearish,-11.92
+up to 3 rules (main test),IBM,Q1-2026,2026-01-30,307.6,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-04,291.41,Relative strength vs SPY (50-day) bearish,-5.45
+up to 3 rules (main test),USAR,Q1-2026,2026-02-02,24.245,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-17,19.25,SMA 9/21 crossed in last 3 days bearish,-20.76
+up to 3 rules (main test),ASST,Q1-2026,2026-02-02,16.0,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-03,14.6,Relative strength vs SPY (50-day) bearish / Technical rating (10 votes) bearish,-8.93
+up to 3 rules (main test),CR,Q1-2026,2026-02-04,190.54,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-05,188.48,Relative strength vs SPY (50-day) bearish / Technical rating (10 votes) bearish,-1.28
+up to 3 rules (main test),IREN,Q1-2026,2026-02-05,42.64,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-06,39.955,Relative strength vs SPY (50-day) bearish / Technical rating (10 votes) bearish,-6.48
+up to 3 rules (main test),ZBIO,Q1-2026,2026-02-05,20.25,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-06,21.48,Relative strength vs SPY (50-day) bearish,5.86
+up to 3 rules (main test),DXC,Q1-2026,2026-02-05,14.11,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-06,14.21,SMA 9/21 crossed in last 3 days bearish / Relative strength vs SPY (50-day) bearish / Technical rating (10 votes) bearish,0.51
+up to 3 rules (main test),WS,Q1-2026,2026-02-05,45.55,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-27,42.96,SMA 9/21 crossed in last 3 days bearish,-5.87
+up to 3 rules (main test),TEM,Q1-2026,2026-02-06,53.46,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-09,55.47,Relative strength vs SPY (50-day) bearish / Technical rating (10 votes) bearish,3.55
+up to 3 rules (main test),ENPH,Q1-2026,2026-02-06,48.62,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-04,43.36,SMA 9/21 crossed in last 3 days bearish,-11.0
+up to 3 rules (main test),JCI,Q1-2026,2026-02-06,136.05,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-10,133.36,SMA 9/21 crossed in last 3 days bearish,-2.17
+up to 3 rules (main test),FEAM,Q1-2026,2026-02-06,2.22,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-09,2.24,Relative strength vs SPY (50-day) bearish / Technical rating (10 votes) bearish,0.7
+up to 3 rules (main test),NVDA,Q1-2026,2026-02-09,184.26,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-10,191.38,SMA 9/21 crossed in last 3 days bearish,3.66
+up to 3 rules (main test),LUMN,Q1-2026,2026-02-09,7.84,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-10,7.78,SMA 9/21 crossed in last 3 days bearish / Relative strength vs SPY (50-day) bearish / Technical rating (10 votes) bearish,-0.96
+up to 3 rules (main test),NAVN,Q1-2026,2026-02-09,10.84,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-10,10.88,Relative strength vs SPY (50-day) bearish / Technical rating (10 votes) bearish,0.17
+up to 3 rules (main test),APH,Q1-2026,2026-02-09,68.58,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-10,73.03,SMA 9/21 crossed in last 3 days bearish,6.28
+up to 3 rules (main test),PMN,Q1-2026,2026-02-09,13.23,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-20,19.0043,SMA 9/21 crossed in last 3 days bearish,43.36
+up to 3 rules (main test),TBBK,Q1-2026,2026-02-09,61.28,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-10,62.01,Relative strength vs SPY (50-day) bearish / Technical rating (10 votes) bearish,0.99
+up to 3 rules (main test),ALXO,Q1-2026,2026-02-09,2.08,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-06,2.16,SMA 9/21 crossed in last 3 days bearish,3.64
+up to 3 rules (main test),MSTR,Q1-2026,2026-02-10,133.66,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-11,133.685,Relative strength vs SPY (50-day) bearish / Technical rating (10 votes) bearish,-0.18
+up to 3 rules (main test),GLXY,Q1-2026,2026-02-10,21.01,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-11,21.07,Relative strength vs SPY (50-day) bearish / Technical rating (10 votes) bearish,0.09
+up to 3 rules (main test),TVA,Q1-2026,2026-02-10,11.0,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-24,10.7172,Technical rating (10 votes) bearish,-2.77
+up to 3 rules (main test),LW,Q1-2026,2026-02-10,50.38,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-24,47.47,Technical rating (10 votes) bearish,-5.96
+up to 3 rules (main test),TENB,Q1-2026,2026-02-10,22.52,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-11,22.665,Relative strength vs SPY (50-day) bearish,0.44
+up to 3 rules (main test),VST,Q1-2026,2026-02-11,165.0,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-12,160.73,Relative strength vs SPY (50-day) bearish,-2.78
+up to 3 rules (main test),ARES,Q1-2026,2026-02-11,139.72,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-12,138.35,Relative strength vs SPY (50-day) bearish / Technical rating (10 votes) bearish,-1.18
+up to 3 rules (main test),HWKN,Q1-2026,2026-02-11,144.19,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-19,143.18,Relative strength vs SPY (50-day) bearish,-0.9
+up to 3 rules (main test),VRNS,Q1-2026,2026-02-12,26.17,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-13,25.58,Relative strength vs SPY (50-day) bearish / Technical rating (10 votes) bearish,-2.45
+up to 3 rules (main test),MNRO,Q1-2026,2026-02-12,23.52,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-04,20.165,Relative strength vs SPY (50-day) bearish / Technical rating (10 votes) bearish,-14.44
+up to 3 rules (main test),BMI,Q1-2026,2026-02-13,159.21,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-17,159.15,Relative strength vs SPY (50-day) bearish,-0.24
+up to 3 rules (main test),RDDT,Q1-2026,2026-02-13,141.85,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-17,138.2,Relative strength vs SPY (50-day) bearish / Technical rating (10 votes) bearish,-2.77
+up to 3 rules (main test),PSEC,Q1-2026,2026-02-17,3.05,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-26,2.78,Technical rating (10 votes) bearish,-9.03
+up to 3 rules (main test),MPLT,Q1-2026,2026-02-17,17.22,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-18,17.2,Relative strength vs SPY (50-day) bearish / Technical rating (10 votes) bearish,-0.32
+up to 3 rules (main test),NPB,Q1-2026,2026-02-18,18.02,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-25,17.63,Relative strength vs SPY (50-day) bearish,-2.36
+up to 3 rules (main test),COCH,Q1-2026,2026-02-18,7.2,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-25,6.855,Technical rating (10 votes) bearish,-4.98
+up to 3 rules (main test),ONEW,Q1-2026,2026-02-18,12.23,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-19,12.67,Technical rating (10 votes) bearish,3.39
+up to 3 rules (main test),DKNG,Q1-2026,2026-02-19,23.01,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-20,22.4,Relative strength vs SPY (50-day) bearish / Technical rating (10 votes) bearish,-2.85
+up to 3 rules (main test),KVYO,Q1-2026,2026-02-19,18.04,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-20,18.11,Relative strength vs SPY (50-day) bearish / Technical rating (10 votes) bearish,0.19
+up to 3 rules (main test),DEI,Q1-2026,2026-02-20,9.9,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-23,10.41,Relative strength vs SPY (50-day) bearish,4.94
+up to 3 rules (main test),SRZN,Q1-2026,2026-02-20,27.05,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-18,25.39,SMA 9/21 crossed in last 3 days bearish,-6.32
+up to 3 rules (main test),MSCI,Q1-2026,2026-02-23,544.45,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-24,534.66,Relative strength vs SPY (50-day) bearish / Technical rating (10 votes) bearish,-1.99
+up to 3 rules (main test),USAC,Q1-2026,2026-02-23,26.82,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q2-2026,2026-06-16,26.0,Keltner breakout bearish,-3.25
+up to 3 rules (main test),CMRC,Q1-2026,2026-02-23,2.96,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-24,2.71,Relative strength vs SPY (50-day) bearish / Technical rating (10 votes) bearish,-8.63
+up to 3 rules (main test),VERX,Q1-2026,2026-02-24,12.32,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-25,13.31,Relative strength vs SPY (50-day) bearish / Technical rating (10 votes) bearish,7.82
+up to 3 rules (main test),CVRX,Q1-2026,2026-02-24,6.76,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q2-2026,2026-05-13,5.27,Keltner breakout bearish / Stop-loss 8%,-22.2
+up to 3 rules (main test),MH,Q1-2026,2026-02-24,13.15,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-25,13.28,Relative strength vs SPY (50-day) bearish / Technical rating (10 votes) bearish,0.79
+up to 3 rules (main test),AMD,Q1-2026,2026-02-25,214.82,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-26,208.8,Relative strength vs SPY (50-day) bearish / Technical rating (10 votes) bearish,-3.0
+up to 3 rules (main test),NP,Q1-2026,2026-02-25,21.95,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-26,21.18,Relative strength vs SPY (50-day) bearish,-3.7
+up to 3 rules (main test),ARDX,Q1-2026,2026-02-25,6.49,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-26,6.585,Relative strength vs SPY (50-day) bearish / Technical rating (10 votes) bearish,1.26
+up to 3 rules (main test),LPX,Q1-2026,2026-02-25,85.54,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-26,82.83,SMA 9/21 crossed in last 3 days bearish / Relative strength vs SPY (50-day) bearish / Technical rating (10 votes) bearish,-3.36
+up to 3 rules (main test),HLNE,Q1-2026,2026-02-26,108.36,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-27,105.32,Relative strength vs SPY (50-day) bearish / Technical rating (10 votes) bearish,-3.0
+up to 3 rules (main test),TZOO,Q1-2026,2026-02-26,6.44,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-23,6.25,Technical rating (10 votes) bearish,-3.14
+up to 3 rules (main test),FIG,Q1-2026,2026-02-26,30.42,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-27,28.59,Relative strength vs SPY (50-day) bearish,-6.2
+up to 3 rules (main test),OCUL,Q1-2026,2026-02-26,9.41,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-02-27,9.5,Relative strength vs SPY (50-day) bearish,0.75
+up to 3 rules (main test),NBR,Q1-2026,2026-02-26,75.96,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q2-2026,2026-06-25,81.9,Keltner breakout bearish,7.6
+up to 3 rules (main test),STEP,Q1-2026,2026-02-27,45.37,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-02,42.47,Relative strength vs SPY (50-day) bearish / Technical rating (10 votes) bearish,-6.58
+up to 3 rules (main test),POOL,Q1-2026,2026-02-27,221.75,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-02,222.4,Relative strength vs SPY (50-day) bearish / Technical rating (10 votes) bearish,0.09
+up to 3 rules (main test),BLCO,Q1-2026,2026-02-27,18.24,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-09,16.79,Technical rating (10 votes) bearish,-8.13
+up to 3 rules (main test),GSHD,Q1-2026,2026-02-27,53.51,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-02,53.0,Relative strength vs SPY (50-day) bearish,-1.15
+up to 3 rules (main test),NFLX,Q1-2026,2026-03-02,95.26,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-25,91.71,SMA 9/21 crossed in last 3 days bearish / Technical rating (10 votes) bearish,-3.92
+up to 3 rules (main test),TYL,Q1-2026,2026-03-02,350.95,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-03,350.16,Relative strength vs SPY (50-day) bearish,-0.42
+up to 3 rules (main test),LIFE,Q1-2026,2026-03-02,12.02,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-19,10.85,Technical rating (10 votes) bearish,-9.91
+up to 3 rules (main test),PVLA,Q1-2026,2026-03-03,130.15,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-23,114.32,SMA 9/21 crossed in last 3 days bearish,-12.34
+up to 3 rules (main test),TPL,Q1-2026,2026-03-03,530.4,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-30,519.07,SMA 9/21 crossed in last 3 days bearish,-2.33
+up to 3 rules (main test),BCAX,Q1-2026,2026-03-04,17.92,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-30,19.13,SMA 9/21 crossed in last 3 days bearish,6.54
+up to 3 rules (main test),MYGN,Q1-2026,2026-03-04,5.3,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-05,5.11,Relative strength vs SPY (50-day) bearish,-3.78
+up to 3 rules (main test),TWN,Q1-2026,2026-03-05,62.51,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-13,62.4,SMA 9/21 crossed in last 3 days bearish,-0.38
+up to 3 rules (main test),TTD,Q1-2026,2026-03-06,29.165,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-09,28.77,Relative strength vs SPY (50-day) bearish,-1.55
+up to 3 rules (main test),ABTC,Q1-2026,2026-03-06,16.8,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-09,16.65,Relative strength vs SPY (50-day) bearish,-1.09
+up to 3 rules (main test),MU,Q1-2026,2026-03-09,363.96,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-10,394.01,SMA 9/21 crossed in last 3 days bearish / Technical rating (10 votes) bearish,8.04
+up to 3 rules (main test),BH,Q1-2026,2026-03-09,301.06,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-10,314.73,Relative strength vs SPY (50-day) bearish / Technical rating (10 votes) bearish,4.33
+up to 3 rules (main test),WGS,Q1-2026,2026-03-09,86.75,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-10,94.87,Relative strength vs SPY (50-day) bearish,9.14
+up to 3 rules (main test),AUPH,Q1-2026,2026-03-09,14.24,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-10,14.41,Relative strength vs SPY (50-day) bearish / Technical rating (10 votes) bearish,0.99
+up to 3 rules (main test),DUOL,Q1-2026,2026-03-10,100.42,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-11,95.6,Relative strength vs SPY (50-day) bearish / Technical rating (10 votes) bearish,-4.99
+up to 3 rules (main test),GPK,Q1-2026,2026-03-10,10.77,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-11,10.5,Relative strength vs SPY (50-day) bearish / Technical rating (10 votes) bearish,-2.7
+up to 3 rules (main test),HOG,Q1-2026,2026-03-11,18.71,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-12,18.0,Relative strength vs SPY (50-day) bearish / Technical rating (10 votes) bearish,-3.99
+up to 3 rules (main test),PRCT,Q1-2026,2026-03-11,24.13,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-12,27.18,Relative strength vs SPY (50-day) bearish,12.41
+up to 3 rules (main test),RDDT,Q1-2026,2026-03-11,135.05,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-12,135.59,SMA 9/21 crossed in last 3 days bearish / Relative strength vs SPY (50-day) bearish / Technical rating (10 votes) bearish,0.2
+up to 3 rules (main test),ARVN,Q1-2026,2026-03-11,13.74,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-13,12.38,Technical rating (10 votes) bearish,-10.08
+up to 3 rules (main test),LRMR,Q1-2026,2026-03-11,5.61,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-23,4.56,SMA 9/21 crossed in last 3 days bearish,-18.88
+up to 3 rules (main test),UBER,Q1-2026,2026-03-12,74.87,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-13,73.295,Relative strength vs SPY (50-day) bearish / Technical rating (10 votes) bearish,-2.3
+up to 3 rules (main test),VSNT,Q1-2026,2026-03-12,38.26,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-31,35.98,SMA 9/21 crossed in last 3 days bearish,-6.15
+up to 3 rules (main test),AOSL,Q1-2026,2026-03-12,21.07,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-13,21.35,Technical rating (10 votes) bearish,1.13
+up to 3 rules (main test),FNV,Q1-2026,2026-03-13,260.92,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-16,251.15,SMA 9/21 crossed in last 3 days bearish,-3.94
+up to 3 rules (main test),AMR,Q1-2026,2026-03-13,191.24,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-16,190.2,Relative strength vs SPY (50-day) bearish,-0.74
+up to 3 rules (main test),LEE,Q1-2026,2026-03-13,8.96,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-20,8.55,SMA 9/21 crossed in last 3 days bearish,-4.77
+up to 3 rules (main test),KOS,Q1-2026,2026-03-13,2.26,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q2-2026,2026-06-24,2.215,Keltner breakout bearish,-2.19
+up to 3 rules (main test),VAC,Q1-2026,2026-03-13,66.73,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-30,66.39,Technical rating (10 votes) bearish,-0.71
+up to 3 rules (main test),GO,Q1-2026,2026-03-16,6.3,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-17,6.01,Relative strength vs SPY (50-day) bearish / Technical rating (10 votes) bearish,-4.79
+up to 3 rules (main test),LOAR,Q1-2026,2026-03-16,66.0,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-17,66.91,Relative strength vs SPY (50-day) bearish / Technical rating (10 votes) bearish,1.18
+up to 3 rules (main test),CPNG,Q1-2026,2026-03-17,20.165,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-23,19.05,Technical rating (10 votes) bearish,-5.72
+up to 3 rules (main test),GOGO,Q1-2026,2026-03-17,4.43,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-18,4.29,Relative strength vs SPY (50-day) bearish / Technical rating (10 votes) bearish,-3.35
+up to 3 rules (main test),MTN,Q1-2026,2026-03-18,142.93,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-20,135.87,Technical rating (10 votes) bearish,-5.13
+up to 3 rules (main test),PTLO,Q1-2026,2026-03-18,5.8,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-30,5.18,Technical rating (10 votes) bearish,-10.87
+up to 3 rules (main test),WEST,Q1-2026,2026-03-19,4.39,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-20,4.32,Relative strength vs SPY (50-day) bearish,-1.79
+up to 3 rules (main test),GPGI,Q1-2026,2026-03-20,17.44,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-23,17.34,Relative strength vs SPY (50-day) bearish / Technical rating (10 votes) bearish,-0.77
+up to 3 rules (main test),IFF,Q1-2026,2026-03-20,68.42,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-23,68.11,Relative strength vs SPY (50-day) bearish / Technical rating (10 votes) bearish,-0.65
+up to 3 rules (main test),KLC,Q1-2026,2026-03-20,2.37,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-23,2.21,Relative strength vs SPY (50-day) bearish / Technical rating (10 votes) bearish,-6.94
+up to 3 rules (main test),DSGR,Q1-2026,2026-03-20,26.85,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-23,26.72,Relative strength vs SPY (50-day) bearish,-0.68
+up to 3 rules (main test),NSP,Q1-2026,2026-03-23,24.85,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-24,25.67,Relative strength vs SPY (50-day) bearish,3.09
+up to 3 rules (main test),CORT,Q1-2026,2026-03-23,35.0,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-24,33.17,Relative strength vs SPY (50-day) bearish / Technical rating (10 votes) bearish,-5.42
+up to 3 rules (main test),SDHC,Q1-2026,2026-03-23,11.67,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-24,11.79,Relative strength vs SPY (50-day) bearish / Technical rating (10 votes) bearish,0.83
+up to 3 rules (main test),STAA,Q1-2026,2026-03-23,17.0,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-30,17.92,Technical rating (10 votes) bearish,5.2
+up to 3 rules (main test),C,Q1-2026,2026-03-24,110.17,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q3-2026,2026-08-31,132.31,EMA 20/50 crossed in last 3 days bearish,19.86
+up to 3 rules (main test),LKFN,Q1-2026,2026-03-24,56.24,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-26,56.39,Relative strength vs SPY (50-day) bearish,0.07
+up to 3 rules (main test),AVTR,Q1-2026,2026-03-24,7.39,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-25,7.81,Relative strength vs SPY (50-day) bearish / Technical rating (10 votes) bearish,5.47
+up to 3 rules (main test),AUPH,Q1-2026,2026-03-24,14.5,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-25,14.53,Technical rating (10 votes) bearish,0.01
+up to 3 rules (main test),IP,Q1-2026,2026-03-24,35.03,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-25,36.67,Relative strength vs SPY (50-day) bearish / Technical rating (10 votes) bearish,4.47
+up to 3 rules (main test),VNO,Q1-2026,2026-03-24,25.75,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-25,26.34,Relative strength vs SPY (50-day) bearish / Technical rating (10 votes) bearish,2.09
+up to 3 rules (main test),TCBI,Q1-2026,2026-03-24,92.89,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-30,93.49,Technical rating (10 votes) bearish,0.44
+up to 3 rules (main test),HLNE,Q1-2026,2026-03-25,101.13,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-26,99.15,Relative strength vs SPY (50-day) bearish / Technical rating (10 votes) bearish,-2.15
+up to 3 rules (main test),SRE,Q1-2026,2026-03-25,95.68,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q2-2026,2026-06-02,87.66,Keltner breakout bearish / Stop-loss 8%,-8.57
+up to 3 rules (main test),BLCO,Q1-2026,2026-03-25,15.93,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-26,15.76,Relative strength vs SPY (50-day) bearish / Technical rating (10 votes) bearish,-1.26
+up to 3 rules (main test),ST,Q1-2026,2026-03-25,36.81,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-31,34.07,Technical rating (10 votes) bearish,-7.63
+up to 3 rules (main test),STT,Q1-2026,2026-03-25,127.59,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-30,124.36,Technical rating (10 votes) bearish,-2.73
+up to 3 rules (main test),ZION,Q1-2026,2026-03-25,56.54,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-30,55.85,Technical rating (10 votes) bearish,-1.42
+up to 3 rules (main test),AMD,Q1-2026,2026-03-26,217.979,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-31,198.05,Relative strength vs SPY (50-day) bearish,-9.32
+up to 3 rules (main test),HBAN,Q1-2026,2026-03-26,15.47,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-27,15.42,Relative strength vs SPY (50-day) bearish / Technical rating (10 votes) bearish,-0.52
+up to 3 rules (main test),FLYX,Q1-2026,2026-03-26,2.29,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-27,2.36,SMA 9/21 crossed in last 3 days bearish / Relative strength vs SPY (50-day) bearish,2.85
+up to 3 rules (main test),BORR,Q1-2026,2026-03-27,5.86,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q2-2026,2026-05-27,5.26,Stop-loss 8%,-10.42
+up to 3 rules (main test),NEXT,Q1-2026,2026-03-27,8.04,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q2-2026,2026-04-02,7.74,Stop-loss 8%,-3.92
+up to 3 rules (main test),PICS,Q1-2026,2026-03-30,10.34,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-31,10.1,Technical rating (10 votes) bearish,-2.52
+up to 3 rules (main test),INSE,Q1-2026,2026-03-30,7.31,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-31,6.98,Relative strength vs SPY (50-day) bearish / Technical rating (10 votes) bearish,-4.71
+up to 3 rules (main test),ARVN,Q1-2026,2026-03-30,10.11,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-31,10.26,Relative strength vs SPY (50-day) bearish / Technical rating (10 votes) bearish,1.28
+up to 3 rules (main test),XRAY,Q1-2026,2026-03-30,11.53,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-31,11.44,Relative strength vs SPY (50-day) bearish / Technical rating (10 votes) bearish,-0.98
+up to 3 rules (main test),ACVA,Q1-2026,2026-03-30,4.18,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q1-2026,2026-03-31,4.3,Relative strength vs SPY (50-day) bearish / Technical rating (10 votes) bearish,2.67
+up to 3 rules (main test),CBRL,Q1-2026,2026-03-31,27.95,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q2-2026,2026-05-01,31.32,SMA 50/100 crossed in last 3 days bearish,11.83
+up to 3 rules (main test),PANW,Q1-2026,2026-03-31,155.03,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,open,,500.11,,222.27
+up to 3 rules (main test),CDNL,Q1-2026,2026-03-31,37.22,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q3-2026,2026-08-11,51.08,EMA 20/50 crossed in last 3 days bearish,36.96
+up to 3 rules (main test),IPX,Q1-2026,2026-03-31,24.61,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q2-2026,2026-04-13,31.131,SMA 50/100 crossed in last 3 days bearish,26.24
+up to 3 rules (main test),LENZ,Q1-2026,2026-03-31,8.4,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q2-2026,2026-05-15,7.18,Keltner breakout bearish / Stop-loss 8%,-14.69
+up to 3 rules (main test),FRPH,Q1-2026,2026-03-31,22.52,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q2-2026,2026-04-01,21.76,SMA 50/100 crossed in last 3 days bearish,-3.57
+up to 3 rules (main test),TTAM,Q1-2026,2026-03-31,14.51,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q2-2026,2026-04-16,16.16,SMA 50/100 crossed in last 3 days bearish,11.15
+up to 3 rules (main test),MNKD,Q1-2026,2026-03-31,2.42,Volume rate of change bullish + Opening gap 2%+ (3 days) bullish,Q3-2026,2026-09-16,3.57,EMA 20/50 crossed in last 3 days bearish,47.23
+up to 3 rules (main test),NAVN,Q2-2026,2026-04-01,13.4,Ease of movement bullish + Opening gap 2%+ (3 days) bullish + Relative strength vs SPY (50-day) bullish,Q2-2026,2026-04-06,12.06,Stop-loss 8%,-10.18
+up to 3 rules (main test),PAGS,Q2-2026,2026-04-02,10.2,Ease of movement bullish + Opening gap 2%+ (3 days) bullish + Relative strength vs SPY (50-day) bullish,Q2-2026,2026-04-27,10.21,SMA 50/100 crossed in last 3 days bearish,-0.1
+up to 3 rules (main test),IMNM,Q2-2026,2026-04-02,21.64,Ease of movement bullish + Opening gap 2%+ (3 days) bullish + Relative strength vs SPY (50-day) bullish,Q2-2026,2026-04-23,23.67,SMA 50/100 crossed in last 3 days bearish,9.16
+up to 3 rules (main test),WCC,Q2-2026,2026-04-06,276.78,Ease of movement bullish + Opening gap 2%+ (3 days) bullish + Relative strength vs SPY (50-day) bullish,Q3-2026,2026-07-09,324.16,EMA 20/50 crossed in last 3 days bearish,16.88
+up to 3 rules (main test),CNTB,Q2-2026,2026-04-07,2.82,Ease of movement bullish + Opening gap 2%+ (3 days) bullish + Relative strength vs SPY (50-day) bullish,Q2-2026,2026-04-22,2.65,Stop-loss 8%,-6.22
+up to 3 rules (main test),MLYS,Q2-2026,2026-04-07,27.71,Ease of movement bullish + Opening gap 2%+ (3 days) bullish + Relative strength vs SPY (50-day) bullish,Q2-2026,2026-06-04,25.15,Keltner breakout bearish / Stop-loss 8%,-9.42
+up to 3 rules (main test),TSM,Q2-2026,2026-04-13,370.26,Ease of movement bullish + Opening gap 2%+ (3 days) bullish + Relative strength vs SPY (50-day) bullish,Q3-2026,2026-07-29,388.08,EMA 20/50 crossed in last 3 days bearish,4.6
+up to 3 rules (main test),BETR,Q2-2026,2026-04-16,38.31,Ease of movement bullish + Opening gap 2%+ (3 days) bullish + Relative strength vs SPY (50-day) bullish,Q2-2026,2026-05-08,31.24,Keltner breakout bearish / Stop-loss 8%,-18.62
+up to 3 rules (main test),BA,Q2-2026,2026-04-23,231.51,Ease of movement bullish + Opening gap 2%+ (3 days) bullish + Relative strength vs SPY (50-day) bullish,Q2-2026,2026-06-04,213.0,Stop-loss 8%,-8.18
+up to 3 rules (main test),IBIT,Q2-2026,2026-04-23,43.99,Ease of movement bullish + Opening gap 2%+ (3 days) bullish + Relative strength vs SPY (50-day) bullish,Q2-2026,2026-06-02,39.02,Keltner breakout bearish,-11.48
+up to 3 rules (main test),PRLD,Q2-2026,2026-04-27,4.92,Ease of movement bullish + Opening gap 2%+ (3 days) bullish + Relative strength vs SPY (50-day) bullish,Q2-2026,2026-04-28,4.53,Stop-loss 8%,-8.11
+up to 3 rules (main test),TORO,Q2-2026,2026-04-28,7.47,Ease of movement bullish + Opening gap 2%+ (3 days) bullish + Relative strength vs SPY (50-day) bullish,Q2-2026,2026-05-05,6.1,Stop-loss 8%,-18.5
+up to 3 rules (main test),TEN,Q2-2026,2026-05-04,42.49,Ease of movement bullish + Opening gap 2%+ (3 days) bullish + Relative strength vs SPY (50-day) bullish,Q2-2026,2026-05-29,37.61,Keltner breakout bearish / Stop-loss 8%,-11.66
+up to 3 rules (main test),CECO,Q2-2026,2026-05-05,79.06,Ease of movement bullish + Opening gap 2%+ (3 days) bullish + Relative strength vs SPY (50-day) bullish,Q3-2026,2026-07-28,71.96,EMA 20/50 crossed in last 3 days bearish,-9.16
+up to 3 rules (main test),NSP,Q2-2026,2026-05-08,32.35,Ease of movement bullish + Opening gap 2%+ (3 days) bullish + Relative strength vs SPY (50-day) bullish,Q2-2026,2026-05-14,29.17,Stop-loss 8%,-10.01
+up to 3 rules (main test),MRVL,Q2-2026,2026-05-13,169.09,Ease of movement bullish + Opening gap 2%+ (3 days) bullish + Relative strength vs SPY (50-day) bullish,Q3-2026,2026-07-28,180.0,EMA 20/50 crossed in last 3 days bearish,6.24
+up to 3 rules (main test),ARTV,Q2-2026,2026-05-14,11.38,Ease of movement bullish + Opening gap 2%+ (3 days) bullish + Relative strength vs SPY (50-day) bullish,Q2-2026,2026-05-18,9.96,Stop-loss 8%,-12.65
+up to 3 rules (main test),PLSE,Q2-2026,2026-05-15,26.15,Ease of movement bullish + Opening gap 2%+ (3 days) bullish + Relative strength vs SPY (50-day) bullish,open,,42.53,,62.48
+up to 3 rules (main test),TMCI,Q2-2026,2026-05-18,2.64,Ease of movement bullish + Opening gap 2%+ (3 days) bullish + Relative strength vs SPY (50-day) bullish,Q4-2026,2026-11-17,4.44,Volatility ≤ 40% / > 100% bearish,67.85
+up to 3 rules (main test),BKKT,Q2-2026,2026-05-27,11.57,Ease of movement bullish + Opening gap 2%+ (3 days) bullish + Relative strength vs SPY (50-day) bullish,Q2-2026,2026-06-02,10.24,Stop-loss 8%,-11.67
+up to 3 rules (main test),BOC,Q2-2026,2026-05-29,13.39,Ease of movement bullish + Opening gap 2%+ (3 days) bullish + Relative strength vs SPY (50-day) bullish,Q3-2026,2026-09-14,13.58,EMA 20/50 crossed in last 3 days bearish,1.22
+up to 3 rules (main test),QTTB,Q2-2026,2026-06-02,12.27,Ease of movement bullish + Opening gap 2%+ (3 days) bullish + Relative strength vs SPY (50-day) bullish,Q2-2026,2026-06-25,11.17,Stop-loss 8%,-9.15
+up to 3 rules (main test),CDW,Q2-2026,2026-06-02,140.46,Ease of movement bullish + Opening gap 2%+ (3 days) bullish + Relative strength vs SPY (50-day) bullish,Q2-2026,2026-06-12,129.13,Stop-loss 8%,-8.25
+up to 3 rules (main test),PGY,Q2-2026,2026-06-05,15.18,Ease of movement bullish + Opening gap 2%+ (3 days) bullish + Relative strength vs SPY (50-day) bullish,Q4-2026,2026-11-20,14.1,Not up after 15 days,-7.3
+up to 3 rules (main test),LODE,Q2-2026,2026-06-05,4.31,Ease of movement bullish + Opening gap 2%+ (3 days) bullish + Relative strength vs SPY (50-day) bullish,Q2-2026,2026-06-08,4.0,Stop-loss 8%,-7.38
+up to 3 rules (main test),NSP,Q2-2026,2026-06-08,35.21,Ease of movement bullish + Opening gap 2%+ (3 days) bullish + Relative strength vs SPY (50-day) bullish,open,,43.49,,23.39
+up to 3 rules (main test),IFF,Q2-2026,2026-06-12,78.63,Ease of movement bullish + Opening gap 2%+ (3 days) bullish + Relative strength vs SPY (50-day) bullish,Q4-2026,2026-11-20,79.1,Not up after 15 days,0.4
+up to 3 rules (main test),HOOD,Q2-2026,2026-06-16,100.17,Ease of movement bullish + Opening gap 2%+ (3 days) bullish + Relative strength vs SPY (50-day) bullish,Q3-2026,2026-08-13,96.51,EMA 20/50 crossed in last 3 days bearish,-3.85
+up to 3 rules (main test),EQPT,Q2-2026,2026-06-24,23.14,Ease of movement bullish + Opening gap 2%+ (3 days) bullish + Relative strength vs SPY (50-day) bullish,Q2-2026,2026-06-26,19.61,Stop-loss 8%,-15.42
+up to 3 rules (main test),FTH,Q2-2026,2026-06-25,26.77,Ease of movement bullish + Opening gap 2%+ (3 days) bullish + Relative strength vs SPY (50-day) bullish,Q2-2026,2026-06-29,25.01,Stop-loss 8%,-6.76
+up to 3 rules (main test),LOVE,Q2-2026,2026-06-25,15.91,Ease of movement bullish + Opening gap 2%+ (3 days) bullish + Relative strength vs SPY (50-day) bullish,Q3-2026,2026-08-31,16.05,EMA 20/50 crossed in last 3 days bearish,0.68
+up to 3 rules (main test),INTC,Q2-2026,2026-06-26,128.705,Ease of movement bullish + Opening gap 2%+ (3 days) bullish + Relative strength vs SPY (50-day) bullish,Q3-2026,2026-07-27,92.46,EMA 20/50 crossed in last 3 days bearish,-28.3
+up to 3 rules (main test),KMX,Q2-2026,2026-06-29,53.17,Ease of movement bullish + Opening gap 2%+ (3 days) bullish + Relative strength vs SPY (50-day) bullish,Q4-2026,2026-10-12,52.21,Not up after 15 days,-2.0
+up to 3 rules (main test),UUUU,Q3-2026,2026-07-13,13.5,Positive volume index bullish + Market facilitation index green / squat bullish + 25%+ below ~52-week high,Q3-2026,2026-09-11,13.69,EMA 20/50 crossed in last 3 days bearish,1.2
+up to 3 rules (main test),CAI,Q3-2026,2026-07-29,15.43,Positive volume index bullish + Market facilitation index green / squat bullish + 25%+ below ~52-week high,Q4-2026,2026-11-06,26.41,Volatility ≤ 40% / > 100% bearish,70.82
+up to 3 rules (main test),CBIO,Q3-2026,2026-07-30,14.66,Positive volume index bullish + Market facilitation index green / squat bullish + 25%+ below ~52-week high,Q3-2026,2026-09-25,14.29,EMA 20/50 crossed in last 3 days bearish,-2.72
+up to 3 rules (main test),ARTV,Q3-2026,2026-07-30,10.0,Positive volume index bullish + Market facilitation index green / squat bullish + 25%+ below ~52-week high,Q3-2026,2026-09-18,8.45,EMA 20/50 crossed in last 3 days bearish,-15.67
+up to 3 rules (main test),FBIN,Q3-2026,2026-08-11,49.51,Positive volume index bullish + Market facilitation index green / squat bullish + 25%+ below ~52-week high,Q3-2026,2026-08-28,45.79,EMA 20/50 crossed in last 3 days bearish,-7.7
+up to 3 rules (main test),GLIBK,Q3-2026,2026-08-13,26.28,Positive volume index bullish + Market facilitation index green / squat bullish + 25%+ below ~52-week high,Q3-2026,2026-09-28,23.54,EMA 20/50 crossed in last 3 days bearish,-10.61
+up to 3 rules (main test),BABA,Q3-2026,2026-08-28,117.06,Positive volume index bullish + Market facilitation index green / squat bullish + 25%+ below ~52-week high,Q3-2026,2026-09-03,110.39,EMA 20/50 crossed in last 3 days bearish,-5.89
+up to 3 rules (main test),BORR,Q3-2026,2026-08-31,4.482,Positive volume index bullish + Market facilitation index green / squat bullish + 25%+ below ~52-week high,Q3-2026,2026-09-11,4.41,EMA 20/50 crossed in last 3 days bearish,-1.8
+up to 3 rules (main test),NRGV,Q3-2026,2026-08-31,3.5,Positive volume index bullish + Market facilitation index green / squat bullish + 25%+ below ~52-week high,Q4-2026,2026-10-09,3.38,Not up after 15 days,-3.62
+up to 3 rules (main test),SGI,Q3-2026,2026-09-03,69.81,Positive volume index bullish + Market facilitation index green / squat bullish + 25%+ below ~52-week high,Q4-2026,2026-10-01,62.0,Not up after 15 days,-11.37
+up to 3 rules (main test),BETA,Q3-2026,2026-09-11,20.25,Positive volume index bullish + Market facilitation index green / squat bullish + 25%+ below ~52-week high,Q4-2026,2026-10-13,19.8,Not up after 15 days,-2.42
+up to 3 rules (main test),ASTS,Q3-2026,2026-09-11,60.49,Positive volume index bullish + Market facilitation index green / squat bullish + 25%+ below ~52-week high,Q4-2026,2026-10-02,56.76,Not up after 15 days,-6.35
+up to 3 rules (main test),ATEC,Q3-2026,2026-09-14,10.49,Positive volume index bullish + Market facilitation index green / squat bullish + 25%+ below ~52-week high,Q4-2026,2026-10-05,9.98,Not up after 15 days,-5.05
+up to 3 rules (main test),AMR,Q3-2026,2026-09-16,191.45,Positive volume index bullish + Market facilitation index green / squat bullish + 25%+ below ~52-week high,Q4-2026,2026-10-07,173.63,Not up after 15 days,-9.49
+up to 3 rules (main test),INBX,Q3-2026,2026-09-23,110.12,Positive volume index bullish + Market facilitation index green / squat bullish + 25%+ below ~52-week high,Q4-2026,2026-10-14,86.23,Not up after 15 days,-21.85
+up to 3 rules (main test),BORR,Q3-2026,2026-09-29,4.01,Positive volume index bullish + Market facilitation index green / squat bullish + 25%+ below ~52-week high,Q4-2026,2026-10-27,3.96,Not up after 15 days,-1.44
+up to 3 rules (main test),MX,Q3-2026,2026-09-29,3.99,Positive volume index bullish + Market facilitation index green / squat bullish + 25%+ below ~52-week high,Q4-2026,2026-10-20,2.51,Not up after 15 days,-37.22
+up to 3 rules (main test),GRAB,Q4-2026,2026-10-01,3.11,Volatility stop bullish + 25%+ below ~52-week high,Q4-2026,2026-10-22,2.788,Not up after 15 days,-10.53
+up to 3 rules (main test),NYAX,Q4-2026,2026-10-02,49.58,Volatility stop bullish + 25%+ below ~52-week high,Q4-2026,2026-10-23,49.0,Not up after 15 days,-1.37
+up to 3 rules (main test),BPRE,Q4-2026,2026-10-05,12.7,Volatility stop bullish + 25%+ below ~52-week high,Q4-2026,2026-10-26,12.52,Not up after 15 days,-1.61
+up to 3 rules (main test),DKS,Q4-2026,2026-10-07,133.95,Volatility stop bullish + 25%+ below ~52-week high,Q4-2026,2026-11-23,134.55,Not up after 15 days,0.25
+up to 3 rules (main test),MNSO,Q4-2026,2026-10-09,9.47,Volatility stop bullish + 25%+ below ~52-week high,Q4-2026,2026-12-07,9.76,Not up after 15 days,2.86
+up to 3 rules (main test),RIG,Q4-2026,2026-10-13,5.64,Volatility stop bullish + 25%+ below ~52-week high,Q4-2026,2026-11-05,5.5,Not up after 15 days,-2.68
+up to 3 rules (main test),CXM,Q4-2026,2026-10-16,6.14,Volatility stop bullish + 25%+ below ~52-week high,Q4-2026,2026-12-14,6.03,Not up after 15 days,-1.99
+up to 3 rules (main test),NXPI,Q4-2026,2026-10-21,237.17,Volatility stop bullish + 25%+ below ~52-week high,Q4-2026,2026-11-23,259.085,Not up after 15 days,9.02
+up to 3 rules (main test),RENT,Q4-2026,2026-10-27,2.89,Volatility stop bullish + 25%+ below ~52-week high,Q4-2026,2026-10-28,2.66,Volatility ≤ 40% / > 100% bearish,-8.14
+up to 3 rules (main test),THRM,Q4-2026,2026-10-28,31.96,Volatility stop bullish + 25%+ below ~52-week high,Q4-2026,2026-11-06,29.61,SMA 50/200 crossed in last 3 days bearish,-7.54
+up to 3 rules (main test),NXG,Q4-2026,2026-10-28,49.0,Volatility stop bullish + 25%+ below ~52-week high,Q4-2026,2026-11-18,44.18,Not up after 15 days,-10.02
+up to 3 rules (main test),SRRK,Q4-2026,2026-10-30,44.04,Volatility stop bullish + 25%+ below ~52-week high,Q4-2026,2026-11-04,44.485,SMA 50/200 crossed in last 3 days bearish,0.81
+up to 3 rules (main test),JBLU,Q4-2026,2026-11-03,3.28,Volatility stop bullish + 25%+ below ~52-week high,Q4-2026,2026-11-04,3.4,Volatility ≤ 40% / > 100% bearish,3.45
+up to 3 rules (main test),SITE,Q4-2026,2026-11-04,117.44,Volatility stop bullish + 25%+ below ~52-week high,Q4-2026,2026-11-25,112.66,Not up after 15 days,-4.26
+up to 3 rules (main test),ENPH,Q4-2026,2026-11-04,32.31,Volatility stop bullish + 25%+ below ~52-week high,Q4-2026,2026-11-24,20.52,Volatility ≤ 40% / > 100% bearish,-36.62
+up to 3 rules (main test),MGM,Q4-2026,2026-11-05,33.24,Volatility stop bullish + 25%+ below ~52-week high,Q4-2026,2026-12-07,32.94,Not up after 15 days,-1.1
+up to 3 rules (main test),LKQ,Q4-2026,2026-11-06,20.02,Volatility stop bullish + 25%+ below ~52-week high,Q4-2026,2026-11-09,20.05,Volatility ≤ 40% / > 100% bearish,-0.05
+up to 3 rules (main test),BXMT,Q4-2026,2026-11-06,11.49,Volatility stop bullish + 25%+ below ~52-week high,Q4-2026,2026-11-30,10.68,Not up after 15 days,-7.24
+up to 3 rules (main test),LSTR,Q4-2026,2026-11-06,145.65,Volatility stop bullish + 25%+ below ~52-week high,Q4-2026,2026-12-16,145.44,Not up after 15 days,-0.34
+up to 3 rules (main test),FLOC,Q4-2026,2026-11-09,20.21,Volatility stop bullish + 25%+ below ~52-week high,open,,22.89,,13.15
+up to 3 rules (main test),FUN,Q4-2026,2026-11-17,11.55,Volatility stop bullish + 25%+ below ~52-week high,Q4-2026,2026-12-09,10.83,Not up after 15 days,-6.42
+up to 3 rules (main test),ANGX,Q4-2026,2026-11-18,4.41,Volatility stop bullish + 25%+ below ~52-week high,Q4-2026,2026-12-11,4.44,Not up after 15 days,0.48
+up to 3 rules (main test),AKAM,Q4-2026,2026-11-20,90.9,Volatility stop bullish + 25%+ below ~52-week high,open,,117.29,,28.9
+up to 3 rules (main test),ASR,Q4-2026,2026-11-20,267.14,Volatility stop bullish + 25%+ below ~52-week high,Q4-2026,2026-12-14,257.28,Not up after 15 days,-3.88
+up to 3 rules (main test),SEI,Q4-2026,2026-11-23,62.18,Volatility stop bullish + 25%+ below ~52-week high,Q4-2026,2026-11-24,59.88,Volatility ≤ 40% / > 100% bearish,-3.89
+up to 3 rules (main test),OFRM,Q4-2026,2026-11-23,12.45,Volatility stop bullish + 25%+ below ~52-week high,Q4-2026,2026-11-24,12.07,Volatility ≤ 40% / > 100% bearish,-3.25
+up to 3 rules (main test),STVN,Q4-2026,2026-11-23,15.8,Volatility stop bullish + 25%+ below ~52-week high,Q4-2026,2026-11-24,16.0,Volatility ≤ 40% / > 100% bearish,1.06
+up to 3 rules (main test),TSM,Q4-2026,2026-11-24,356.47,Volatility stop bullish + 25%+ below ~52-week high,Q4-2026,2026-12-10,334.5,SMA 50/200 crossed in last 3 days bearish,-6.35
+up to 3 rules (main test),BORR,Q4-2026,2026-11-24,3.9,Volatility stop bullish + 25%+ below ~52-week high,open,,4.85,,24.23
+up to 3 rules (main test),RMIX,Q4-2026,2026-11-24,7.2,Volatility stop bullish + 25%+ below ~52-week high,Q4-2026,2026-11-25,6.81,Volatility ≤ 40% / > 100% bearish,-5.61
+up to 3 rules (main test),ANAB,Q4-2026,2026-11-25,49.55,Volatility stop bullish + 25%+ below ~52-week high,Q4-2026,2026-12-21,48.89,Not up after 15 days,-1.53
+up to 3 rules (main test),KURA,Q4-2026,2026-11-25,8.27,Volatility stop bullish + 25%+ below ~52-week high,Q4-2026,2026-11-27,8.44,Volatility ≤ 40% / > 100% bearish,1.85
+up to 3 rules (main test),CRMD,Q4-2026,2026-11-27,5.7,Volatility stop bullish + 25%+ below ~52-week high,Q4-2026,2026-11-30,5.7,Volatility ≤ 40% / > 100% bearish,-0.2
+up to 3 rules (main test),PATK,Q4-2026,2026-11-30,85.88,Volatility stop bullish + 25%+ below ~52-week high,Q4-2026,2026-12-21,77.55,Not up after 15 days,-9.88
+up to 3 rules (main test),APC,Q4-2026,2026-11-30,14.42,Volatility stop bullish + 25%+ below ~52-week high,open,,16.96,,17.5
+up to 3 rules (main test),ETN,Q4-2026,2026-12-07,331.05,Volatility stop bullish + 25%+ below ~52-week high,open,,336.07,,1.41
+up to 3 rules (main test),COHR,Q4-2026,2026-12-07,226.945,Volatility stop bullish + 25%+ below ~52-week high,Q4-2026,2026-12-08,241.3,Volatility ≤ 40% / > 100% bearish,6.11
+up to 3 rules (main test),LINC,Q4-2026,2026-12-08,23.37,Volatility stop bullish + 25%+ below ~52-week high,open,,26.28,,12.34
+up to 3 rules (main test),FIVN,Q4-2026,2026-12-09,27.35,Volatility stop bullish + 25%+ below ~52-week high,open,,26.85,,-1.93
+up to 3 rules (main test),BKD,Q4-2026,2026-12-10,9.79,Volatility stop bullish + 25%+ below ~52-week high,open,,10.66,,8.78
+up to 3 rules (main test),NLY,Q4-2026,2026-12-11,17.58,Volatility stop bullish + 25%+ below ~52-week high,open,,18.04,,2.51
+up to 3 rules (main test),LOMA,Q4-2026,2026-12-14,9.27,Volatility stop bullish + 25%+ below ~52-week high,open,,9.76,,5.18
+up to 3 rules (main test),JBS,Q4-2026,2026-12-14,12.66,Volatility stop bullish + 25%+ below ~52-week high,open,,13.58,,7.16
+up to 3 rules (main test),PAM,Q4-2026,2026-12-16,67.51,Volatility stop bullish + 25%+ below ~52-week high,open,,71.03,,5.11
+up to 3 rules (main test),SKYD,Q4-2026,2026-12-21,8.35,Volatility stop bullish + 25%+ below ~52-week high,open,,8.92,,6.72
+up to 3 rules (main test),UTI,Q4-2026,2026-12-21,27.23,Volatility stop bullish + 25%+ below ~52-week high,open,,27.0,,-0.94
+"up to 3 rules, picked by Sharpe",NAVN,Q1-2026,2026-01-02,16.92,"SuperTrend(10,3) bullish + Opening gap 2%+ (3 days) bullish + Technical rating (10 votes) bullish",Q1-2026,2026-01-14,17.14,Negative volume index bearish,1.1
+"up to 3 rules, picked by Sharpe",NRXS,Q1-2026,2026-01-02,4.42,"SuperTrend(10,3) bullish + Opening gap 2%+ (3 days) bullish + Technical rating (10 votes) bullish",Q1-2026,2026-01-05,4.39,Mass index bulge bearish,-0.88
+"up to 3 rules, picked by Sharpe",BFLY,Q1-2026,2026-01-05,3.8,"SuperTrend(10,3) bullish + Opening gap 2%+ (3 days) bullish + Technical rating (10 votes) bullish",Q1-2026,2026-01-06,3.84,Negative volume index bearish,0.85
+"up to 3 rules, picked by Sharpe",IMVT,Q1-2026,2026-01-07,26.05,"SuperTrend(10,3) bullish + Opening gap 2%+ (3 days) bullish + Technical rating (10 votes) bullish",Q1-2026,2026-02-11,26.78,Negative volume index bearish,2.6
+"up to 3 rules, picked by Sharpe",KOD,Q1-2026,2026-01-08,26.75,"SuperTrend(10,3) bullish + Opening gap 2%+ (3 days) bullish + Technical rating (10 votes) bullish",Q1-2026,2026-01-09,27.04,Negative volume index bearish,0.88
+"up to 3 rules, picked by Sharpe",FBRX,Q1-2026,2026-01-08,26.07,"SuperTrend(10,3) bullish + Opening gap 2%+ (3 days) bullish + Technical rating (10 votes) bullish",Q1-2026,2026-01-13,29.46,Mass index bulge bearish,12.78
+"up to 3 rules, picked by Sharpe",GOOGL,Q1-2026,2026-01-09,327.09,"SuperTrend(10,3) bullish + Opening gap 2%+ (3 days) bullish + Technical rating (10 votes) bullish",Q1-2026,2026-03-03,298.59,Negative volume index bearish,-8.9
+"up to 3 rules, picked by Sharpe",ASST,Q1-2026,2026-01-09,20.0,"SuperTrend(10,3) bullish + Opening gap 2%+ (3 days) bullish + Technical rating (10 votes) bullish",Q1-2026,2026-01-12,19.4,Negative volume index bearish,-3.19
+"up to 3 rules, picked by Sharpe",NTLA,Q1-2026,2026-01-09,10.98,"SuperTrend(10,3) bullish + Opening gap 2%+ (3 days) bullish + Technical rating (10 votes) bullish",Q1-2026,2026-01-12,10.41,Negative volume index bearish,-5.38
+"up to 3 rules, picked by Sharpe",CLYM,Q1-2026,2026-01-09,4.6,"SuperTrend(10,3) bullish + Opening gap 2%+ (3 days) bullish + Technical rating (10 votes) bullish",Q1-2026,2026-01-12,5.06,Mass index bulge bearish / Negative volume index bearish,9.78
+"up to 3 rules, picked by Sharpe",LPG,Q1-2026,2026-01-12,28.48,"SuperTrend(10,3) bullish + Opening gap 2%+ (3 days) bullish + Technical rating (10 votes) bullish",Q1-2026,2026-01-29,29.24,Mass index bulge bearish,2.46
+"up to 3 rules, picked by Sharpe",IMNM,Q1-2026,2026-01-12,20.97,"SuperTrend(10,3) bullish + Opening gap 2%+ (3 days) bullish + Technical rating (10 votes) bullish",Q1-2026,2026-01-13,20.42,Negative volume index bearish,-2.82
+"up to 3 rules, picked by Sharpe",BABA,Q1-2026,2026-01-13,165.5,"SuperTrend(10,3) bullish + Opening gap 2%+ (3 days) bullish + Technical rating (10 votes) bullish",Q1-2026,2026-01-14,171.57,SMA 50/100 crossed in last 3 days bearish / Negative volume index bearish,3.46
+"up to 3 rules, picked by Sharpe",WBI,Q1-2026,2026-01-15,22.25,"SuperTrend(10,3) bullish + Opening gap 2%+ (3 days) bullish + Technical rating (10 votes) bullish",Q1-2026,2026-01-20,21.46,Negative volume index bearish,-3.74
+"up to 3 rules, picked by Sharpe",TSM,Q1-2026,2026-01-16,346.51,"SuperTrend(10,3) bullish + Opening gap 2%+ (3 days) bullish + Technical rating (10 votes) bullish",Q1-2026,2026-02-09,348.76,Mass index bulge bearish,0.45
+"up to 3 rules, picked by Sharpe",MU,Q1-2026,2026-01-16,353.1,"SuperTrend(10,3) bullish + Opening gap 2%+ (3 days) bullish + Technical rating (10 votes) bullish",Q1-2026,2026-02-03,442.16,Mass index bulge bearish,24.97
+"up to 3 rules, picked by Sharpe",APG,Q1-2026,2026-01-16,42.73,"SuperTrend(10,3) bullish + Opening gap 2%+ (3 days) bullish + Technical rating (10 votes) bullish",Q1-2026,2026-02-06,43.53,Mass index bulge bearish,1.67
+"up to 3 rules, picked by Sharpe",AISP,Q1-2026,2026-01-20,4.0,"SuperTrend(10,3) bullish + Opening gap 2%+ (3 days) bullish + Technical rating (10 votes) bullish",Q1-2026,2026-01-21,4.02,Negative volume index bearish,0.3
+"up to 3 rules, picked by Sharpe",GME,Q1-2026,2026-01-23,23.14,"SuperTrend(10,3) bullish + Opening gap 2%+ (3 days) bullish + Technical rating (10 votes) bullish",Q1-2026,2026-01-26,23.46,Negative volume index bearish,1.18
+"up to 3 rules, picked by Sharpe",YYAI,Q1-2026,2026-01-27,1280.0,"SuperTrend(10,3) bullish + Opening gap 2%+ (3 days) bullish + Technical rating (10 votes) bullish",Q1-2026,2026-01-28,1232.0,Negative volume index bearish,-3.94
+"up to 3 rules, picked by Sharpe",NTLA,Q1-2026,2026-01-28,14.97,"SuperTrend(10,3) bullish + Opening gap 2%+ (3 days) bullish + Technical rating (10 votes) bullish",Q1-2026,2026-01-29,13.86,Mass index bulge bearish / Negative volume index bearish,-7.6
+"up to 3 rules, picked by Sharpe",MIRM,Q1-2026,2026-01-29,100.7,"SuperTrend(10,3) bullish + Opening gap 2%+ (3 days) bullish + Technical rating (10 votes) bullish",Q3-2026,2026-08-07,94.95,Fibonacci golden zone / lost 78.6% bearish,-5.9
+"up to 3 rules, picked by Sharpe",IBM,Q1-2026,2026-01-30,307.6,"SuperTrend(10,3) bullish + Opening gap 2%+ (3 days) bullish + Technical rating (10 votes) bullish",Q1-2026,2026-02-09,295.91,Mass index bulge bearish,-3.99
+"up to 3 rules, picked by Sharpe",USAR,Q1-2026,2026-02-02,24.245,"SuperTrend(10,3) bullish + Opening gap 2%+ (3 days) bullish + Technical rating (10 votes) bullish",Q1-2026,2026-02-03,23.585,Negative volume index bearish,-2.92
+"up to 3 rules, picked by Sharpe",IREN,Q1-2026,2026-02-04,52.26,"SuperTrend(10,3) bullish + Opening gap 2%+ (3 days) bullish + Technical rating (10 votes) bullish",Q1-2026,2026-02-05,42.64,Negative volume index bearish,-18.57
+"up to 3 rules, picked by Sharpe",WS,Q1-2026,2026-02-05,45.55,"SuperTrend(10,3) bullish + Opening gap 2%+ (3 days) bullish + Technical rating (10 votes) bullish",Q1-2026,2026-02-10,48.38,Mass index bulge bearish,6.0
+"up to 3 rules, picked by Sharpe",ENPH,Q1-2026,2026-02-06,48.62,"SuperTrend(10,3) bullish + Opening gap 2%+ (3 days) bullish + Technical rating (10 votes) bullish",Q1-2026,2026-02-09,50.01,Mass index bulge bearish / Negative volume index bearish,2.65
+"up to 3 rules, picked by Sharpe",JCI,Q1-2026,2026-02-06,136.05,"SuperTrend(10,3) bullish + Opening gap 2%+ (3 days) bullish + Technical rating (10 votes) bullish",Q1-2026,2026-02-09,136.0,Mass index bulge bearish,-0.24
+"up to 3 rules, picked by Sharpe",PMN,Q1-2026,2026-02-09,13.23,"SuperTrend(10,3) bullish + Opening gap 2%+ (3 days) bullish + Technical rating (10 votes) bullish",Q1-2026,2026-02-10,13.24,Mass index bulge bearish / Negative volume index bearish,-0.12
+"up to 3 rules, picked by Sharpe",ALXO,Q1-2026,2026-02-09,2.08,"SuperTrend(10,3) bullish + Opening gap 2%+ (3 days) bullish + Technical rating (10 votes) bullish",Q1-2026,2026-02-10,2.32,Mass index bulge bearish,11.32
+"up to 3 rules, picked by Sharpe",TVA,Q1-2026,2026-02-10,11.0,"SuperTrend(10,3) bullish + Opening gap 2%+ (3 days) bullish + Technical rating (10 votes) bullish",Q1-2026,2026-02-11,10.9,Mass index bulge bearish / Negative volume index bearish,-1.11
+"up to 3 rules, picked by Sharpe",LW,Q1-2026,2026-02-10,50.38,"SuperTrend(10,3) bullish + Opening gap 2%+ (3 days) bullish + Technical rating (10 votes) bullish",Q1-2026,2026-03-10,45.62,Negative volume index bearish,-9.63
+"up to 3 rules, picked by Sharpe",MNRO,Q1-2026,2026-02-12,23.52,"SuperTrend(10,3) bullish + Opening gap 2%+ (3 days) bullish + Technical rating (10 votes) bullish",Q1-2026,2026-03-03,20.345,Negative volume index bearish,-13.67
+"up to 3 rules, picked by Sharpe",HWKN,Q1-2026,2026-02-12,149.6,"SuperTrend(10,3) bullish + Opening gap 2%+ (3 days) bullish + Technical rating (10 votes) bullish",Q1-2026,2026-03-19,135.54,Negative volume index bearish,-9.58
+"up to 3 rules, picked by Sharpe",VST,Q1-2026,2026-02-17,170.88,"SuperTrend(10,3) bullish + Opening gap 2%+ (3 days) bullish + Technical rating (10 votes) bullish",Q2-2026,2026-05-19,135.8,Keltner breakout bearish,-20.69
+"up to 3 rules, picked by Sharpe",PSEC,Q1-2026,2026-02-17,3.05,"SuperTrend(10,3) bullish + Opening gap 2%+ (3 days) bullish + Technical rating (10 votes) bullish",Q1-2026,2026-02-20,2.91,Mass index bulge bearish,-4.78
+"up to 3 rules, picked by Sharpe",ZBIO,Q1-2026,2026-02-18,26.64,"SuperTrend(10,3) bullish + Opening gap 2%+ (3 days) bullish + Technical rating (10 votes) bullish",Q2-2026,2026-04-01,20.375,Within 10% of / 40%+ below ~52-week high bearish,-23.67
+"up to 3 rules, picked by Sharpe",COCH,Q1-2026,2026-02-18,7.2,"SuperTrend(10,3) bullish + Opening gap 2%+ (3 days) bullish + Technical rating (10 votes) bullish",Q1-2026,2026-02-19,7.7,Mass index bulge bearish / Negative volume index bearish,6.73
+"up to 3 rules, picked by Sharpe",USAC,Q1-2026,2026-02-20,27.02,"SuperTrend(10,3) bullish + Opening gap 2%+ (3 days) bullish + Technical rating (10 votes) bullish",Q2-2026,2026-06-16,26.0,Keltner breakout bearish,-3.97
+"up to 3 rules, picked by Sharpe",SRZN,Q1-2026,2026-02-20,27.05,"SuperTrend(10,3) bullish + Opening gap 2%+ (3 days) bullish + Technical rating (10 votes) bullish",Q2-2026,2026-06-08,21.65,Keltner breakout bearish,-20.12
+"up to 3 rules, picked by Sharpe",MPLT,Q1-2026,2026-02-24,18.21,"SuperTrend(10,3) bullish + Opening gap 2%+ (3 days) bullish + Technical rating (10 votes) bullish",Q1-2026,2026-02-25,17.72,Negative volume index bearish,-2.89
+"up to 3 rules, picked by Sharpe",CVRX,Q1-2026,2026-02-25,7.31,"SuperTrend(10,3) bullish + Opening gap 2%+ (3 days) bullish + Technical rating (10 votes) bullish",Q1-2026,2026-02-26,7.64,Negative volume index bearish,4.31
+"up to 3 rules, picked by Sharpe",ELF,Q1-2026,2026-02-25,93.95,"SuperTrend(10,3) bullish + Opening gap 2%+ (3 days) bullish + Technical rating (10 votes) bullish",Q2-2026,2026-04-01,61.75,Keltner breakout bearish / Within 10% of / 40%+ below ~52-week high bearish,-34.4
+"up to 3 rules, picked by Sharpe",MU,Q1-2026,2026-02-26,424.84,"SuperTrend(10,3) bullish + Opening gap 2%+ (3 days) bullish + Technical rating (10 votes) bullish",Q3-2026,2026-07-01,1082.01,Volatility ≤ 40% / > 100% bearish,154.18
+"up to 3 rules, picked by Sharpe",BLCO,Q1-2026,2026-02-26,18.58,"SuperTrend(10,3) bullish + Opening gap 2%+ (3 days) bullish + Technical rating (10 votes) bullish",Q1-2026,2026-02-27,18.24,Mass index bulge bearish,-2.03
+"up to 3 rules, picked by Sharpe",TZOO,Q1-2026,2026-02-26,6.44,"SuperTrend(10,3) bullish + Opening gap 2%+ (3 days) bullish + Technical rating (10 votes) bullish",Q1-2026,2026-03-04,6.38,Mass index bulge bearish / Negative volume index bearish,-1.13
+"up to 3 rules, picked by Sharpe",FIG,Q1-2026,2026-02-26,30.42,"SuperTrend(10,3) bullish + Opening gap 2%+ (3 days) bullish + Technical rating (10 votes) bullish",Q1-2026,2026-02-27,28.59,Negative volume index bearish,-6.2
+"up to 3 rules, picked by Sharpe",NBR,Q1-2026,2026-02-26,75.96,"SuperTrend(10,3) bullish + Opening gap 2%+ (3 days) bullish + Technical rating (10 votes) bullish",Q1-2026,2026-03-05,79.47,Mass index bulge bearish,4.41
+"up to 3 rules, picked by Sharpe",ALXO,Q1-2026,2026-02-26,2.42,"SuperTrend(10,3) bullish + Opening gap 2%+ (3 days) bullish + Technical rating (10 votes) bullish",Q1-2026,2026-02-27,2.14,Negative volume index bearish,-11.75
+"up to 3 rules, picked by Sharpe",NFLX,Q1-2026,2026-03-02,95.26,"SuperTrend(10,3) bullish + Opening gap 2%+ (3 days) bullish + Technical rating (10 votes) bullish",Q1-2026,2026-03-12,94.86,Negative volume index bearish,-0.62
+"up to 3 rules, picked by Sharpe",PVLA,Q1-2026,2026-03-03,130.15,"SuperTrend(10,3) bullish + Opening gap 2%+ (3 days) bullish + Technical rating (10 votes) bullish",Q3-2026,2026-07-21,123.84,Volatility ≤ 40% / > 100% bearish,-5.04
+"up to 3 rules, picked by Sharpe",TPL,Q1-2026,2026-03-03,530.4,"SuperTrend(10,3) bullish + Opening gap 2%+ (3 days) bullish + Technical rating (10 votes) bullish",Q1-2026,2026-03-04,520.2,Mass index bulge bearish,-2.12
+"up to 3 rules, picked by Sharpe",XRAY,Q1-2026,2026-03-04,13.81,"SuperTrend(10,3) bullish + Opening gap 2%+ (3 days) bullish + Technical rating (10 votes) bullish",Q1-2026,2026-03-05,13.2,Mass index bulge bearish / Negative volume index bearish,-4.61
+"up to 3 rules, picked by Sharpe",BCAX,Q1-2026,2026-03-04,17.92,"SuperTrend(10,3) bullish + Opening gap 2%+ (3 days) bullish + Technical rating (10 votes) bullish",Q2-2026,2026-05-19,19.18,Keltner breakout bearish,6.82
+"up to 3 rules, picked by Sharpe",LRMR,Q1-2026,2026-03-04,5.53,"SuperTrend(10,3) bullish + Opening gap 2%+ (3 days) bullish + Technical rating (10 votes) bullish",Q1-2026,2026-03-05,5.36,Mass index bulge bearish / Negative volume index bearish,-3.27
+"up to 3 rules, picked by Sharpe",WPM,Q1-2026,2026-03-05,151.01,"SuperTrend(10,3) bullish + Opening gap 2%+ (3 days) bullish + Technical rating (10 votes) bullish",Q2-2026,2026-04-30,129.55,Keltner breakout bearish,-14.38
+"up to 3 rules, picked by Sharpe",VSAT,Q1-2026,2026-03-05,46.37,"SuperTrend(10,3) bullish + Opening gap 2%+ (3 days) bullish + Technical rating (10 votes) bullish",Q1-2026,2026-03-30,47.5,Negative volume index bearish,2.23
+"up to 3 rules, picked by Sharpe",TWN,Q1-2026,2026-03-05,62.51,"SuperTrend(10,3) bullish + Opening gap 2%+ (3 days) bullish + Technical rating (10 votes) bullish",Q1-2026,2026-03-06,60.01,Negative volume index bearish,-4.19
+"up to 3 rules, picked by Sharpe",CARG,Q1-2026,2026-03-06,33.93,"SuperTrend(10,3) bullish + Opening gap 2%+ (3 days) bullish + Technical rating (10 votes) bullish",Q1-2026,2026-03-09,33.37,Negative volume index bearish,-1.85
+"up to 3 rules, picked by Sharpe",PMN,Q1-2026,2026-03-06,24.96,"SuperTrend(10,3) bullish + Opening gap 2%+ (3 days) bullish + Technical rating (10 votes) bullish",Q1-2026,2026-03-09,22.79,Mass index bulge bearish,-8.88
+"up to 3 rules, picked by Sharpe",VSNT,Q1-2026,2026-03-11,36.83,"SuperTrend(10,3) bullish + Opening gap 2%+ (3 days) bullish + Technical rating (10 votes) bullish",Q1-2026,2026-03-13,37.5,Negative volume index bearish,1.62
+"up to 3 rules, picked by Sharpe",ARVN,Q1-2026,2026-03-11,13.74,"SuperTrend(10,3) bullish + Opening gap 2%+ (3 days) bullish + Technical rating (10 votes) bullish",Q1-2026,2026-03-16,12.37,Negative volume index bearish,-10.15
+"up to 3 rules, picked by Sharpe",COCH,Q1-2026,2026-03-11,7.1,"SuperTrend(10,3) bullish + Opening gap 2%+ (3 days) bullish + Technical rating (10 votes) bullish",Q1-2026,2026-03-12,7.497,Mass index bulge bearish / Negative volume index bearish,5.38
+"up to 3 rules, picked by Sharpe",FNV,Q1-2026,2026-03-12,263.88,"SuperTrend(10,3) bullish + Opening gap 2%+ (3 days) bullish + Technical rating (10 votes) bullish",Q2-2026,2026-04-30,234.44,Keltner breakout bearish,-11.33
+"up to 3 rules, picked by Sharpe",LEE,Q1-2026,2026-03-12,9.24,"SuperTrend(10,3) bullish + Opening gap 2%+ (3 days) bullish + Technical rating (10 votes) bullish",Q1-2026,2026-03-13,8.96,Negative volume index bearish,-3.22
+"up to 3 rules, picked by Sharpe",VAC,Q1-2026,2026-03-12,67.4,"SuperTrend(10,3) bullish + Opening gap 2%+ (3 days) bullish + Technical rating (10 votes) bullish",Q1-2026,2026-03-13,66.73,Negative volume index bearish,-1.19
+"up to 3 rules, picked by Sharpe",KOS,Q1-2026,2026-03-13,2.26,"SuperTrend(10,3) bullish + Opening gap 2%+ (3 days) bullish + Technical rating (10 votes) bullish",Q1-2026,2026-03-16,2.31,Mass index bulge bearish,2.01
+"up to 3 rules, picked by Sharpe",CPNG,Q1-2026,2026-03-17,20.165,"SuperTrend(10,3) bullish + Opening gap 2%+ (3 days) bullish + Technical rating (10 votes) bullish",Q2-2026,2026-04-01,18.85,Within 10% of / 40%+ below ~52-week high bearish,-6.71
+"up to 3 rules, picked by Sharpe",CVRX,Q1-2026,2026-03-17,7.83,"SuperTrend(10,3) bullish + Opening gap 2%+ (3 days) bullish + Technical rating (10 votes) bullish",Q2-2026,2026-05-13,5.27,Keltner breakout bearish / Within 10% of / 40%+ below ~52-week high bearish,-32.83
+"up to 3 rules, picked by Sharpe",MTN,Q1-2026,2026-03-18,142.93,"SuperTrend(10,3) bullish + Opening gap 2%+ (3 days) bullish + Technical rating (10 votes) bullish",Q1-2026,2026-03-19,135.68,Negative volume index bearish,-5.26
+"up to 3 rules, picked by Sharpe",PTLO,Q1-2026,2026-03-18,5.8,"SuperTrend(10,3) bullish + Opening gap 2%+ (3 days) bullish + Technical rating (10 votes) bullish",Q1-2026,2026-03-19,5.5,Negative volume index bearish,-5.36
+"up to 3 rules, picked by Sharpe",STAA,Q1-2026,2026-03-25,18.96,"SuperTrend(10,3) bullish + Opening gap 2%+ (3 days) bullish + Technical rating (10 votes) bullish",Q1-2026,2026-03-26,18.96,Negative volume index bearish,-0.2
+"up to 3 rules, picked by Sharpe",SRE,Q1-2026,2026-03-25,95.68,"SuperTrend(10,3) bullish + Opening gap 2%+ (3 days) bullish + Technical rating (10 votes) bullish",Q2-2026,2026-06-02,87.66,Keltner breakout bearish,-8.57
+"up to 3 rules, picked by Sharpe",AOSL,Q1-2026,2026-03-26,22.84,"SuperTrend(10,3) bullish + Opening gap 2%+ (3 days) bullish + Technical rating (10 votes) bullish",Q3-2026,2026-07-01,45.32,Volatility ≤ 40% / > 100% bearish,98.03
+"up to 3 rules, picked by Sharpe",BORR,Q1-2026,2026-03-27,5.86,"SuperTrend(10,3) bullish + Opening gap 2%+ (3 days) bullish + Technical rating (10 votes) bullish",Q2-2026,2026-05-28,5.25,Keltner breakout bearish,-10.59
+"up to 3 rules, picked by Sharpe",NEXT,Q1-2026,2026-03-27,8.04,"SuperTrend(10,3) bullish + Opening gap 2%+ (3 days) bullish + Technical rating (10 votes) bullish",Q1-2026,2026-03-30,8.37,Mass index bulge bearish,3.9
+"up to 3 rules, picked by Sharpe",CDNL,Q1-2026,2026-03-30,37.56,"SuperTrend(10,3) bullish + Opening gap 2%+ (3 days) bullish + Technical rating (10 votes) bullish",Q3-2026,2026-07-06,74.57,Volatility ≤ 40% / > 100% bearish,98.14
+"up to 3 rules, picked by Sharpe",KOS,Q1-2026,2026-03-31,2.92,"SuperTrend(10,3) bullish + Opening gap 2%+ (3 days) bullish + Technical rating (10 votes) bullish",Q2-2026,2026-06-24,2.215,Keltner breakout bearish,-24.3
+"up to 3 rules, picked by Sharpe",PANW,Q2-2026,2026-04-01,161.445,Fisher transform cross bullish + Opening gap 2%+ (3 days) bullish + 25%+ below ~52-week high,open,,500.11,,209.46
+"up to 3 rules, picked by Sharpe",IPX,Q2-2026,2026-04-01,27.81,Fisher transform cross bullish + Opening gap 2%+ (3 days) bullish + 25%+ below ~52-week high,Q2-2026,2026-04-02,26.01,Within 10% of / 40%+ below ~52-week high bearish,-6.66
+"up to 3 rules, picked by Sharpe",MLYS,Q2-2026,2026-04-01,28.01,Fisher transform cross bullish + Opening gap 2%+ (3 days) bullish + 25%+ below ~52-week high,Q2-2026,2026-04-02,25.49,Within 10% of / 40%+ below ~52-week high bearish,-9.18
+"up to 3 rules, picked by Sharpe",GO,Q2-2026,2026-04-01,7.0,Fisher transform cross bullish + Opening gap 2%+ (3 days) bullish + 25%+ below ~52-week high,Q2-2026,2026-04-02,6.85,Within 10% of / 40%+ below ~52-week high bearish,-2.34
+"up to 3 rules, picked by Sharpe",INSE,Q2-2026,2026-04-01,7.18,Fisher transform cross bullish + Opening gap 2%+ (3 days) bullish + 25%+ below ~52-week high,Q3-2026,2026-07-14,7.33,EMA 20/50 crossed in last 3 days bearish,1.89
+"up to 3 rules, picked by Sharpe",CBRL,Q2-2026,2026-04-02,28.0,Fisher transform cross bullish + Opening gap 2%+ (3 days) bullish + 25%+ below ~52-week high,Q2-2026,2026-04-06,28.75,Within 10% of / 40%+ below ~52-week high bearish,2.47
+"up to 3 rules, picked by Sharpe",WVE,Q2-2026,2026-04-02,6.638,Fisher transform cross bullish + Opening gap 2%+ (3 days) bullish + 25%+ below ~52-week high,Q2-2026,2026-04-06,7.22,Keltner breakout bearish / Within 10% of / 40%+ below ~52-week high bearish,8.55
+"up to 3 rules, picked by Sharpe",FLYX,Q2-2026,2026-04-02,2.28,Fisher transform cross bullish + Opening gap 2%+ (3 days) bullish + 25%+ below ~52-week high,Q2-2026,2026-04-06,2.39,Within 10% of / 40%+ below ~52-week high bearish,4.62
+"up to 3 rules, picked by Sharpe",QFIN,Q2-2026,2026-04-06,12.94,Fisher transform cross bullish + Opening gap 2%+ (3 days) bullish + 25%+ below ~52-week high,Q2-2026,2026-04-07,13.12,Within 10% of / 40%+ below ~52-week high bearish,1.19
+"up to 3 rules, picked by Sharpe",ANVS,Q2-2026,2026-04-07,2.33,Fisher transform cross bullish + Opening gap 2%+ (3 days) bullish + 25%+ below ~52-week high,Q2-2026,2026-04-08,2.37,Within 10% of / 40%+ below ~52-week high bearish,1.51
+"up to 3 rules, picked by Sharpe",SCVL,Q2-2026,2026-04-08,16.59,Fisher transform cross bullish + Opening gap 2%+ (3 days) bullish + 25%+ below ~52-week high,Q2-2026,2026-05-18,15.7,Keltner breakout bearish / Within 10% of / 40%+ below ~52-week high bearish,-5.55
+"up to 3 rules, picked by Sharpe",LULU,Q2-2026,2026-04-09,157.43,Fisher transform cross bullish + Opening gap 2%+ (3 days) bullish + 25%+ below ~52-week high,Q2-2026,2026-04-24,141.875,Keltner breakout bearish,-10.06
+"up to 3 rules, picked by Sharpe",RBRK,Q2-2026,2026-04-09,50.97,Fisher transform cross bullish + Opening gap 2%+ (3 days) bullish + 25%+ below ~52-week high,Q2-2026,2026-04-10,46.7,Within 10% of / 40%+ below ~52-week high bearish,-8.56
+"up to 3 rules, picked by Sharpe",LW,Q2-2026,2026-04-10,42.43,Fisher transform cross bullish + Opening gap 2%+ (3 days) bullish + 25%+ below ~52-week high,Q3-2026,2026-09-18,46.2,EMA 20/50 crossed in last 3 days bearish,8.67
+"up to 3 rules, picked by Sharpe",SMPL,Q2-2026,2026-04-27,13.29,Fisher transform cross bullish + Opening gap 2%+ (3 days) bullish + 25%+ below ~52-week high,Q2-2026,2026-04-28,13.54,Within 10% of / 40%+ below ~52-week high bearish,1.68
+"up to 3 rules, picked by Sharpe",IPX,Q2-2026,2026-05-01,32.73,Fisher transform cross bullish + Opening gap 2%+ (3 days) bullish + 25%+ below ~52-week high,Q2-2026,2026-05-04,33.53,Within 10% of / 40%+ below ~52-week high bearish,2.24
+"up to 3 rules, picked by Sharpe",ZBIO,Q2-2026,2026-05-01,19.23,Fisher transform cross bullish + Opening gap 2%+ (3 days) bullish + 25%+ below ~52-week high,Q2-2026,2026-05-04,19.47,Within 10% of / 40%+ below ~52-week high bearish,1.05
+"up to 3 rules, picked by Sharpe",RZLV,Q2-2026,2026-05-04,2.65,Fisher transform cross bullish + Opening gap 2%+ (3 days) bullish + 25%+ below ~52-week high,Q2-2026,2026-05-05,2.61,Within 10% of / 40%+ below ~52-week high bearish,-1.71
+"up to 3 rules, picked by Sharpe",CSGP,Q2-2026,2026-05-05,35.23,Fisher transform cross bullish + Opening gap 2%+ (3 days) bullish + 25%+ below ~52-week high,Q2-2026,2026-05-06,34.95,Within 10% of / 40%+ below ~52-week high bearish,-0.99
+"up to 3 rules, picked by Sharpe",SRAD,Q2-2026,2026-05-05,13.5,Fisher transform cross bullish + Opening gap 2%+ (3 days) bullish + 25%+ below ~52-week high,Q2-2026,2026-05-06,13.36,Within 10% of / 40%+ below ~52-week high bearish,-1.23
+"up to 3 rules, picked by Sharpe",OPCH,Q2-2026,2026-05-06,21.62,Fisher transform cross bullish + Opening gap 2%+ (3 days) bullish + 25%+ below ~52-week high,Q2-2026,2026-05-07,20.65,Keltner breakout bearish / Within 10% of / 40%+ below ~52-week high bearish,-4.68
+"up to 3 rules, picked by Sharpe",IP,Q2-2026,2026-05-06,32.82,Fisher transform cross bullish + Opening gap 2%+ (3 days) bullish + 25%+ below ~52-week high,Q2-2026,2026-05-20,29.55,Keltner breakout bearish / Within 10% of / 40%+ below ~52-week high bearish,-10.14
+"up to 3 rules, picked by Sharpe",JEF,Q2-2026,2026-05-07,51.72,Fisher transform cross bullish + Opening gap 2%+ (3 days) bullish + 25%+ below ~52-week high,Q2-2026,2026-06-26,51.61,Keltner breakout bearish,-0.41
+"up to 3 rules, picked by Sharpe",PSN,Q2-2026,2026-05-13,52.76,Fisher transform cross bullish + Opening gap 2%+ (3 days) bullish + 25%+ below ~52-week high,Q2-2026,2026-05-14,51.1,Within 10% of / 40%+ below ~52-week high bearish,-3.34
+"up to 3 rules, picked by Sharpe",VRDN,Q2-2026,2026-05-14,17.57,Fisher transform cross bullish + Opening gap 2%+ (3 days) bullish + 25%+ below ~52-week high,Q2-2026,2026-05-15,17.26,Within 10% of / 40%+ below ~52-week high bearish,-1.96
+"up to 3 rules, picked by Sharpe",LODE,Q2-2026,2026-05-15,3.5,Fisher transform cross bullish + Opening gap 2%+ (3 days) bullish + 25%+ below ~52-week high,Q3-2026,2026-07-27,3.09,Volatility ≤ 40% / > 100% bearish / Fibonacci golden zone / lost 78.6% bearish,-11.89
+"up to 3 rules, picked by Sharpe",NOMD,Q2-2026,2026-05-18,10.0,Fisher transform cross bullish + Opening gap 2%+ (3 days) bullish + 25%+ below ~52-week high,Q3-2026,2026-09-17,11.1,EMA 20/50 crossed in last 3 days bearish,10.78
+"up to 3 rules, picked by Sharpe",BH,Q2-2026,2026-05-19,273.8,Fisher transform cross bullish + Opening gap 2%+ (3 days) bullish + 25%+ below ~52-week high,Q2-2026,2026-05-20,271.68,Within 10% of / 40%+ below ~52-week high bearish,-0.97
+"up to 3 rules, picked by Sharpe",TMCI,Q2-2026,2026-05-19,2.74,Fisher transform cross bullish + Opening gap 2%+ (3 days) bullish + 25%+ below ~52-week high,Q2-2026,2026-05-20,2.72,Within 10% of / 40%+ below ~52-week high bearish,-0.93
+"up to 3 rules, picked by Sharpe",HUBS,Q2-2026,2026-05-20,200.0,Fisher transform cross bullish + Opening gap 2%+ (3 days) bullish + 25%+ below ~52-week high,Q2-2026,2026-05-21,199.42,Within 10% of / 40%+ below ~52-week high bearish,-0.49
+"up to 3 rules, picked by Sharpe",BKKT,Q2-2026,2026-05-20,9.82,Fisher transform cross bullish + Opening gap 2%+ (3 days) bullish + 25%+ below ~52-week high,Q2-2026,2026-05-21,10.09,Within 10% of / 40%+ below ~52-week high bearish,2.54
+"up to 3 rules, picked by Sharpe",SHAK,Q2-2026,2026-05-20,64.1,Fisher transform cross bullish + Opening gap 2%+ (3 days) bullish + 25%+ below ~52-week high,Q2-2026,2026-05-21,62.13,Keltner breakout bearish / Within 10% of / 40%+ below ~52-week high bearish,-3.27
+"up to 3 rules, picked by Sharpe",AMST,Q2-2026,2026-05-21,1.99,Fisher transform cross bullish + Opening gap 2%+ (3 days) bullish + 25%+ below ~52-week high,Q2-2026,2026-05-22,2.15,Within 10% of / 40%+ below ~52-week high bearish,7.82
+"up to 3 rules, picked by Sharpe",ICFI,Q2-2026,2026-05-21,67.57,Fisher transform cross bullish + Opening gap 2%+ (3 days) bullish + 25%+ below ~52-week high,open,,78.28,,15.73
+"up to 3 rules, picked by Sharpe",ZBIO,Q2-2026,2026-05-21,19.35,Fisher transform cross bullish + Opening gap 2%+ (3 days) bullish + 25%+ below ~52-week high,Q2-2026,2026-05-22,19.99,Within 10% of / 40%+ below ~52-week high bearish,3.1
+"up to 3 rules, picked by Sharpe",SMWB,Q2-2026,2026-05-22,4.0,Fisher transform cross bullish + Opening gap 2%+ (3 days) bullish + 25%+ below ~52-week high,Q2-2026,2026-05-26,4.2,Within 10% of / 40%+ below ~52-week high bearish,4.79
+"up to 3 rules, picked by Sharpe",CTEV,Q2-2026,2026-05-22,23.65,Fisher transform cross bullish + Opening gap 2%+ (3 days) bullish + 25%+ below ~52-week high,Q2-2026,2026-05-26,21.96,Within 10% of / 40%+ below ~52-week high bearish,-7.33
+"up to 3 rules, picked by Sharpe",MP,Q2-2026,2026-05-26,64.71,Fisher transform cross bullish + Opening gap 2%+ (3 days) bullish + 25%+ below ~52-week high,Q2-2026,2026-06-08,59.83,Within 10% of / 40%+ below ~52-week high bearish,-7.73
+"up to 3 rules, picked by Sharpe",WGS,Q2-2026,2026-05-26,48.09,Fisher transform cross bullish + Opening gap 2%+ (3 days) bullish + 25%+ below ~52-week high,Q2-2026,2026-05-27,49.45,Within 10% of / 40%+ below ~52-week high bearish,2.62
+"up to 3 rules, picked by Sharpe",FBIN,Q2-2026,2026-05-27,38.78,Fisher transform cross bullish + Opening gap 2%+ (3 days) bullish + 25%+ below ~52-week high,Q2-2026,2026-06-04,39.41,Within 10% of / 40%+ below ~52-week high bearish,1.42
+"up to 3 rules, picked by Sharpe",NCLH,Q2-2026,2026-05-28,17.63,Fisher transform cross bullish + Opening gap 2%+ (3 days) bullish + 25%+ below ~52-week high,Q3-2026,2026-08-18,17.78,EMA 20/50 crossed in last 3 days bearish,0.65
+"up to 3 rules, picked by Sharpe",TWFG,Q2-2026,2026-06-02,19.13,Fisher transform cross bullish + Opening gap 2%+ (3 days) bullish + 25%+ below ~52-week high,Q3-2026,2026-09-23,24.4,Fibonacci golden zone / lost 78.6% bearish,27.29
+"up to 3 rules, picked by Sharpe",CURI,Q2-2026,2026-06-04,3.06,Fisher transform cross bullish + Opening gap 2%+ (3 days) bullish + 25%+ below ~52-week high,Q2-2026,2026-06-05,3.02,Within 10% of / 40%+ below ~52-week high bearish,-1.5
+"up to 3 rules, picked by Sharpe",ERIE,Q2-2026,2026-06-05,222.48,Fisher transform cross bullish + Opening gap 2%+ (3 days) bullish + 25%+ below ~52-week high,Q3-2026,2026-07-16,214.38,Fibonacci golden zone / lost 78.6% bearish,-3.83
+"up to 3 rules, picked by Sharpe",BH,Q2-2026,2026-06-08,301.69,Fisher transform cross bullish + Opening gap 2%+ (3 days) bullish + 25%+ below ~52-week high,Q3-2026,2026-09-16,346.85,Fibonacci golden zone / lost 78.6% bearish,14.74
+"up to 3 rules, picked by Sharpe",PODD,Q2-2026,2026-06-08,151.975,Fisher transform cross bullish + Opening gap 2%+ (3 days) bullish + 25%+ below ~52-week high,Q2-2026,2026-06-09,150.93,Within 10% of / 40%+ below ~52-week high bearish,-0.89
+"up to 3 rules, picked by Sharpe",DNUT,Q2-2026,2026-06-09,3.7,Fisher transform cross bullish + Opening gap 2%+ (3 days) bullish + 25%+ below ~52-week high,Q3-2026,2026-07-08,3.31,Fibonacci golden zone / lost 78.6% bearish,-10.72
+"up to 3 rules, picked by Sharpe",HOOD,Q2-2026,2026-06-16,100.17,Fisher transform cross bullish + Opening gap 2%+ (3 days) bullish + 25%+ below ~52-week high,Q3-2026,2026-08-13,96.51,EMA 20/50 crossed in last 3 days bearish,-3.85
+"up to 3 rules, picked by Sharpe",CRVO,Q2-2026,2026-06-24,3.58,Fisher transform cross bullish + Opening gap 2%+ (3 days) bullish + 25%+ below ~52-week high,Q2-2026,2026-06-25,3.29,Within 10% of / 40%+ below ~52-week high bearish,-8.28
+"up to 3 rules, picked by Sharpe",CRVS,Q2-2026,2026-06-25,12.76,Fisher transform cross bullish + Opening gap 2%+ (3 days) bullish + 25%+ below ~52-week high,Q2-2026,2026-06-26,12.91,Within 10% of / 40%+ below ~52-week high bearish,0.97
+"up to 3 rules, picked by Sharpe",ADSK,Q2-2026,2026-06-26,191.65,Fisher transform cross bullish + Opening gap 2%+ (3 days) bullish + 25%+ below ~52-week high,Q2-2026,2026-06-30,193.245,Within 10% of / 40%+ below ~52-week high bearish,0.63
+"up to 3 rules, picked by Sharpe",PGY,Q2-2026,2026-06-30,17.015,Fisher transform cross bullish + Opening gap 2%+ (3 days) bullish + 25%+ below ~52-week high,Q3-2026,2026-09-29,17.3,Fibonacci golden zone / lost 78.6% bearish,1.47
+"up to 3 rules, picked by Sharpe",ARTV,Q3-2026,2026-07-01,9.62,Chande momentum bullish + Opening gap 2%+ (3 days) bullish + Relative strength vs SPY (50-day) bullish,Q3-2026,2026-09-16,8.89,Fibonacci golden zone / lost 78.6% bearish,-7.77
+"up to 3 rules, picked by Sharpe",FTH,Q3-2026,2026-07-01,24.18,Chande momentum bullish + Opening gap 2%+ (3 days) bullish + Relative strength vs SPY (50-day) bullish,Q3-2026,2026-07-02,23.99,Volatility ≤ 40% / > 100% bearish,-0.98
+"up to 3 rules, picked by Sharpe",NRDY,Q3-2026,2026-07-01,13.35,Chande momentum bullish + Opening gap 2%+ (3 days) bullish + Relative strength vs SPY (50-day) bullish,Q3-2026,2026-07-21,12.18,EMA 20/50 crossed in last 3 days bearish,-8.95
+"up to 3 rules, picked by Sharpe",AVO,Q3-2026,2026-07-02,12.55,Chande momentum bullish + Opening gap 2%+ (3 days) bullish + Relative strength vs SPY (50-day) bullish,Q4-2026,2026-10-08,12.52,Not up after 15 days,-0.44
+"up to 3 rules, picked by Sharpe",RH,Q3-2026,2026-07-06,171.32,Chande momentum bullish + Opening gap 2%+ (3 days) bullish + Relative strength vs SPY (50-day) bullish,Q3-2026,2026-08-25,145.2,Fibonacci golden zone / lost 78.6% bearish,-15.42
+"up to 3 rules, picked by Sharpe",NVCT,Q3-2026,2026-07-06,20.57,Chande momentum bullish + Opening gap 2%+ (3 days) bullish + Relative strength vs SPY (50-day) bullish,Q3-2026,2026-07-07,19.77,Volatility ≤ 40% / > 100% bearish,-4.08
+"up to 3 rules, picked by Sharpe",WBX,Q3-2026,2026-07-07,5.51,Chande momentum bullish + Opening gap 2%+ (3 days) bullish + Relative strength vs SPY (50-day) bullish,Q3-2026,2026-07-08,5.25,Volatility ≤ 40% / > 100% bearish,-4.91
+"up to 3 rules, picked by Sharpe",IBM,Q3-2026,2026-07-08,300.77,Chande momentum bullish + Opening gap 2%+ (3 days) bullish + Relative strength vs SPY (50-day) bullish,Q3-2026,2026-07-15,220.965,Volatility ≤ 40% / > 100% bearish / Fibonacci golden zone / lost 78.6% bearish,-26.68
+"up to 3 rules, picked by Sharpe",LLY,Q3-2026,2026-07-08,1221.095,Chande momentum bullish + Opening gap 2%+ (3 days) bullish + Relative strength vs SPY (50-day) bullish,Q3-2026,2026-09-09,1127.61,Fibonacci golden zone / lost 78.6% bearish,-7.84
+"up to 3 rules, picked by Sharpe",BBD,Q3-2026,2026-07-14,3.69,Chande momentum bullish + Opening gap 2%+ (3 days) bullish + Relative strength vs SPY (50-day) bullish,Q3-2026,2026-08-07,3.46,EMA 20/50 crossed in last 3 days bearish,-6.42
+"up to 3 rules, picked by Sharpe",NTSK,Q3-2026,2026-07-15,14.48,Chande momentum bullish + Opening gap 2%+ (3 days) bullish + Relative strength vs SPY (50-day) bullish,Q4-2026,2026-12-04,36.14,Volatility ≤ 40% / > 100% bearish,149.09
+"up to 3 rules, picked by Sharpe",YEXT,Q3-2026,2026-07-16,5.53,Chande momentum bullish + Opening gap 2%+ (3 days) bullish + Relative strength vs SPY (50-day) bullish,open,,7.09,,28.08
+"up to 3 rules, picked by Sharpe",CRM,Q3-2026,2026-07-21,167.06,Chande momentum bullish + Opening gap 2%+ (3 days) bullish + Relative strength vs SPY (50-day) bullish,Q3-2026,2026-07-24,160.38,Fibonacci golden zone / lost 78.6% bearish,-4.19
+"up to 3 rules, picked by Sharpe",YPF,Q3-2026,2026-07-22,52.0,Chande momentum bullish + Opening gap 2%+ (3 days) bullish + Relative strength vs SPY (50-day) bullish,Q4-2026,2026-10-01,50.0,Not up after 15 days,-4.04
+"up to 3 rules, picked by Sharpe",CAG,Q3-2026,2026-07-24,14.46,Chande momentum bullish + Opening gap 2%+ (3 days) bullish + Relative strength vs SPY (50-day) bullish,Q3-2026,2026-09-28,14.26,EMA 20/50 crossed in last 3 days bearish,-1.58
+"up to 3 rules, picked by Sharpe",LTH,Q3-2026,2026-08-04,44.73,Chande momentum bullish + Opening gap 2%+ (3 days) bullish + Relative strength vs SPY (50-day) bullish,Q3-2026,2026-09-21,40.63,Fibonacci golden zone / lost 78.6% bearish,-9.35
+"up to 3 rules, picked by Sharpe",TM,Q3-2026,2026-08-07,189.55,Chande momentum bullish + Opening gap 2%+ (3 days) bullish + Relative strength vs SPY (50-day) bullish,Q4-2026,2026-10-01,183.7,Not up after 15 days,-3.28
+"up to 3 rules, picked by Sharpe",BSX,Q3-2026,2026-08-07,49.5,Chande momentum bullish + Opening gap 2%+ (3 days) bullish + Relative strength vs SPY (50-day) bullish,Q3-2026,2026-08-31,46.4,EMA 20/50 crossed in last 3 days bearish,-6.45
+"up to 3 rules, picked by Sharpe",WCC,Q3-2026,2026-08-13,366.46,Chande momentum bullish + Opening gap 2%+ (3 days) bullish + Relative strength vs SPY (50-day) bullish,Q3-2026,2026-09-18,340.45,EMA 20/50 crossed in last 3 days bearish,-7.28
+"up to 3 rules, picked by Sharpe",ANGX,Q3-2026,2026-08-18,4.79,Chande momentum bullish + Opening gap 2%+ (3 days) bullish + Relative strength vs SPY (50-day) bullish,Q4-2026,2026-10-01,4.66,Not up after 15 days,-2.91
+"up to 3 rules, picked by Sharpe",BKKT,Q3-2026,2026-08-25,8.25,Chande momentum bullish + Opening gap 2%+ (3 days) bullish + Relative strength vs SPY (50-day) bullish,Q3-2026,2026-09-02,7.17,Fibonacci golden zone / lost 78.6% bearish,-13.26
+"up to 3 rules, picked by Sharpe",INFQ,Q3-2026,2026-08-31,12.61,Chande momentum bullish + Opening gap 2%+ (3 days) bullish + Relative strength vs SPY (50-day) bullish,Q4-2026,2026-10-07,12.23,Not up after 15 days,-3.21
+"up to 3 rules, picked by Sharpe",AUGO,Q3-2026,2026-09-03,88.02,Chande momentum bullish + Opening gap 2%+ (3 days) bullish + Relative strength vs SPY (50-day) bullish,Q4-2026,2026-10-01,78.35,Not up after 15 days,-11.16
+"up to 3 rules, picked by Sharpe",MIR,Q3-2026,2026-09-09,16.62,Chande momentum bullish + Opening gap 2%+ (3 days) bullish + Relative strength vs SPY (50-day) bullish,Q3-2026,2026-09-29,14.61,Fibonacci golden zone / lost 78.6% bearish,-12.27
+"up to 3 rules, picked by Sharpe",GME,Q3-2026,2026-09-16,21.48,Chande momentum bullish + Opening gap 2%+ (3 days) bullish + Relative strength vs SPY (50-day) bullish,Q4-2026,2026-12-14,20.71,Not up after 15 days,-3.78
+"up to 3 rules, picked by Sharpe",ATEC,Q3-2026,2026-09-16,10.63,Chande momentum bullish + Opening gap 2%+ (3 days) bullish + Relative strength vs SPY (50-day) bullish,Q4-2026,2026-10-07,10.41,Not up after 15 days,-2.27
+"up to 3 rules, picked by Sharpe",FTK,Q3-2026,2026-09-17,28.55,Chande momentum bullish + Opening gap 2%+ (3 days) bullish + Relative strength vs SPY (50-day) bullish,Q4-2026,2026-10-08,28.11,Not up after 15 days,-1.74
+"up to 3 rules, picked by Sharpe",SEI,Q3-2026,2026-09-18,69.0,Chande momentum bullish + Opening gap 2%+ (3 days) bullish + Relative strength vs SPY (50-day) bullish,Q4-2026,2026-10-16,64.66,Not up after 15 days,-6.48
+"up to 3 rules, picked by Sharpe",TH,Q3-2026,2026-09-18,20.91,Chande momentum bullish + Opening gap 2%+ (3 days) bullish + Relative strength vs SPY (50-day) bullish,Q4-2026,2026-10-09,18.28,Not up after 15 days,-12.75
+"up to 3 rules, picked by Sharpe",BWMX,Q3-2026,2026-09-21,17.16,Chande momentum bullish + Opening gap 2%+ (3 days) bullish + Relative strength vs SPY (50-day) bullish,Q4-2026,2026-10-12,16.7,Not up after 15 days,-2.88
+"up to 3 rules, picked by Sharpe",BBD,Q3-2026,2026-09-23,3.58,Chande momentum bullish + Opening gap 2%+ (3 days) bullish + Relative strength vs SPY (50-day) bullish,Q4-2026,2026-10-27,3.0,Volatility ≤ 40% / > 100% bearish / Not up after 15 days,-16.37
+"up to 3 rules, picked by Sharpe",HHH,Q3-2026,2026-09-28,68.08,Chande momentum bullish + Opening gap 2%+ (3 days) bullish + Relative strength vs SPY (50-day) bullish,Q4-2026,2026-10-20,67.38,Not up after 15 days,-1.23
+"up to 3 rules, picked by Sharpe",MX,Q3-2026,2026-09-29,3.99,Chande momentum bullish + Opening gap 2%+ (3 days) bullish + Relative strength vs SPY (50-day) bullish,Q4-2026,2026-10-20,2.51,Not up after 15 days,-37.22
+"up to 3 rules, picked by Sharpe",BPRE,Q4-2026,2026-10-01,12.54,Accelerator oscillator bullish + Volatility ≤ 80% + 25%+ below ~52-week high,Q4-2026,2026-10-22,12.35,Not up after 15 days,-1.71
+"up to 3 rules, picked by Sharpe",NYAX,Q4-2026,2026-10-01,48.64,Accelerator oscillator bullish + Volatility ≤ 80% + 25%+ below ~52-week high,Q4-2026,2026-10-26,51.15,Not up after 15 days,4.95
+"up to 3 rules, picked by Sharpe",DKS,Q4-2026,2026-10-01,133.38,Accelerator oscillator bullish + Volatility ≤ 80% + 25%+ below ~52-week high,Q4-2026,2026-11-23,134.55,Not up after 15 days,0.68
+"up to 3 rules, picked by Sharpe",GRAB,Q4-2026,2026-10-01,3.11,Accelerator oscillator bullish + Volatility ≤ 80% + 25%+ below ~52-week high,Q4-2026,2026-10-22,2.788,Not up after 15 days,-10.53
+"up to 3 rules, picked by Sharpe",ORCL,Q4-2026,2026-10-07,142.54,Accelerator oscillator bullish + Volatility ≤ 80% + 25%+ below ~52-week high,Q4-2026,2026-10-28,131.32,Not up after 15 days,-8.06
+"up to 3 rules, picked by Sharpe",INR,Q4-2026,2026-10-07,13.65,Accelerator oscillator bullish + Volatility ≤ 80% + 25%+ below ~52-week high,Q4-2026,2026-11-04,13.56,Not up after 15 days,-0.86
+"up to 3 rules, picked by Sharpe",BORR,Q4-2026,2026-10-08,4.4,Accelerator oscillator bullish + Volatility ≤ 80% + 25%+ below ~52-week high,Q4-2026,2026-10-29,4.36,Not up after 15 days,-1.11
+"up to 3 rules, picked by Sharpe",DMRA,Q4-2026,2026-10-08,19.96,Accelerator oscillator bullish + Volatility ≤ 80% + 25%+ below ~52-week high,Q4-2026,2026-10-16,18.69,SMA 50/200 crossed in last 3 days bearish,-6.55
+"up to 3 rules, picked by Sharpe",FUL,Q4-2026,2026-10-09,50.23,Accelerator oscillator bullish + Volatility ≤ 80% + 25%+ below ~52-week high,Q4-2026,2026-10-30,49.26,Not up after 15 days,-2.13
+"up to 3 rules, picked by Sharpe",MNSO,Q4-2026,2026-10-12,9.88,Accelerator oscillator bullish + Volatility ≤ 80% + 25%+ below ~52-week high,Q4-2026,2026-11-25,10.17,Not up after 15 days,2.73
+"up to 3 rules, picked by Sharpe",RIG,Q4-2026,2026-10-16,5.59,Accelerator oscillator bullish + Volatility ≤ 80% + 25%+ below ~52-week high,Q4-2026,2026-11-06,5.17,Not up after 15 days,-7.7
+"up to 3 rules, picked by Sharpe",CXM,Q4-2026,2026-10-16,6.14,Accelerator oscillator bullish + Volatility ≤ 80% + 25%+ below ~52-week high,Q4-2026,2026-12-14,6.03,Not up after 15 days,-1.99
+"up to 3 rules, picked by Sharpe",INBX,Q4-2026,2026-10-20,89.07,Accelerator oscillator bullish + Volatility ≤ 80% + 25%+ below ~52-week high,Q4-2026,2026-10-29,73.75,Volatility ≤ 40% / > 100% bearish,-17.37
+"up to 3 rules, picked by Sharpe",SAR,Q4-2026,2026-10-20,14.83,Accelerator oscillator bullish + Volatility ≤ 80% + 25%+ below ~52-week high,Q4-2026,2026-11-10,13.05,Not up after 15 days,-12.18
+"up to 3 rules, picked by Sharpe",NXPI,Q4-2026,2026-10-22,237.38,Accelerator oscillator bullish + Volatility ≤ 80% + 25%+ below ~52-week high,Q4-2026,2026-11-23,259.085,Not up after 15 days,8.93
+"up to 3 rules, picked by Sharpe",AVO,Q4-2026,2026-10-22,11.65,Accelerator oscillator bullish + Volatility ≤ 80% + 25%+ below ~52-week high,Q4-2026,2026-11-13,11.55,Not up after 15 days,-1.06
+"up to 3 rules, picked by Sharpe",RAPP,Q4-2026,2026-10-26,26.02,Accelerator oscillator bullish + Volatility ≤ 80% + 25%+ below ~52-week high,Q4-2026,2026-10-29,22.58,Volatility ≤ 40% / > 100% bearish,-13.39
+"up to 3 rules, picked by Sharpe",SRRK,Q4-2026,2026-10-28,43.82,Accelerator oscillator bullish + Volatility ≤ 80% + 25%+ below ~52-week high,Q4-2026,2026-11-04,44.485,SMA 50/200 crossed in last 3 days bearish,1.31
+"up to 3 rules, picked by Sharpe",THRM,Q4-2026,2026-10-28,31.96,Accelerator oscillator bullish + Volatility ≤ 80% + 25%+ below ~52-week high,Q4-2026,2026-11-06,29.61,SMA 50/200 crossed in last 3 days bearish,-7.54
+"up to 3 rules, picked by Sharpe",NXG,Q4-2026,2026-11-02,48.86,Accelerator oscillator bullish + Volatility ≤ 80% + 25%+ below ~52-week high,Q4-2026,2026-11-23,42.12,Not up after 15 days,-13.97
+"up to 3 rules, picked by Sharpe",LRN,Q4-2026,2026-11-03,75.38,Accelerator oscillator bullish + Volatility ≤ 80% + 25%+ below ~52-week high,open,,81.09,,7.47
+"up to 3 rules, picked by Sharpe",SITE,Q4-2026,2026-11-04,117.44,Accelerator oscillator bullish + Volatility ≤ 80% + 25%+ below ~52-week high,Q4-2026,2026-11-25,112.66,Not up after 15 days,-4.26
+"up to 3 rules, picked by Sharpe",MGM,Q4-2026,2026-11-04,32.25,Accelerator oscillator bullish + Volatility ≤ 80% + 25%+ below ~52-week high,open,,33.33,,3.25
+"up to 3 rules, picked by Sharpe",TRTX,Q4-2026,2026-11-04,7.0,Accelerator oscillator bullish + Volatility ≤ 80% + 25%+ below ~52-week high,Q4-2026,2026-11-25,6.62,Not up after 15 days,-5.62
+"up to 3 rules, picked by Sharpe",XYL,Q4-2026,2026-11-05,101.44,Accelerator oscillator bullish + Volatility ≤ 80% + 25%+ below ~52-week high,Q4-2026,2026-11-27,96.85,Not up after 15 days,-4.72
+"up to 3 rules, picked by Sharpe",BA,Q4-2026,2026-11-06,172.0,Accelerator oscillator bullish + Volatility ≤ 80% + 25%+ below ~52-week high,Q4-2026,2026-11-30,167.04,Not up after 15 days,-3.08
+"up to 3 rules, picked by Sharpe",FBRT,Q4-2026,2026-11-06,6.4,Accelerator oscillator bullish + Volatility ≤ 80% + 25%+ below ~52-week high,Q4-2026,2026-11-30,6.12,Not up after 15 days,-4.57
+"up to 3 rules, picked by Sharpe",BXMT,Q4-2026,2026-11-10,11.1,Accelerator oscillator bullish + Volatility ≤ 80% + 25%+ below ~52-week high,Q4-2026,2026-12-02,10.55,Not up after 15 days,-5.14
+"up to 3 rules, picked by Sharpe",FLOC,Q4-2026,2026-11-13,21.11,Accelerator oscillator bullish + Volatility ≤ 80% + 25%+ below ~52-week high,Q4-2026,2026-12-14,20.62,Not up after 15 days,-2.52
+"up to 3 rules, picked by Sharpe",HOS,Q4-2026,2026-11-23,5.35,Accelerator oscillator bullish + Volatility ≤ 80% + 25%+ below ~52-week high,Q4-2026,2026-12-15,5.3,Not up after 15 days,-1.13
+"up to 3 rules, picked by Sharpe",PAM,Q4-2026,2026-11-23,61.5,Accelerator oscillator bullish + Volatility ≤ 80% + 25%+ below ~52-week high,open,,71.03,,15.38
+"up to 3 rules, picked by Sharpe",BOOT,Q4-2026,2026-11-23,138.09,Accelerator oscillator bullish + Volatility ≤ 80% + 25%+ below ~52-week high,Q4-2026,2026-12-15,136.8,Not up after 15 days,-1.13
+"up to 3 rules, picked by Sharpe",SNDA,Q4-2026,2026-11-25,33.51,Accelerator oscillator bullish + Volatility ≤ 80% + 25%+ below ~52-week high,open,,41.99,,25.18
+"up to 3 rules, picked by Sharpe",ANAB,Q4-2026,2026-11-25,49.55,Accelerator oscillator bullish + Volatility ≤ 80% + 25%+ below ~52-week high,Q4-2026,2026-12-21,48.89,Not up after 15 days,-1.53
+"up to 3 rules, picked by Sharpe",BRSP,Q4-2026,2026-11-25,3.23,Accelerator oscillator bullish + Volatility ≤ 80% + 25%+ below ~52-week high,Q4-2026,2026-12-17,2.93,Not up after 15 days,-9.47
+"up to 3 rules, picked by Sharpe",BORR,Q4-2026,2026-11-27,4.16,Accelerator oscillator bullish + Volatility ≤ 80% + 25%+ below ~52-week high,open,,4.85,,16.47
+"up to 3 rules, picked by Sharpe",PATK,Q4-2026,2026-11-30,85.88,Accelerator oscillator bullish + Volatility ≤ 80% + 25%+ below ~52-week high,Q4-2026,2026-12-21,77.55,Not up after 15 days,-9.88
+"up to 3 rules, picked by Sharpe",LKQ,Q4-2026,2026-11-30,19.46,Accelerator oscillator bullish + Volatility ≤ 80% + 25%+ below ~52-week high,Q4-2026,2026-12-21,18.01,Not up after 15 days,-7.64
+"up to 3 rules, picked by Sharpe",ETN,Q4-2026,2026-12-02,348.38,Accelerator oscillator bullish + Volatility ≤ 80% + 25%+ below ~52-week high,Q4-2026,2026-12-23,330.0,Not up after 15 days,-5.47
+"up to 3 rules, picked by Sharpe",JBS,Q4-2026,2026-12-04,13.17,Accelerator oscillator bullish + Volatility ≤ 80% + 25%+ below ~52-week high,open,,13.58,,3.01
+"up to 3 rules, picked by Sharpe",UVV,Q4-2026,2026-12-04,36.545,Accelerator oscillator bullish + Volatility ≤ 80% + 25%+ below ~52-week high,Q4-2026,2026-12-28,35.36,Not up after 15 days,-3.44
+"up to 3 rules, picked by Sharpe",LOMA,Q4-2026,2026-12-14,9.27,Accelerator oscillator bullish + Volatility ≤ 80% + 25%+ below ~52-week high,open,,9.76,,5.18
+"up to 3 rules, picked by Sharpe",BKD,Q4-2026,2026-12-14,10.15,Accelerator oscillator bullish + Volatility ≤ 80% + 25%+ below ~52-week high,open,,10.66,,4.92
+"up to 3 rules, picked by Sharpe",SKYD,Q4-2026,2026-12-14,7.33,Accelerator oscillator bullish + Volatility ≤ 80% + 25%+ below ~52-week high,open,,8.92,,21.57
+"up to 3 rules, picked by Sharpe",MELI,Q4-2026,2026-12-15,1426.1,Accelerator oscillator bullish + Volatility ≤ 80% + 25%+ below ~52-week high,open,,1515.59,,6.17
+"up to 3 rules, picked by Sharpe",BULL,Q4-2026,2026-12-15,3.72,Accelerator oscillator bullish + Volatility ≤ 80% + 25%+ below ~52-week high,open,,3.89,,4.47
+"up to 3 rules, picked by Sharpe",LMND,Q4-2026,2026-12-17,40.935,Accelerator oscillator bullish + Volatility ≤ 80% + 25%+ below ~52-week high,open,,43.75,,6.77
+"up to 3 rules, picked by Sharpe",GEV,Q4-2026,2026-12-21,824.9,Accelerator oscillator bullish + Volatility ≤ 80% + 25%+ below ~52-week high,open,,816.09,,-1.17
+"up to 3 rules, picked by Sharpe",ILPT,Q4-2026,2026-12-21,6.24,Accelerator oscillator bullish + Volatility ≤ 80% + 25%+ below ~52-week high,open,,6.29,,0.7
+"up to 3 rules, picked by Sharpe",BRSL,Q4-2026,2026-12-21,9.15,Accelerator oscillator bullish + Volatility ≤ 80% + 25%+ below ~52-week high,open,,9.06,,-1.08
+"up to 3 rules, picked by Sharpe",HOOD,Q4-2026,2026-12-28,74.02,Accelerator oscillator bullish + Volatility ≤ 80% + 25%+ below ~52-week high,open,,73.83,,-0.36

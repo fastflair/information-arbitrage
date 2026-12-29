@@ -37,6 +37,7 @@ SEC and House have no stream, so they are polled on intervals that respect their
 | `pnl` | Top 50 by profit across the DAY/WEEK/MONTH/ALL leaderboards |
 | `gainer` | Top 50 by **% gain** (profit ÷ volume) on the DAY/WEEK boards, minimum $5K profit: hot hands, not just big bankrolls |
 | `sharp` | Proven **skill** on their last 100 resolved bets (≥ 30): price-adjusted edge ≥ 5 points **and** a skill score z ≥ 2, ranked by the edge's 90% floor |
+| `proven` | Passes the copy closing-price gate of Best trades (`best.minClvT`, `minClvMarkets`). Kept after it leaves the leaderboards, which follow recent profit |
 | `pinned` | Wallets you add yourself in `whales.pinnedWallets` (`[{"wallet":"0x…","name":"…"}]`); `blockedWallets` removes any |
 
 Wallets that look like market makers (volume more than 40× profit) are dropped. So are **inactive wallets**: fewer than 2 separate
@@ -240,14 +241,18 @@ Paper only: nothing is ever traded.
 
 * **When it buys and sells:** after every ranking refresh (every 30 min), during regular US market hours only. Picks are recorded at the latest
   trade price with the date and time they were found.
-* **Entry rule** (`picks.entry`): a stock's *day 0* is the first session it ranks as a Buy candidate. It is bought at the open two sessions later,
-  only if it is still a candidate and its day-1 close is not above its day-0 close (it did not run). Waiting means the entry never depends on
-  what time of day the filing appeared. `picks.entry: { "minScore": 0 }` alone restores buying as soon as a stock appears.
-* **Sizing (the cumulative return):** 10 slots. Each new pick gets 10% of the portfolio's *current* value (or the cash left, if less), the
-  highest-ranked Buy candidates first. Cash earns nothing; 0.1% costs on each side. The cumulative return is portfolio value ÷ 100 − 1, so gains
-  compound and idle cash counts against it, and it is shown against SPY over the same days. Per-pick gains (entry → now, or entry → sale) are
+* **Entry rule** (`picks.entry`): a stock's *day 0* is the first session it ranks as a Buy candidate. It can be bought from the open two
+  sessions later, if it is still a candidate with a rank of 70 or more and volatility of 80% or less, and not every buyer is a new insider.
+  `sma4h` (the SMA4H/SMA4L check, `"aboveRising"`) is off since 2026-12-29: it neither avoided falling stocks nor added profit (see below). `maxFilingDays`: a stock leaves the watch list 15 calendar days after its newest buy filing.
+* **Sizing (the cumulative return):** 20 slots. Each new pick gets 5% of the portfolio's *current* value (or the cash left, if less), the
+  highest-ranked Buy candidates first. Money not in a pick stays in cash and earns nothing; 0.1% costs on each side. The cumulative return is portfolio value ÷ 100 − 1, so gains
+  compound, and it is shown against SPY over the same days. Per-pick gains (entry → now, or entry → sale) are
   listed separately.
-* **Sell rule** (`picks.exit`): the first of a 15% trailing stop from the highest close since entry, or 20 trading days held. A sold stock
+* **Add to winners** (`picks.entry.addAtPct`, `addPct`): once per stock, after it closes 60% above the entry price, a second normal-size buy (5% of the portfolio) if there is cash for at
+  least half of it. The entry price becomes the average of the two, and the sell rule uses that average. Announced as **BUY MORE**; `/api/open-picks` shows it as a higher `weight`.
+* **Sell rule** (`picks.exit`), the first of these: **down 10%** from the entry price (`stopPct`); **not above the entry price** after 15 sessions, or on any
+  later close (`notWorkingDays`); **30% below its highest close** since the buy (`trailPct`). Decided on finished daily closes, as in the backtest, and sold at
+  the first check of the next session. Losers go quickly; winners run until a real reversal. A sold stock
   can be bought again after 10 trading days (`picks.cooldownDays`). An insider *sale* (Form 4 code S) in a held stock is flagged on the pick and on
   Telegram, but does not sell it (untested).
 * **Telegram buy alerts come at entry, not at filing** (`alerts.buyAlertAt: "entry"`). A stock buy filing (Form 4, House, Senate, dip setup)
@@ -262,7 +267,105 @@ Paper only: nothing is ever traded.
 
 `node --experimental-strip-types src/main.ts picks` lists the portfolio; the dashboard panel shows it with both equity curves.
 
+### Walk-forward test of buy and sell indicators (December 2026)
+
+211 buy rules and 218 sell rules (the indicators of `trading-technical-indicators` and `PyIndicators`, TradingView's built-ins, fast/slow
+average crosses, filing signals, stops, targets and time limits, near-duplicates removed) were tested alone, in pairs and in threes. Buys need
+all their rules; the first sell rule to fire sells. Rules were chosen on data before each quarter of 2026 and traded unchanged through it, from
+2026-01-02 to 2026-12-28, at the next open with 0.1% costs. History starts in January 2025.
+
+* **No rule size beat SPY (+8.3%).** One rule +0.5%, two −3.8%, three +0.6%, any mix up to three −4.0%.
+* **Past rank did not predict future rank.** The correlation between a rule set's 2025 and 2026 return was between −0.10 and +0.05.
+* **Shorter watch windows did better on average.** Over 52,709 rule sets the average 2026 return fell from −1.9% (10 days after filing) to −6.2%
+  (90 days). Hence `maxFilingDays: 15`.
+* **Records:** `research/walk-forward-2026/` has the rules labelled Q1-2026 to Q4-2026 and every trade with the rule that sold it.
+* **Limits:** four quarters is a small sample, and Form 4 filings before December 2025 are not in the history, so 2025 is House trades only.
+
+**Seven-year version (Q1-2020 to Q4-2026).** The same method on every insider purchase in the SEC's bulk data (3,661 companies with prices, including
+ones since delisted), learning from January 2018, for 28 quarters. 28.7 million rule sets scored.
+
+| 2020-01-02 to 2026-12-28 | Total | Per year | Largest drop |
+|---|---|---|---|
+| SPY | +153.2% | +14.2% | 33.8% |
+| Small caps (IWM) | +75.8% | +8.4% | 41.2% |
+| Up to 3 rules, re-chosen each quarter (main test) | +121.7% | +12.0% | 43.6% |
+| 1 rule / 2 rules / 3 rules | +25.0% / +60.3% / +25.2% | +3.2% / +7.0% / +3.3% | 43 to 45% |
+| Up to 3 rules, chosen on the last two years only | +33.8% | +4.2% | 40.4% |
+| The live insider rule, unchanged throughout | +66.6% | +7.6% | 43.2% |
+
+* **No version beat SPY.** The main test beat it in 13 of 28 quarters. The 20 best-ranked rule sets of each quarter averaged +5.1% a year, and without its
+  five best stocks the main test made +78.8%, so part of its result is luck.
+* **Past rank again did not predict the next quarter** (average correlation −0.03).
+* **Watch window: 5 days after filing did best on average** (+2.8% a year for random rule sets, falling to −0.6% at 90 days). For the live rule 15 days made
+  +66.6% and 5 days +59.4%, so `maxFilingDays` stays 15.
+* **The volatility cap matters most** in the live rule: without it −14.5%. Without the SMA4 gate +77.8%, without the new-insider rule +51.2%, without
+  the rank minimum +63.0%.
+* **Avoiding falling stocks:** with rank 70 and volatility ≤ 80%, 26.5% of insider buys fell 10% or more within 20 sessions; adding the SMA4 check, 26.7%
+  (candidates must already be above their 20-day average). 50-day above 200-day average: 22.7%. Volatility ≤ 40%: 15.0%, but about 4 points a year less profit.
+* **Limits:** Form 4 only, no Congress trades; idle cash earns nothing; 257 companies have no price data; 50 false price jumps (bankruptcies, reused tickers) were flattened.
+* **Records:** `research/walk-forward-2020-2026/` has the rules for each quarter and every trade.
+
+**Congress, non-recurring buyers, and the start date (December 2026).** Every House and Senate e-filed purchase since 2017 was added (5,300 of $15K or more, 250
+members; scanned forms skipped). A single start in January 2020 flatters any rule that bought the spring 2020 low and held, so rules were compared over 97 monthly
+starts (2018 to 2025), each held up to two years. SPY averaged +15.0% a year. Rank ≥ 70, volatility ≤ 80%, 15-day window:
+
+| Follow | RSI 80 + 15-session sale | 15-session sale only | same, plus the SMA4 check |
+|---|---|---|---|
+| Insiders | +4.8% | +7.0% | +6.9% |
+| Insiders, non-recurring | +3.8% | +8.4% | +7.4% |
+| Congress | +6.8% | +9.3% | +8.0% |
+| Congress, non-recurring | +5.7% | +9.5% | +7.8% |
+| Congress + insiders (live) | +6.4% | +7.8% | +7.1% |
+| Congress + non-recurring insiders | +5.8% | +8.3% | +8.9% |
+
+* **No group or rule beat SPY on average.** The best beat it from about a quarter of the start dates.
+* **RSI 80 dropped:** worse in all ten groups. **SMA4 dropped:** worse in most groups. **New-insider skip kept:** better in all eight comparisons (+0.4 to +2.1 a year).
+* **Non-recurring** = the person's first purchase of that stock in 12 months. Skipping recurring insiders added about 0.5 to 1.7 points a year. Not in use yet.
+
+**How the picks are closed (December 29, 2026).** The rule before this one sold only stocks that were not up after 15 sessions, so winners were never closed.
+254 sell criteria (212 indicators, plus profit, stop, trailing, time and stall rules) were tested alone, in pairs and in threes, joined with AND and with OR.
+
+| Sell when (20 slots, idle money in cash) | Graph, Mar 2025 → Dec 28, 2026 | 16 start months | A random 25% of stocks left out | Per year before the graph | Per year, 2018–2026 |
+|---|---|---|---|---|---|
+| not up after 15 sessions (rule before) | +67.7% | +10.6% | +53.7% | +8.7% | +9.2% |
+| **the same, or −10%, or 30% off the high (in use)** | **+79.7%** | **+12.6%** | **+63.0%** | **+10.5%** | **+10.9%** |
+| the same, or −10%, or 35% off the high | +74.7% | +13.6% | +60.8% | +10.4% | +10.5% |
+| the same, or −10%, or 10% off the high | +10.6% | −1.3% | +15.2% | – | – |
+| profit and under the 20-day average, or no gain in 20 sessions, or −20% (tried first) | +13.5% | +1.0% | – | +9.8% | +12.2% |
+| SPY | +26.5% | +14.4% | – | +15.2% | +15.0% |
+
+* **Why the first attempt failed on the graph:** a close under the 20-day average is too tight for a stock that is running. It sold WDC at +141% (later +665%), AMD at +33% (+289%)
+  and INTC at +1% (+145%), and traded 4.5 times as often. It did better over the whole history, but not here.
+* **Few sales are winners** (about 10%), but they are large: the average closed trade made about +11% on the graph, against −5% for the rule before.
+* **It does not reliably beat SPY.** Over the long history it trails SPY by about 4 points a year. About 50 of the graph's points come from three stocks bought in 2025.
+* The rules were scored on data before the graph starts, but the final choice also looked at the graph, so the graph is not an independent test. 25% to 40% trailing stops and stops of 10% to 15% gave similar results;
+  15% and 20% trailing stops did much worse on the graph.
+* **Idle money stays in cash.** Holding it in SPY (`picks.idleIn: "SPY"`) is built in but off.
+* **Swing trading does not help.** Stepping out of a held stock into cash and buying it back was tested 1,305 ways (15 sell signals, 29 ways back in, from any gain or only once up 20% / 50%).
+  None beat simply holding on all four measures; the middle result was +53% on the graph against +92% for no swing (research engine, same picks). Selling 10% off the high and
+  buying back 5% lower: +46%. In that version fewer than half the stocks were ever bought back.
+* **No buy rule beat the one in use** when chosen on past data only (about 92,000 AND/OR rules). Buying dips made +1.5% to +3.4% a year.
+
+**Adding to winners (December 29, 2026).** About 85 further ideas were tested around the rule in use, on 2018 to 2026 and on the graph's period. Idle money in cash:
+
+| | Graph, Mar 2025 → Dec 28, 2026 | Past year | 16 start months | A random 25% of stocks left out | Largest drop | Per year before the graph | Per year, 2018–2026 |
+|---|---|---|---|---|---|---|---|
+| no adding (rule before) | +79.7% | +24.2% | +12.6% | +63.0% | 29% | +10.0% | +11.0% |
+| add 100% once up 50% | +85.6% | +17.6% | +18.5% | +98.0% | 37% | +11.0% | +11.8% |
+| **add 100% once up 60% (in use)** | **+115.6%** | **+34.6%** | **+20.1%** | **+94.5%** | **36%** | **+10.9%** | **+11.7%** |
+| add 100% once up 75% | +133.0% | +50.9% | +25.5% | +93.4% | 31% | +10.8% | +11.6% |
+| SPY | +26.5% | +7.0% | +14.4% | – | – | +15.2% | +15.0% |
+
+* All 32 settings tried (up 20% to 150%, adding 50% to 200%) beat no adding before the graph; at 60% it did in 7 of 8 start years. The gain there is about 1 point a year: the graph's jump is mostly luck.
+* **No earlier exit helped on the long history:** RSI(5) under RSI(14) made 0% to +8.3% a year against +10.0%, volume climax +7.8% to +9.5%, 4 to 10×ATR trails +7.0% to +9.9%, RSI 80 +6.9% to +8.6%.
+  A 25% trail once a stock is up 200% was level or slightly better (+10.4%), too small to use.
+* **No better:** 5 to 12 or 25 to 40 stocks, smaller positions in volatile stocks, buying only when SPY is above its 50 or 200-day average, swapping the weakest stock for a new one,
+  other re-buy waits, other filing ages, Congress only, insiders only, a higher minimum rank.
+
 ### How the entry rule was chosen (`strategy entry`)
+
+This section and the two below record how earlier versions of the rules were chosen. The rules in use are the ones listed above.
+
 
 `node --experimental-strip-types src/main.ts strategy entry [--fresh]` tests when to buy, with the same keep-only-if-it-helps method as the
 `strategy lab` below, and the 15% trailing stop / 20-session exit. Results: `data/entry-lab-<date>.json`.

@@ -13,6 +13,7 @@ import type { DB } from '../db.ts';
 import type { Signal } from '../types.ts';
 import { getJson } from '../lib/http.ts';
 import { fetchSettledStats, SETTLED_DEFAULTS } from './settledSkill.ts';
+import type { ClvStore } from './clv.ts';
 
 export const DATA_API = 'https://data-api.polymarket.com/v2';
 /** Path after polymarket.com/event/ that opens the exact market: event/market, or just the event when they match. */
@@ -23,7 +24,7 @@ export interface WhaleTrade {
   tx: string; tokenId: string; wallet: string; conditionId: string; outcome: string; side: 'BUY' | 'SELL';
   size: number; price: number; ts: number; title: string; slug: string; eventSlug: string;
 }
-export type WalletTag = 'pnl' | 'gainer' | 'sharp' | 'pinned';
+export type WalletTag = 'pnl' | 'gainer' | 'sharp' | 'proven' | 'pinned';
 export interface PriceBand { band: string; n: number; wins: number; paid?: number; expected: number }
 /**
  * Price-adjusted skill over the last `sample` resolved bets. Each entry price is that bet's no-skill chance of winning, so
@@ -92,7 +93,7 @@ export function skillStats(bets: Array<{ price: number; won: boolean; payout?: n
 }
 
 /** Merge the three groups (+ pinned, − blocked) into one watchlist. Pure, so it is unit-tested. */
-export function selectWatchlist(cands: Candidate[], stats: Map<string, SharpStats>, o: Opts, inactive: Set<string> = new Set()): Watched[] {
+export function selectWatchlist(cands: Candidate[], stats: Map<string, SharpStats>, o: Opts, inactive: Set<string> = new Set(), proven: Candidate[] = []): Watched[] {
   const blocked = new Set(o.blockedWallets.map((w) => w.toLowerCase()));
   const ok = cands.filter((c) => !blocked.has(c.wallet) && !inactive.has(c.wallet) && !isMarketMakerLike(c.pnl, c.volume, o.maxVolumeToPnl));
   const out = new Map<string, Watched>();
@@ -116,7 +117,9 @@ export function selectWatchlist(cands: Candidate[], stats: Map<string, SharpStat
   const sharp = [...bestRank.values()].filter((c) => { const s = stats.get(c.wallet); return s && (!('method' in s) || (s as { qualified?: boolean }).qualified === true) && s.closed >= o.sharp.minClosed && s.edge >= o.sharp.minEdge && (s.z ?? 0) >= (o.sharp.minZ ?? 2) && s.winRate >= (o.sharp.minWinRate ?? 0) && s.avgEntry <= o.sharp.maxAvgEntry; })
     .sort((a, b) => (stats.get(b.wallet)!.edgeLow ?? stats.get(b.wallet)!.edge) - (stats.get(a.wallet)!.edgeLow ?? stats.get(a.wallet)!.edge));
   sharp.slice(0, o.sharp.maxWallets).forEach((c, i) => put(c, i + 1, 'sharp'));
-  // 4. Pinned: always watched (rank 0 = hand-picked).
+  // 4. Proven: passes the copy-CLV gate of Best trades. Kept even after it leaves the leaderboards, which follow recent profit, not skill.
+  proven.filter((c) => !blocked.has(c.wallet) && !inactive.has(c.wallet)).forEach((c, i) => put(bestRank.get(c.wallet) ?? c, i + 1, 'proven'));
+  // 5. Pinned: always watched (rank 0 = hand-picked).
   for (const p of o.pinnedWallets) {
     const k = p.wallet.toLowerCase();
     if (blocked.has(k)) continue;
@@ -159,6 +162,12 @@ async function leaderboard(period: string, size: number): Promise<Candidate[]> {
 
 
 /** Rebuild the watchlist (every watchlistRefreshHours, or on `whales refresh`). Free: ~10 leaderboard pages + one request per sharp candidate. */
+/** Pure: wallets whose copy CLV passes the Best-trades gate, strongest evidence first. */
+export function provenWallets(clv: ClvStore | null, gate: { minClvT: number; minClvMarkets: number }): string[] {
+  return Object.entries(clv?.wallets ?? {}).filter(([, c]) => c.t !== null && c.t >= gate.minClvT && c.markets >= gate.minClvMarkets && c.pts > 0)
+    .sort((a, b) => b[1].t! - a[1].t!).map(([w]) => w);
+}
+
 export async function refreshWatchlist(ctx: Ctx, force = false): Promise<number> {
   const { cfg, db, log } = ctx;
   const o = cfg.whales;
@@ -171,10 +180,14 @@ export async function refreshWatchlist(ctx: Ctx, force = false): Promise<number>
     const so = { ...SETTLED_DEFAULTS, minZ: o.sharp.minZ ?? 2, minBets: Math.max(o.sharp.minClosed, SETTLED_DEFAULTS.minBets) };
     for (const w of pool) { try { stats.set(w, await fetchSettledStats(ctx, w, so)); } catch { /* skip wallet */ } }
   }
+  // Proven wallets stay on the list after they leave the leaderboards; the gate also needs their settled skill.
+  const known = new Map(loadWatchlist(db).map((w) => [w.wallet, w])), gate = { minClvT: 2.5, minClvMarkets: 30, ...((o as { best?: { minClvT?: number; minClvMarkets?: number } }).best ?? {}) };
+  const proven: Candidate[] = provenWallets(db.kvGet<ClvStore>('clv:wallets'), gate).map((wallet, i) => { const w = known.get(wallet); return { wallet, name: w?.name ?? wallet.slice(0, 10), period: 'proven', rank: i + 1, pnl: w?.pnl ?? 0, volume: w?.volume ?? 0 }; });
+  for (const c of proven) if (!stats.has(c.wallet)) { try { stats.set(c.wallet, await fetchSettledStats(ctx, c.wallet, { ...SETTLED_DEFAULTS, minZ: o.sharp.minZ ?? 2, minBets: Math.max(o.sharp.minClosed, SETTLED_DEFAULTS.minBets) })); } catch { /* skip wallet */ } }
   // Activity rule: at least `minRecentTrades` trades in the last `recentTradeDays`, else the wallet is excluded and its
   // slot refills from the leaderboards (re-select until every chosen wallet is active; pinned wallets are exempt).
   const inactive = new Set<string>(), recent = new Map<string, number | null>();
-  let list = selectWatchlist(cands, stats, o);
+  let list = selectWatchlist(cands, stats, o, inactive, proven);
   if ((o.minRecentTrades ?? 0) > 0) {
     for (let round = 0; round < 8; round++) {
       let dropped = 0;
@@ -185,7 +198,7 @@ export async function refreshWatchlist(ctx: Ctx, force = false): Promise<number>
         if (n !== null && n < o.minRecentTrades) { inactive.add(w.wallet); dropped++; }
       }
       if (!dropped) break;
-      list = selectWatchlist(cands, stats, o, inactive);
+      list = selectWatchlist(cands, stats, o, inactive, proven);
     }
     for (const w of list) w.recentTrades = recent.get(w.wallet) ?? null;
   }
@@ -197,7 +210,7 @@ export async function refreshWatchlist(ctx: Ctx, force = false): Promise<number>
   for (const w of list) ins.run(w.wallet, w.rank, w.pnl, w.volume, w.name, now, JSON.stringify(w.tags), JSON.stringify(w.stats), w.recentTrades ?? null);
   db.kvSet('whales:watchlist:at', now);
   const count = (t: WalletTag) => list.filter((w) => w.tags.includes(t)).length;
-  log(`whales: watchlist ${list.length} wallets (pnl ${count('pnl')}, gainers ${count('gainer')}, sharp ${count('sharp')}, pinned ${count('pinned')}; ${stats.size} checked for edge; ${inactive.size} excluded for < ${o.minRecentTrades ?? 0} trades in ${o.recentTradeDays ?? 30} days; +${added} / -${removed} since last refresh)`);
+  log(`whales: watchlist ${list.length} wallets (pnl ${count('pnl')}, gainers ${count('gainer')}, sharp ${count('sharp')}, proven ${count('proven')}, pinned ${count('pinned')}; ${stats.size} checked for edge; ${inactive.size} excluded for < ${o.minRecentTrades ?? 0} trades in ${o.recentTradeDays ?? 30} days; +${added} / -${removed} since last refresh)`);
   return list.length;
 }
 

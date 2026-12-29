@@ -1,0 +1,388 @@
+{
+ "period": [
+  "2026-01-02",
+  "2026-12-28"
+ ],
+ "data_from": "2025-01-02",
+ "method": "Rules chosen on all data before the quarter (highest total return, 20+ buys), then traded unchanged through it. Buys need every buy rule; the first sell rule to fire sells. Decided at the close, traded at the next open, 20 slots, 0.1% cost per side.",
+ "rule_sets_scored": 36592732,
+ "spy_pct": 8.3,
+ "versions": {
+  "1 rule": {
+   "total_pct": 0.5,
+   "quarters": [
+    {
+     "quarter": "Q1-2026",
+     "chosen_on_data_through": "2025-12-31",
+     "watch_window_days": 30,
+     "buy_all_of": [
+      "Opening gap 2%+ (3 days) bullish"
+     ],
+     "sell_any_of": [
+      "SMA 5/20 crossed in last 3 days bearish"
+     ],
+     "return_on_past_data_pct": 61.7,
+     "result_pct": -2.4,
+     "spy_pct": -4.6,
+     "buys": 92
+    },
+    {
+     "quarter": "Q2-2026",
+     "chosen_on_data_through": "2026-03-31",
+     "watch_window_days": 10,
+     "buy_all_of": [
+      "Below 5% envelope"
+     ],
+     "sell_any_of": [
+      "SMA 12/26 crossed in last 3 days bearish"
+     ],
+     "return_on_past_data_pct": 63.8,
+     "result_pct": 19.8,
+     "spy_pct": 14.8,
+     "buys": 28
+    },
+    {
+     "quarter": "Q3-2026",
+     "chosen_on_data_through": "2026-06-30",
+     "watch_window_days": 15,
+     "buy_all_of": [
+      "Opening gap 2%+ (3 days) bullish"
+     ],
+     "sell_any_of": [
+      "EMA 10 vs 50 bearish"
+     ],
+     "return_on_past_data_pct": 169.1,
+     "result_pct": -10.1,
+     "spy_pct": 2.1,
+     "buys": 71
+    },
+    {
+     "quarter": "Q4-2026",
+     "chosen_on_data_through": "2026-09-30",
+     "watch_window_days": 10,
+     "buy_all_of": [
+      "Below 5% envelope"
+     ],
+     "sell_any_of": [
+      "EMA 20/50 crossed in last 3 days bearish"
+     ],
+     "return_on_past_data_pct": 118.4,
+     "result_pct": -4.4,
+     "spy_pct": -3.2,
+     "buys": 20
+    }
+   ]
+  },
+  "2 rules": {
+   "total_pct": -3.8,
+   "quarters": [
+    {
+     "quarter": "Q1-2026",
+     "chosen_on_data_through": "2025-12-31",
+     "watch_window_days": 30,
+     "buy_all_of": [
+      "Volume rate of change bullish",
+      "Opening gap 2%+ (3 days) bullish"
+     ],
+     "sell_any_of": [
+      "SMA 9/21 crossed in last 3 days bearish",
+      "Relative strength vs SPY (50-day) bearish"
+     ],
+     "return_on_past_data_pct": 75.8,
+     "result_pct": -7.7,
+     "spy_pct": -4.6,
+     "buys": 147
+    },
+    {
+     "quarter": "Q2-2026",
+     "chosen_on_data_through": "2026-03-31",
+     "watch_window_days": 10,
+     "buy_all_of": [
+      "Elder force index bullish",
+      "25%+ below ~52-week high"
+     ],
+     "sell_any_of": [
+      "SMA 50/200 crossed in last 3 days bearish",
+      "Not up after 30 days"
+     ],
+     "return_on_past_data_pct": 86.8,
+     "result_pct": 23.2,
+     "spy_pct": 14.8,
+     "buys": 13
+    },
+    {
+     "quarter": "Q3-2026",
+     "chosen_on_data_through": "2026-06-30",
+     "watch_window_days": 15,
+     "buy_all_of": [
+      "Opening gap 2%+ (3 days) bullish",
+      "SPY above / below SMA50 bullish"
+     ],
+     "sell_any_of": [
+      "EMA 20/50 crossed in last 3 days bearish",
+      "Within 10% of / 40%+ below ~52-week high bearish"
+     ],
+     "return_on_past_data_pct": 232.5,
+     "result_pct": -11.0,
+     "spy_pct": 2.1,
+     "buys": 29
+    },
+    {
+     "quarter": "Q4-2026",
+     "chosen_on_data_through": "2026-09-30",
+     "watch_window_days": 10,
+     "buy_all_of": [
+      "Volume rate of change bullish",
+      "25%+ below ~52-week high"
+     ],
+     "sell_any_of": [
+      "Volatility ≤ 40% / > 100% bearish",
+      "Not up after 15 days"
+     ],
+     "return_on_past_data_pct": 189.9,
+     "result_pct": -4.9,
+     "spy_pct": -3.2,
+     "buys": 47
+    }
+   ]
+  },
+  "3 rules": {
+   "total_pct": 0.6,
+   "quarters": [
+    {
+     "quarter": "Q1-2026",
+     "chosen_on_data_through": "2025-12-31",
+     "watch_window_days": 30,
+     "buy_all_of": [
+      "Negative volume index bullish",
+      "Volume rate of change bullish",
+      "Opening gap 2%+ (3 days) bullish"
+     ],
+     "sell_any_of": [
+      "Mass index bulge bearish",
+      "Negative volume index bearish",
+      "Not up after 30 days"
+     ],
+     "return_on_past_data_pct": 74.2,
+     "result_pct": -5.8,
+     "spy_pct": -4.6,
+     "buys": 82
+    },
+    {
+     "quarter": "Q2-2026",
+     "chosen_on_data_through": "2026-03-31",
+     "watch_window_days": 10,
+     "buy_all_of": [
+      "Ease of movement bullish",
+      "Opening gap 2%+ (3 days) bullish",
+      "Relative strength vs SPY (50-day) bullish"
+     ],
+     "sell_any_of": [
+      "SMA 50/100 crossed in last 3 days bearish",
+      "Keltner breakout bearish",
+      "Stop-loss 8%"
+     ],
+     "return_on_past_data_pct": 94.7,
+     "result_pct": 33.4,
+     "spy_pct": 14.8,
+     "buys": 30
+    },
+    {
+     "quarter": "Q3-2026",
+     "chosen_on_data_through": "2026-06-30",
+     "watch_window_days": 15,
+     "buy_all_of": [
+      "Accelerator oscillator bullish",
+      "Volume rate of change bullish",
+      "25%+ below ~52-week high"
+     ],
+     "sell_any_of": [
+      "SMA 50/200 crossed in last 3 days bearish",
+      "Stop-loss 25%",
+      "Not up after 15 days"
+     ],
+     "return_on_past_data_pct": 242.2,
+     "result_pct": -3.8,
+     "spy_pct": 2.1,
+     "buys": 17
+    },
+    {
+     "quarter": "Q4-2026",
+     "chosen_on_data_through": "2026-09-30",
+     "watch_window_days": 10,
+     "buy_all_of": [
+      "Price vs KAMA bullish",
+      "QQE bullish",
+      "25%+ below ~52-week high"
+     ],
+     "sell_any_of": [
+      "Stop-loss 25%",
+      "Trailing stop 25%",
+      "Not up after 15 days"
+     ],
+     "return_on_past_data_pct": 206.1,
+     "result_pct": -16.8,
+     "spy_pct": -3.2,
+     "buys": 44
+    }
+   ]
+  },
+  "up to 3 rules (main test)": {
+   "total_pct": -4.0,
+   "quarters": [
+    {
+     "quarter": "Q1-2026",
+     "chosen_on_data_through": "2025-12-31",
+     "watch_window_days": 30,
+     "buy_all_of": [
+      "Volume rate of change bullish",
+      "Opening gap 2%+ (3 days) bullish"
+     ],
+     "sell_any_of": [
+      "SMA 9/21 crossed in last 3 days bearish",
+      "Relative strength vs SPY (50-day) bearish",
+      "Technical rating (10 votes) bearish"
+     ],
+     "return_on_past_data_pct": 78.6,
+     "result_pct": -7.4,
+     "spy_pct": -4.6,
+     "buys": 173
+    },
+    {
+     "quarter": "Q2-2026",
+     "chosen_on_data_through": "2026-03-31",
+     "watch_window_days": 10,
+     "buy_all_of": [
+      "Ease of movement bullish",
+      "Opening gap 2%+ (3 days) bullish",
+      "Relative strength vs SPY (50-day) bullish"
+     ],
+     "sell_any_of": [
+      "SMA 50/100 crossed in last 3 days bearish",
+      "Keltner breakout bearish",
+      "Stop-loss 8%"
+     ],
+     "return_on_past_data_pct": 94.7,
+     "result_pct": 15.2,
+     "spy_pct": 14.8,
+     "buys": 33
+    },
+    {
+     "quarter": "Q3-2026",
+     "chosen_on_data_through": "2026-06-30",
+     "watch_window_days": 15,
+     "buy_all_of": [
+      "Positive volume index bullish",
+      "Market facilitation index green / squat bullish",
+      "25%+ below ~52-week high"
+     ],
+     "sell_any_of": [
+      "EMA 20/50 crossed in last 3 days bearish"
+     ],
+     "return_on_past_data_pct": 290.5,
+     "result_pct": -5.7,
+     "spy_pct": 2.1,
+     "buys": 17
+    },
+    {
+     "quarter": "Q4-2026",
+     "chosen_on_data_through": "2026-09-30",
+     "watch_window_days": 10,
+     "buy_all_of": [
+      "Volatility stop bullish",
+      "25%+ below ~52-week high"
+     ],
+     "sell_any_of": [
+      "SMA 50/200 crossed in last 3 days bearish",
+      "Volatility ≤ 40% / > 100% bearish",
+      "Not up after 15 days"
+     ],
+     "return_on_past_data_pct": 206.4,
+     "result_pct": -4.6,
+     "spy_pct": -3.2,
+     "buys": 46
+    }
+   ]
+  },
+  "up to 3 rules, picked by Sharpe": {
+   "total_pct": 4.1,
+   "quarters": [
+    {
+     "quarter": "Q1-2026",
+     "chosen_on_data_through": "2025-12-31",
+     "watch_window_days": 30,
+     "buy_all_of": [
+      "SuperTrend(10,3) bullish",
+      "Opening gap 2%+ (3 days) bullish",
+      "Technical rating (10 votes) bullish"
+     ],
+     "sell_any_of": [
+      "SMA 50/100 crossed in last 3 days bearish",
+      "Mass index bulge bearish",
+      "Negative volume index bearish"
+     ],
+     "return_on_past_data_pct": 65.5,
+     "result_pct": -8.0,
+     "spy_pct": -4.6,
+     "buys": 78
+    },
+    {
+     "quarter": "Q2-2026",
+     "chosen_on_data_through": "2026-03-31",
+     "watch_window_days": 10,
+     "buy_all_of": [
+      "Fisher transform cross bullish",
+      "Opening gap 2%+ (3 days) bullish",
+      "25%+ below ~52-week high"
+     ],
+     "sell_any_of": [
+      "Keltner breakout bearish",
+      "Within 10% of / 40%+ below ~52-week high bearish"
+     ],
+     "return_on_past_data_pct": 86.6,
+     "result_pct": 26.3,
+     "spy_pct": 14.8,
+     "buys": 52
+    },
+    {
+     "quarter": "Q3-2026",
+     "chosen_on_data_through": "2026-06-30",
+     "watch_window_days": 15,
+     "buy_all_of": [
+      "Chande momentum bullish",
+      "Opening gap 2%+ (3 days) bullish",
+      "Relative strength vs SPY (50-day) bullish"
+     ],
+     "sell_any_of": [
+      "EMA 20/50 crossed in last 3 days bearish",
+      "Volatility ≤ 40% / > 100% bearish",
+      "Fibonacci golden zone / lost 78.6% bearish"
+     ],
+     "return_on_past_data_pct": 217.3,
+     "result_pct": -12.0,
+     "spy_pct": 2.1,
+     "buys": 33
+    },
+    {
+     "quarter": "Q4-2026",
+     "chosen_on_data_through": "2026-09-30",
+     "watch_window_days": 10,
+     "buy_all_of": [
+      "Accelerator oscillator bullish",
+      "Volatility ≤ 80%",
+      "25%+ below ~52-week high"
+     ],
+     "sell_any_of": [
+      "SMA 50/200 crossed in last 3 days bearish",
+      "Volatility ≤ 40% / > 100% bearish",
+      "Not up after 15 days"
+     ],
+     "return_on_past_data_pct": 195.9,
+     "result_pct": 1.9,
+     "spy_pct": -3.2,
+     "buys": 51
+    }
+   ]
+  }
+ }
+}

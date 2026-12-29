@@ -14,7 +14,7 @@
  * Resolves: the market closes; the bet is settled at 1 (won) or 0 (lost) with a RESULT message.
  * Return = exit / entry − 1 per $1 staked, before fees.
  */
-import { breakEven, ourRecordFor, walletEdge, walletRecordFor, withOurRecord, type WalletRecord } from './walletRecord.ts';
+import { breakEven, ourRecordFor, settleRecordMarkets, walletEdge, walletRecordFor, withOurRecord, type WalletRecord } from './walletRecord.ts';
 import { usQuote, type UsQuote } from '../data/polyUs.ts';
 import { howToBetLines, howToSellLine } from '../data/betGuide.ts';
 import type { Ctx } from '../context.ts';
@@ -209,6 +209,7 @@ export async function trackPolyBets(ctx: Ctx): Promise<{ opened: number; sold: n
     // One bet per game: the strongest first (best track record when the entry price is ignored, else most edge left);
     // a game that already has an open bet gets no second one.
     const order = t.ignoreEntryPrice ? (a: BestBet, b: BestBet) => b.skill - a.skill || b.usd - a.usd : (a: BestBet, b: BestBet) => b.edgeLeft - a.edgeLeft;
+    if (t.winCheck) await settleRecordMarkets(ctx, best.list.flatMap((x) => x.wallets.map((w) => w.wallet)));
     for (const item of [...best.list].sort(order)) {
       if (!shouldOpen(item, open, recent, open.size, gate)) continue;
       if (item.slug && games.has(item.slug)) { skip(item, 'one bet per game: this game already has an open bet'); continue; }

@@ -160,3 +160,26 @@ test('3-day average vs slower averages: buy filter (needs the history to exist) 
   assert.match(exitReason({ entryPrice: 200, peak: 250 }, { close: 220, ma20: null, ma50: null, ind: fell }, 5, true, r)!, /under the 10-day average/);
   assert.equal(exitReason({ entryPrice: 200, peak: 300 }, { close: 309, ma20: null, ma50: null, ind: x }, 5, true, r), null);
 });
+
+test('sell when a gain starts to decline or the price stops gaining', () => {
+  const p = { entryPrice: 100, peak: 130 }, r = rule({ stopPct: 20, gainUnder: 20, stalledDays: 20 });
+  const ind = (o: object) => ({ sma20: 90, pclose20: 80, ...o }) as unknown as NonNullable<Quote['ind']>;
+  const qd = (close: number, o: object, settled?: Quote['settled']): Quote => ({ close, ma20: null, ma50: null, ind: ind(o), settled });
+  assert.match(exitReason(p, qd(110, { sma20: 112 }), 3, true, r)!, /starting to decline/);
+  assert.equal(exitReason(p, qd(114, { sma20: 112 }), 3, true, r), null); // still above its average
+  assert.equal(exitReason(p, qd(95, { sma20: 112 }), 3, true, r), null); // a loss is left to the stop and the stall rule
+  assert.match(exitReason(p, qd(79.9, {}), 3, true, r)!, /stop-loss/);
+  assert.match(exitReason(p, qd(110, { pclose20: 110 }), 20, true, r)!, /stopped gaining/); // a winner that went flat is sold too
+  assert.equal(exitReason(p, qd(110, { pclose20: 110 }), 19, true, r), null);
+  assert.equal(exitReason(p, qd(110, { pclose20: 105 }), 40, true, r), null); // still gaining: keep it
+  // Live: decided on the last finished close, not on the moving price, and never on the entry day.
+  const up = { close: 115, ind: ind({ sma20: 112 }) }, down = { close: 110, ind: ind({ sma20: 112 }) };
+  assert.equal(exitReason(p, qd(110, { sma20: 112 }, up), 3, true, r), null);
+  assert.match(exitReason(p, qd(115, { sma20: 112 }, down), 3, true, r)!, /starting to decline/);
+  assert.equal(exitReason(p, qd(115, { sma20: 112 }, down), 0, true, r), null);
+  const s = rule({ stopPct: 10, trailPct: 30, notWorkingDays: 15 }), at = (close: number) => ({ close, ind: ind({}) });
+  assert.equal(exitReason({ entryPrice: 100, peak: 100 }, qd(88, {}, at(95)), 3, true, s), null); // an intraday dip is not a sale
+  assert.match(exitReason({ entryPrice: 100, peak: 100 }, qd(95, {}, at(89)), 3, true, s)!, /stop-loss/);
+  assert.equal(exitReason({ entryPrice: 100, peak: 300 }, qd(200, {}, at(215)), 90, true, s), null); // a big winner keeps running
+  assert.match(exitReason({ entryPrice: 100, peak: 300 }, qd(215, {}, at(209)), 90, true, s)!, /trailing stop/); // and is closed 30% off its high
+});

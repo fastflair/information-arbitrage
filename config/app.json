@@ -256,23 +256,27 @@
     "positionPct": 5,
     "costBps": 10,
     "cooldownDays": 10,
+    "idleIn": null,
     "entry": {
       "minScore": 70,
       "timing": "nextOpen",
       "delay": 1,
       "maxChasePct": null,
       "maxVolPct": 80,
-      "sma3h": "aboveRising", "skipNewInsiders": true
+      "sma4h": null, "skipNewInsiders": true, "maxFilingDays": 15,
+      "addAtPct": 60, "addPct": 100
     },
     "exit": {
-      "stopPct": null,
-      "trailPct": null,
+      "stopPct": 10,
+      "trailPct": 30,
       "takePct": null,
       "maxHoldDays": null,
       "trend": "none",
       "onSignalLoss": false,
-      "rsi": "over80",
-      "notWorkingDays": 15
+      "rsi": "none",
+      "notWorkingDays": 15,
+      "gainUnder": null,
+      "stalledDays": null
     }
   },
   "digest": {

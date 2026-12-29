@@ -1,0 +1,2422 @@
+{
+ "period": [
+  "2020-01-02",
+  "2026-12-28"
+ ],
+ "data_from": "2018-01-02",
+ "method": "Rules chosen on all data before the quarter (highest total return, 20+ buys), then traded unchanged through it. Buys need every buy rule; the first sell rule to fire sells. Decided at the close, traded at the next open, 20 slots, 0.1% cost per side. Insider purchases (Form 4) only; companies later delisted are included.",
+ "rule_sets_scored": 28699355,
+ "spy_pct": 153.2,
+ "iwm_pct": 75.8,
+ "versions": {
+  "up to 3 rules (main test)": {
+   "total_pct": 121.7,
+   "quarters": [
+    {
+     "quarter": "Q1-2020",
+     "chosen_on_data_through": "2019-12-31",
+     "watch_window_days": 20,
+     "buy_all_of": [
+      "Relative vigor index bullish",
+      "Forecast oscillator bullish",
+      "NR7 narrowest range in 7 days"
+     ],
+     "sell_any_of": [
+      "EMA 50/100 crossed in last 3 days bearish",
+      "Positive volume index bearish"
+     ],
+     "return_on_past_data_pct": 235.5,
+     "result_pct": -15.7,
+     "spy_pct": -19.6,
+     "buys": 186
+    },
+    {
+     "quarter": "Q2-2020",
+     "chosen_on_data_through": "2020-03-31",
+     "watch_window_days": 10,
+     "buy_all_of": [
+      "Relative momentum index oversold (<30)",
+      "Volume imbalance gap (3 days) bullish",
+      "Up day / down day bullish"
+     ],
+     "sell_any_of": [
+      "EMA 50/200 crossed in last 3 days bearish"
+     ],
+     "return_on_past_data_pct": 223.9,
+     "result_pct": 22.7,
+     "spy_pct": 20.6,
+     "buys": 4
+    },
+    {
+     "quarter": "Q3-2020",
+     "chosen_on_data_through": "2020-06-30",
+     "watch_window_days": 20,
+     "buy_all_of": [
+      "SMA 20 vs 50 bullish",
+      "Ease of movement bullish",
+      "Opening gap 2%+ (3 days) bullish"
+     ],
+     "sell_any_of": [
+      "EMA 50/200 crossed in last 3 days bearish",
+      "Not up after 30 days"
+     ],
+     "return_on_past_data_pct": 315.6,
+     "result_pct": 10.5,
+     "spy_pct": 8.7,
+     "buys": 10
+    },
+    {
+     "quarter": "Q4-2020",
+     "chosen_on_data_through": "2020-09-30",
+     "watch_window_days": 45,
+     "buy_all_of": [
+      "Price vs LSMA20 bullish",
+      "Stochastic RSI oversold (<20)",
+      "Opening gap 2%+ (3 days) bullish"
+     ],
+     "sell_any_of": [
+      "EMA 50/200 crossed in last 3 days bearish",
+      "Stop-loss 8%",
+      "Not up after 15 days"
+     ],
+     "return_on_past_data_pct": 381.6,
+     "result_pct": 24.7,
+     "spy_pct": 12.4,
+     "buys": 9
+    },
+    {
+     "quarter": "Q1-2021",
+     "chosen_on_data_through": "2020-12-31",
+     "watch_window_days": 60,
+     "buy_all_of": [
+      "NR7 narrowest range in 7 days",
+      "Opening gap 2%+ (3 days) bullish"
+     ],
+     "sell_any_of": [
+      "EMA 20/200 crossed in last 3 days bearish",
+      "Not up after 30 days"
+     ],
+     "return_on_past_data_pct": 573.6,
+     "result_pct": 18.6,
+     "spy_pct": 6.2,
+     "buys": 3
+    },
+    {
+     "quarter": "Q2-2021",
+     "chosen_on_data_through": "2021-03-31",
+     "watch_window_days": 45,
+     "buy_all_of": [
+      "Stochastic RSI oversold (<20)",
+      "Volume rate of change bullish",
+      "Opening gap 2%+ (3 days) bullish"
+     ],
+     "sell_any_of": [
+      "EMA 20/200 crossed in last 3 days bearish",
+      "Stop-loss 8%",
+      "Not up after 30 days"
+     ],
+     "return_on_past_data_pct": 698.0,
+     "result_pct": 7.9,
+     "spy_pct": 8.4,
+     "buys": 6
+    },
+    {
+     "quarter": "Q3-2021",
+     "chosen_on_data_through": "2021-06-30",
+     "watch_window_days": 45,
+     "buy_all_of": [
+      "Relative vigor index bullish",
+      "NR7 narrowest range in 7 days",
+      "Opening gap 2%+ (3 days) bullish"
+     ],
+     "sell_any_of": [
+      "SMA 20/200 crossed in last 3 days bearish",
+      "Positive volume index bearish"
+     ],
+     "return_on_past_data_pct": 794.0,
+     "result_pct": -0.3,
+     "spy_pct": 0.6,
+     "buys": 37
+    },
+    {
+     "quarter": "Q4-2021",
+     "chosen_on_data_through": "2021-09-30",
+     "watch_window_days": 20,
+     "buy_all_of": [
+      "SMA 20 vs 50 bullish",
+      "RSI(14) < 45 pullback",
+      "Fisher transform oversold (<-1.5)"
+     ],
+     "sell_any_of": [
+      "EMA 20/100 crossed in last 3 days bearish"
+     ],
+     "return_on_past_data_pct": 737.6,
+     "result_pct": -4.0,
+     "spy_pct": 11.1,
+     "buys": 15
+    },
+    {
+     "quarter": "Q1-2022",
+     "chosen_on_data_through": "2021-12-31",
+     "watch_window_days": 10,
+     "buy_all_of": [
+      "Fisher transform oversold (<-1.5)",
+      "Klinger oscillator bullish",
+      "Volume imbalance gap (3 days) bullish"
+     ],
+     "sell_any_of": [
+      "SMA 20/200 crossed in last 3 days bearish"
+     ],
+     "return_on_past_data_pct": 652.6,
+     "result_pct": -15.0,
+     "spy_pct": -4.6,
+     "buys": 12
+    },
+    {
+     "quarter": "Q2-2022",
+     "chosen_on_data_through": "2022-03-31",
+     "watch_window_days": 5,
+     "buy_all_of": [
+      "Stochastic %K vs %D bullish",
+      "Coppock turning up below 0",
+      "Forecast oscillator bullish"
+     ],
+     "sell_any_of": [
+      "SMA 50/200 crossed in last 3 days bearish"
+     ],
+     "return_on_past_data_pct": 567.2,
+     "result_pct": -21.5,
+     "spy_pct": -16.1,
+     "buys": 3
+    },
+    {
+     "quarter": "Q3-2022",
+     "chosen_on_data_through": "2022-06-30",
+     "watch_window_days": 5,
+     "buy_all_of": [
+      "Stochastic %K vs %D bullish",
+      "Coppock turning up below 0"
+     ],
+     "sell_any_of": [
+      "SMA 50/200 crossed in last 3 days bearish"
+     ],
+     "return_on_past_data_pct": 436.6,
+     "result_pct": 3.3,
+     "spy_pct": -4.9,
+     "buys": 0
+    },
+    {
+     "quarter": "Q4-2022",
+     "chosen_on_data_through": "2022-09-30",
+     "watch_window_days": 5,
+     "buy_all_of": [
+      "Stochastic %K vs %D bullish",
+      "Coppock turning up below 0"
+     ],
+     "sell_any_of": [
+      "SMA 50/200 crossed in last 3 days bearish"
+     ],
+     "return_on_past_data_pct": 423.0,
+     "result_pct": 4.3,
+     "spy_pct": 7.6,
+     "buys": 4
+    },
+    {
+     "quarter": "Q1-2023",
+     "chosen_on_data_through": "2022-12-30",
+     "watch_window_days": 5,
+     "buy_all_of": [
+      "Stochastic %K vs %D bullish",
+      "Coppock turning up below 0"
+     ],
+     "sell_any_of": [
+      "SMA 50/200 crossed in last 3 days bearish"
+     ],
+     "return_on_past_data_pct": 456.6,
+     "result_pct": 4.4,
+     "spy_pct": 7.5,
+     "buys": 4
+    },
+    {
+     "quarter": "Q2-2023",
+     "chosen_on_data_through": "2023-03-31",
+     "watch_window_days": 5,
+     "buy_all_of": [
+      "Stochastic %K vs %D bullish",
+      "Coppock turning up below 0"
+     ],
+     "sell_any_of": [
+      "SMA 50/200 crossed in last 3 days bearish"
+     ],
+     "return_on_past_data_pct": 468.4,
+     "result_pct": 9.2,
+     "spy_pct": 8.7,
+     "buys": 4
+    },
+    {
+     "quarter": "Q3-2023",
+     "chosen_on_data_through": "2023-06-30",
+     "watch_window_days": 5,
+     "buy_all_of": [
+      "Forecast oscillator bullish",
+      "WaveTrend cross bullish",
+      "Discount / premium zone bullish"
+     ],
+     "sell_any_of": [
+      "SMA 50/200 crossed in last 3 days bearish"
+     ],
+     "return_on_past_data_pct": 532.2,
+     "result_pct": -7.8,
+     "spy_pct": -3.2,
+     "buys": 2
+    },
+    {
+     "quarter": "Q4-2023",
+     "chosen_on_data_through": "2023-09-29",
+     "watch_window_days": 5,
+     "buy_all_of": [
+      "Coppock turning up below 0",
+      "Qstick bullish",
+      "Discount / premium zone bullish"
+     ],
+     "sell_any_of": [
+      "EMA 50/200 crossed in last 3 days bearish"
+     ],
+     "return_on_past_data_pct": 541.3,
+     "result_pct": 18.5,
+     "spy_pct": 11.6,
+     "buys": 3
+    },
+    {
+     "quarter": "Q1-2024",
+     "chosen_on_data_through": "2023-12-29",
+     "watch_window_days": 5,
+     "buy_all_of": [
+      "Price vs LSMA20 bullish",
+      "RSI(14) < 45 pullback",
+      "Coppock turning up below 0"
+     ],
+     "sell_any_of": [
+      "EMA 50/200 crossed in last 3 days bearish"
+     ],
+     "return_on_past_data_pct": 585.4,
+     "result_pct": 9.1,
+     "spy_pct": 10.4,
+     "buys": 0
+    },
+    {
+     "quarter": "Q2-2024",
+     "chosen_on_data_through": "2024-03-28",
+     "watch_window_days": 5,
+     "buy_all_of": [
+      "Price above the insider's trade-day price"
+     ],
+     "sell_any_of": [
+      "12-1 month momentum bearish",
+      "Stop-loss 25%"
+     ],
+     "return_on_past_data_pct": 674.5,
+     "result_pct": -7.5,
+     "spy_pct": 4.4,
+     "buys": 49
+    },
+    {
+     "quarter": "Q3-2024",
+     "chosen_on_data_through": "2024-06-28",
+     "watch_window_days": 5,
+     "buy_all_of": [
+      "Bull/bear power bullish"
+     ],
+     "sell_any_of": [
+      "12-1 month momentum bearish",
+      "Stop-loss 15%",
+      "Not up after 30 days"
+     ],
+     "return_on_past_data_pct": 681.3,
+     "result_pct": 9.7,
+     "spy_pct": 5.8,
+     "buys": 27
+    },
+    {
+     "quarter": "Q4-2024",
+     "chosen_on_data_through": "2024-09-30",
+     "watch_window_days": 5,
+     "buy_all_of": [
+      "SMA 20 vs 50 bullish",
+      "WaveTrend cross bullish",
+      "Opening gap 2%+ (3 days) bullish"
+     ],
+     "sell_any_of": [
+      "SMA 50/200 crossed in last 3 days bearish"
+     ],
+     "return_on_past_data_pct": 880.3,
+     "result_pct": 8.9,
+     "spy_pct": 2.5,
+     "buys": 1
+    },
+    {
+     "quarter": "Q1-2025",
+     "chosen_on_data_through": "2024-12-31",
+     "watch_window_days": 5,
+     "buy_all_of": [
+      "SMA 20 vs 50 bullish",
+      "Opening gap 2%+ (3 days) bullish"
+     ],
+     "sell_any_of": [
+      "Price vs SMA200 bearish",
+      "EMA 20/100 crossed in last 3 days bearish"
+     ],
+     "return_on_past_data_pct": 843.6,
+     "result_pct": -9.6,
+     "spy_pct": -4.3,
+     "buys": 27
+    },
+    {
+     "quarter": "Q2-2025",
+     "chosen_on_data_through": "2025-03-31",
+     "watch_window_days": 5,
+     "buy_all_of": [
+      "SMA 20 vs 50 bullish",
+      "NR7 narrowest range in 7 days"
+     ],
+     "sell_any_of": [
+      "EMA 20/100 crossed in last 3 days bearish"
+     ],
+     "return_on_past_data_pct": 759.0,
+     "result_pct": 0.2,
+     "spy_pct": 10.8,
+     "buys": 14
+    },
+    {
+     "quarter": "Q3-2025",
+     "chosen_on_data_through": "2025-06-30",
+     "watch_window_days": 5,
+     "buy_all_of": [
+      "Not only new insiders",
+      "Schaff trend cycle oversold (<25)",
+      "Negative volume index bullish"
+     ],
+     "sell_any_of": [
+      "EMA 50/200 crossed in last 3 days bearish"
+     ],
+     "return_on_past_data_pct": 929.1,
+     "result_pct": 21.9,
+     "spy_pct": 8.1,
+     "buys": 0
+    },
+    {
+     "quarter": "Q4-2025",
+     "chosen_on_data_through": "2025-09-30",
+     "watch_window_days": 5,
+     "buy_all_of": [
+      "SMA 20 vs 50 bullish",
+      "Bull/bear power bullish",
+      "Volume imbalance gap (3 days) bullish"
+     ],
+     "sell_any_of": [
+      "SMA 50 vs 200 bearish",
+      "Keltner breakout bearish"
+     ],
+     "return_on_past_data_pct": 935.6,
+     "result_pct": 1.3,
+     "spy_pct": 2.7,
+     "buys": 15
+    },
+    {
+     "quarter": "Q1-2026",
+     "chosen_on_data_through": "2025-12-31",
+     "watch_window_days": 5,
+     "buy_all_of": [
+      "SMA 20 vs 50 bullish",
+      "WaveTrend cross bullish"
+     ],
+     "sell_any_of": [
+      "SMA 20 vs 200 bearish",
+      "Keltner breakout bearish"
+     ],
+     "return_on_past_data_pct": 1044.5,
+     "result_pct": 9.5,
+     "spy_pct": -4.4,
+     "buys": 23
+    },
+    {
+     "quarter": "Q2-2026",
+     "chosen_on_data_through": "2026-03-31",
+     "watch_window_days": 5,
+     "buy_all_of": [
+      "Not only new insiders"
+     ],
+     "sell_any_of": [
+      "SMA 50 vs 200 bearish"
+     ],
+     "return_on_past_data_pct": 1154.2,
+     "result_pct": 17.4,
+     "spy_pct": 15.1,
+     "buys": 6
+    },
+    {
+     "quarter": "Q3-2026",
+     "chosen_on_data_through": "2026-06-30",
+     "watch_window_days": 5,
+     "buy_all_of": [
+      "Price vs HMA20 bullish",
+      "Stochastic %K vs %D bullish",
+      "Coppock turning up below 0"
+     ],
+     "sell_any_of": [
+      "SMA 50/200 crossed in last 3 days bearish"
+     ],
+     "return_on_past_data_pct": 1338.0,
+     "result_pct": -14.8,
+     "spy_pct": 2.4,
+     "buys": 7
+    },
+    {
+     "quarter": "Q4-2026",
+     "chosen_on_data_through": "2026-09-30",
+     "watch_window_days": 5,
+     "buy_all_of": [
+      "SPY above / below SMA50 bullish"
+     ],
+     "sell_any_of": [
+      "Price vs SMA200 bearish",
+      "SMA 50 vs 200 bearish",
+      "Stop-loss 15%"
+     ],
+     "return_on_past_data_pct": 1025.3,
+     "result_pct": -4.2,
+     "spy_pct": -2.8,
+     "buys": 67
+    }
+   ]
+  },
+  "1 rule": {
+   "total_pct": 25.0,
+   "quarters": [
+    {
+     "quarter": "Q1-2020",
+     "chosen_on_data_through": "2019-12-31",
+     "watch_window_days": 20,
+     "buy_all_of": [
+      "EMA 5/20 crossed in last 3 days bullish"
+     ],
+     "sell_any_of": [
+      "EMA 20/100 crossed in last 3 days bearish"
+     ],
+     "return_on_past_data_pct": 206.5,
+     "result_pct": -35.7,
+     "spy_pct": -19.6,
+     "buys": 44
+    },
+    {
+     "quarter": "Q2-2020",
+     "chosen_on_data_through": "2020-03-31",
+     "watch_window_days": 10,
+     "buy_all_of": [
+      "SMA 5/10 crossed in last 3 days bullish"
+     ],
+     "sell_any_of": [
+      "Equal lows / highs held bearish"
+     ],
+     "return_on_past_data_pct": 156.4,
+     "result_pct": 35.2,
+     "spy_pct": 20.6,
+     "buys": 23
+    },
+    {
+     "quarter": "Q3-2020",
+     "chosen_on_data_through": "2020-06-30",
+     "watch_window_days": 20,
+     "buy_all_of": [
+      "Opening gap 2%+ (3 days) bullish"
+     ],
+     "sell_any_of": [
+      "Not up after 30 days"
+     ],
+     "return_on_past_data_pct": 276.3,
+     "result_pct": 3.3,
+     "spy_pct": 8.7,
+     "buys": 11
+    },
+    {
+     "quarter": "Q4-2020",
+     "chosen_on_data_through": "2020-09-30",
+     "watch_window_days": 45,
+     "buy_all_of": [
+      "Schaff trend cycle oversold (<25)"
+     ],
+     "sell_any_of": [
+      "Not up after 30 days"
+     ],
+     "return_on_past_data_pct": 237.4,
+     "result_pct": 24.2,
+     "spy_pct": 12.4,
+     "buys": 9
+    },
+    {
+     "quarter": "Q1-2021",
+     "chosen_on_data_through": "2020-12-31",
+     "watch_window_days": 60,
+     "buy_all_of": [
+      "Schaff trend cycle oversold (<25)"
+     ],
+     "sell_any_of": [
+      "12-1 month momentum bearish"
+     ],
+     "return_on_past_data_pct": 303.0,
+     "result_pct": 15.1,
+     "spy_pct": 6.2,
+     "buys": 7
+    },
+    {
+     "quarter": "Q2-2021",
+     "chosen_on_data_through": "2021-03-31",
+     "watch_window_days": 45,
+     "buy_all_of": [
+      "Opening gap 2%+ (3 days) bullish"
+     ],
+     "sell_any_of": [
+      "SMA 8/20 crossed in last 3 days bearish"
+     ],
+     "return_on_past_data_pct": 379.1,
+     "result_pct": 0.5,
+     "spy_pct": 8.4,
+     "buys": 61
+    },
+    {
+     "quarter": "Q3-2021",
+     "chosen_on_data_through": "2021-06-30",
+     "watch_window_days": 45,
+     "buy_all_of": [
+      "SMA 10/20 crossed in last 3 days bullish"
+     ],
+     "sell_any_of": [
+      "Positive volume index bearish"
+     ],
+     "return_on_past_data_pct": 484.6,
+     "result_pct": -8.6,
+     "spy_pct": 0.6,
+     "buys": 22
+    },
+    {
+     "quarter": "Q4-2021",
+     "chosen_on_data_through": "2021-09-30",
+     "watch_window_days": 20,
+     "buy_all_of": [
+      "SMA 12/26 crossed in last 3 days bullish"
+     ],
+     "sell_any_of": [
+      "Not up after 30 days"
+     ],
+     "return_on_past_data_pct": 466.9,
+     "result_pct": 0.0,
+     "spy_pct": 11.1,
+     "buys": 20
+    },
+    {
+     "quarter": "Q1-2022",
+     "chosen_on_data_through": "2021-12-31",
+     "watch_window_days": 10,
+     "buy_all_of": [
+      "Opening gap 2%+ (3 days) bullish"
+     ],
+     "sell_any_of": [
+      "Not up after 15 days"
+     ],
+     "return_on_past_data_pct": 575.8,
+     "result_pct": -15.1,
+     "spy_pct": -4.6,
+     "buys": 32
+    },
+    {
+     "quarter": "Q2-2022",
+     "chosen_on_data_through": "2022-03-31",
+     "watch_window_days": 5,
+     "buy_all_of": [
+      "Relative momentum index oversold (<30)"
+     ],
+     "sell_any_of": [
+      "EMA 20/200 crossed in last 3 days bearish"
+     ],
+     "return_on_past_data_pct": 539.4,
+     "result_pct": -12.5,
+     "spy_pct": -16.1,
+     "buys": 4
+    },
+    {
+     "quarter": "Q3-2022",
+     "chosen_on_data_through": "2022-06-30",
+     "watch_window_days": 5,
+     "buy_all_of": [
+      "Relative momentum index oversold (<30)"
+     ],
+     "sell_any_of": [
+      "EMA 20/200 crossed in last 3 days bearish"
+     ],
+     "return_on_past_data_pct": 385.2,
+     "result_pct": -7.8,
+     "spy_pct": -4.9,
+     "buys": 7
+    },
+    {
+     "quarter": "Q4-2022",
+     "chosen_on_data_through": "2022-09-30",
+     "watch_window_days": 5,
+     "buy_all_of": [
+      "Relative momentum index oversold (<30)"
+     ],
+     "sell_any_of": [
+      "EMA 20/200 crossed in last 3 days bearish"
+     ],
+     "return_on_past_data_pct": 381.7,
+     "result_pct": 13.4,
+     "spy_pct": 7.6,
+     "buys": 8
+    },
+    {
+     "quarter": "Q1-2023",
+     "chosen_on_data_through": "2022-12-30",
+     "watch_window_days": 5,
+     "buy_all_of": [
+      "Relative momentum index oversold (<30)"
+     ],
+     "sell_any_of": [
+      "EMA 20/200 crossed in last 3 days bearish"
+     ],
+     "return_on_past_data_pct": 396.7,
+     "result_pct": 2.0,
+     "spy_pct": 7.5,
+     "buys": 5
+    },
+    {
+     "quarter": "Q2-2023",
+     "chosen_on_data_through": "2023-03-31",
+     "watch_window_days": 5,
+     "buy_all_of": [
+      "Relative momentum index oversold (<30)"
+     ],
+     "sell_any_of": [
+      "EMA 20/200 crossed in last 3 days bearish"
+     ],
+     "return_on_past_data_pct": 403.8,
+     "result_pct": -2.0,
+     "spy_pct": 8.7,
+     "buys": 2
+    },
+    {
+     "quarter": "Q3-2023",
+     "chosen_on_data_through": "2023-06-30",
+     "watch_window_days": 5,
+     "buy_all_of": [
+      "Relative momentum index oversold (<30)"
+     ],
+     "sell_any_of": [
+      "EMA 20/200 crossed in last 3 days bearish"
+     ],
+     "return_on_past_data_pct": 420.1,
+     "result_pct": -8.2,
+     "spy_pct": -3.2,
+     "buys": 6
+    },
+    {
+     "quarter": "Q4-2023",
+     "chosen_on_data_through": "2023-09-29",
+     "watch_window_days": 5,
+     "buy_all_of": [
+      "Not only new insiders"
+     ],
+     "sell_any_of": [
+      "SMA 50 vs 200 bearish"
+     ],
+     "return_on_past_data_pct": 402.6,
+     "result_pct": 17.3,
+     "spy_pct": 11.6,
+     "buys": 72
+    },
+    {
+     "quarter": "Q1-2024",
+     "chosen_on_data_through": "2023-12-29",
+     "watch_window_days": 5,
+     "buy_all_of": [
+      "Fisher transform oversold (<-1.5)"
+     ],
+     "sell_any_of": [
+      "EMA 20/200 crossed in last 3 days bearish"
+     ],
+     "return_on_past_data_pct": 473.5,
+     "result_pct": 0.8,
+     "spy_pct": 10.4,
+     "buys": 3
+    },
+    {
+     "quarter": "Q2-2024",
+     "chosen_on_data_through": "2024-03-28",
+     "watch_window_days": 5,
+     "buy_all_of": [
+      "SMA4H/SMA4L gate bullish"
+     ],
+     "sell_any_of": [
+      "12-1 month momentum bearish"
+     ],
+     "return_on_past_data_pct": 632.1,
+     "result_pct": -11.0,
+     "spy_pct": 4.4,
+     "buys": 7
+    },
+    {
+     "quarter": "Q3-2024",
+     "chosen_on_data_through": "2024-06-28",
+     "watch_window_days": 5,
+     "buy_all_of": [
+      "Not only new insiders"
+     ],
+     "sell_any_of": [
+      "SMA 50 vs 200 bearish"
+     ],
+     "return_on_past_data_pct": 567.7,
+     "result_pct": 6.1,
+     "spy_pct": 5.8,
+     "buys": 17
+    },
+    {
+     "quarter": "Q4-2024",
+     "chosen_on_data_through": "2024-09-30",
+     "watch_window_days": 5,
+     "buy_all_of": [
+      "Not only new insiders"
+     ],
+     "sell_any_of": [
+      "SMA 50 vs 200 bearish"
+     ],
+     "return_on_past_data_pct": 606.8,
+     "result_pct": 22.0,
+     "spy_pct": 2.5,
+     "buys": 19
+    },
+    {
+     "quarter": "Q1-2025",
+     "chosen_on_data_through": "2024-12-31",
+     "watch_window_days": 5,
+     "buy_all_of": [
+      "Not only new insiders"
+     ],
+     "sell_any_of": [
+      "SMA 50 vs 200 bearish"
+     ],
+     "return_on_past_data_pct": 717.8,
+     "result_pct": -15.7,
+     "spy_pct": -4.3,
+     "buys": 20
+    },
+    {
+     "quarter": "Q2-2025",
+     "chosen_on_data_through": "2025-03-31",
+     "watch_window_days": 5,
+     "buy_all_of": [
+      "Not only new insiders"
+     ],
+     "sell_any_of": [
+      "SMA 50 vs 200 bearish"
+     ],
+     "return_on_past_data_pct": 643.5,
+     "result_pct": 30.1,
+     "spy_pct": 10.8,
+     "buys": 128
+    },
+    {
+     "quarter": "Q3-2025",
+     "chosen_on_data_through": "2025-06-30",
+     "watch_window_days": 5,
+     "buy_all_of": [
+      "Not only new insiders"
+     ],
+     "sell_any_of": [
+      "SMA 50 vs 200 bearish"
+     ],
+     "return_on_past_data_pct": 781.9,
+     "result_pct": 9.8,
+     "spy_pct": 8.1,
+     "buys": 4
+    },
+    {
+     "quarter": "Q4-2025",
+     "chosen_on_data_through": "2025-09-30",
+     "watch_window_days": 5,
+     "buy_all_of": [
+      "Not only new insiders"
+     ],
+     "sell_any_of": [
+      "SMA 50 vs 200 bearish"
+     ],
+     "return_on_past_data_pct": 906.8,
+     "result_pct": -2.6,
+     "spy_pct": 2.7,
+     "buys": 13
+    },
+    {
+     "quarter": "Q1-2026",
+     "chosen_on_data_through": "2025-12-31",
+     "watch_window_days": 5,
+     "buy_all_of": [
+      "Not only new insiders"
+     ],
+     "sell_any_of": [
+      "SMA 50 vs 200 bearish"
+     ],
+     "return_on_past_data_pct": 1061.7,
+     "result_pct": 14.7,
+     "spy_pct": -4.4,
+     "buys": 12
+    },
+    {
+     "quarter": "Q2-2026",
+     "chosen_on_data_through": "2026-03-31",
+     "watch_window_days": 5,
+     "buy_all_of": [
+      "Not only new insiders"
+     ],
+     "sell_any_of": [
+      "SMA 50 vs 200 bearish"
+     ],
+     "return_on_past_data_pct": 1154.2,
+     "result_pct": 24.4,
+     "spy_pct": 15.1,
+     "buys": 7
+    },
+    {
+     "quarter": "Q3-2026",
+     "chosen_on_data_through": "2026-06-30",
+     "watch_window_days": 5,
+     "buy_all_of": [
+      "Not only new insiders"
+     ],
+     "sell_any_of": [
+      "SMA 50 vs 200 bearish"
+     ],
+     "return_on_past_data_pct": 1430.4,
+     "result_pct": -29.0,
+     "spy_pct": 2.4,
+     "buys": 24
+    },
+    {
+     "quarter": "Q4-2026",
+     "chosen_on_data_through": "2026-09-30",
+     "watch_window_days": 5,
+     "buy_all_of": [
+      "Not only new insiders"
+     ],
+     "sell_any_of": [
+      "SMA 50 vs 200 bearish"
+     ],
+     "return_on_past_data_pct": 1130.6,
+     "result_pct": -8.2,
+     "spy_pct": -2.8,
+     "buys": 35
+    }
+   ]
+  },
+  "2 rules": {
+   "total_pct": 60.3,
+   "quarters": [
+    {
+     "quarter": "Q1-2020",
+     "chosen_on_data_through": "2019-12-31",
+     "watch_window_days": 20,
+     "buy_all_of": [
+      "Forecast oscillator bullish",
+      "NR7 narrowest range in 7 days"
+     ],
+     "sell_any_of": [
+      "EMA 20/200 crossed in last 3 days bearish",
+      "Positive volume index bearish"
+     ],
+     "return_on_past_data_pct": 229.2,
+     "result_pct": -24.6,
+     "spy_pct": -19.6,
+     "buys": 175
+    },
+    {
+     "quarter": "Q2-2020",
+     "chosen_on_data_through": "2020-03-31",
+     "watch_window_days": 10,
+     "buy_all_of": [
+      "Coppock turning up below 0",
+      "Relative strength vs SPY (50-day) bullish"
+     ],
+     "sell_any_of": [
+      "SMA 9/21 crossed in last 3 days bearish",
+      "SPY above / below SMA200 bearish"
+     ],
+     "return_on_past_data_pct": 157.0,
+     "result_pct": -2.3,
+     "spy_pct": 20.6,
+     "buys": 21
+    },
+    {
+     "quarter": "Q3-2020",
+     "chosen_on_data_through": "2020-06-30",
+     "watch_window_days": 20,
+     "buy_all_of": [
+      "Swing index (accumulated 14) bullish",
+      "Opening gap 2%+ (3 days) bullish"
+     ],
+     "sell_any_of": [
+      "EMA 50/200 crossed in last 3 days bearish",
+      "Not up after 30 days"
+     ],
+     "return_on_past_data_pct": 298.9,
+     "result_pct": -2.7,
+     "spy_pct": 8.7,
+     "buys": 34
+    },
+    {
+     "quarter": "Q4-2020",
+     "chosen_on_data_through": "2020-09-30",
+     "watch_window_days": 45,
+     "buy_all_of": [
+      "Schaff trend cycle oversold (<25)",
+      "2 up / 2 down days bullish"
+     ],
+     "sell_any_of": [
+      "EMA 50/200 crossed in last 3 days bearish",
+      "Stop-loss 8%"
+     ],
+     "return_on_past_data_pct": 316.0,
+     "result_pct": 28.5,
+     "spy_pct": 12.4,
+     "buys": 9
+    },
+    {
+     "quarter": "Q1-2021",
+     "chosen_on_data_through": "2020-12-31",
+     "watch_window_days": 60,
+     "buy_all_of": [
+      "NR7 narrowest range in 7 days",
+      "Opening gap 2%+ (3 days) bullish"
+     ],
+     "sell_any_of": [
+      "EMA 20/200 crossed in last 3 days bearish",
+      "Not up after 30 days"
+     ],
+     "return_on_past_data_pct": 573.6,
+     "result_pct": 11.3,
+     "spy_pct": 6.2,
+     "buys": 1
+    },
+    {
+     "quarter": "Q2-2021",
+     "chosen_on_data_through": "2021-03-31",
+     "watch_window_days": 45,
+     "buy_all_of": [
+      "Positive volume index bullish",
+      "Opening gap 2%+ (3 days) bullish"
+     ],
+     "sell_any_of": [
+      "SMA 8/20 crossed in last 3 days bearish",
+      "Equal lows / highs held bearish"
+     ],
+     "return_on_past_data_pct": 528.2,
+     "result_pct": 5.6,
+     "spy_pct": 8.4,
+     "buys": 69
+    },
+    {
+     "quarter": "Q3-2021",
+     "chosen_on_data_through": "2021-06-30",
+     "watch_window_days": 45,
+     "buy_all_of": [
+      "Coppock turning up below 0",
+      "Relative strength vs SPY (50-day) bullish"
+     ],
+     "sell_any_of": [
+      "SMA 20/200 crossed in last 3 days bearish",
+      "Positive volume index bearish"
+     ],
+     "return_on_past_data_pct": 579.6,
+     "result_pct": -10.4,
+     "spy_pct": 0.6,
+     "buys": 31
+    },
+    {
+     "quarter": "Q4-2021",
+     "chosen_on_data_through": "2021-09-30",
+     "watch_window_days": 20,
+     "buy_all_of": [
+      "Coppock turning up below 0",
+      "Relative strength vs SPY (50-day) bullish"
+     ],
+     "sell_any_of": [
+      "SMA 50/200 crossed in last 3 days bearish",
+      "Positive volume index bearish"
+     ],
+     "return_on_past_data_pct": 565.1,
+     "result_pct": -2.7,
+     "spy_pct": 11.1,
+     "buys": 22
+    },
+    {
+     "quarter": "Q1-2022",
+     "chosen_on_data_through": "2021-12-31",
+     "watch_window_days": 10,
+     "buy_all_of": [
+      "Price vs LSMA20 bullish",
+      "Ease of movement bullish"
+     ],
+     "sell_any_of": [
+      "Price vs SMA200 bearish",
+      "EMA 50/100 crossed in last 3 days bearish"
+     ],
+     "return_on_past_data_pct": 541.3,
+     "result_pct": -4.0,
+     "spy_pct": -4.6,
+     "buys": 63
+    },
+    {
+     "quarter": "Q2-2022",
+     "chosen_on_data_through": "2022-03-31",
+     "watch_window_days": 5,
+     "buy_all_of": [
+      "Coppock turning up below 0",
+      "Discount / premium zone bullish"
+     ],
+     "sell_any_of": [
+      "EMA 50/200 crossed in last 3 days bearish",
+      "Stop-loss 25%"
+     ],
+     "return_on_past_data_pct": 516.0,
+     "result_pct": -23.5,
+     "spy_pct": -16.1,
+     "buys": 12
+    },
+    {
+     "quarter": "Q3-2022",
+     "chosen_on_data_through": "2022-06-30",
+     "watch_window_days": 5,
+     "buy_all_of": [
+      "Schaff trend cycle oversold (<25)",
+      "SPY above / below SMA50 bullish"
+     ],
+     "sell_any_of": [
+      "Price vs SMA200 bearish",
+      "Stop-loss 25%"
+     ],
+     "return_on_past_data_pct": 391.4,
+     "result_pct": -5.9,
+     "spy_pct": -4.9,
+     "buys": 60
+    },
+    {
+     "quarter": "Q4-2022",
+     "chosen_on_data_through": "2022-09-30",
+     "watch_window_days": 5,
+     "buy_all_of": [
+      "Schaff trend cycle oversold (<25)",
+      "SPY above / below SMA50 bullish"
+     ],
+     "sell_any_of": [
+      "Price vs SMA200 bearish",
+      "Stop-loss 25%"
+     ],
+     "return_on_past_data_pct": 362.1,
+     "result_pct": 13.5,
+     "spy_pct": 7.6,
+     "buys": 60
+    },
+    {
+     "quarter": "Q1-2023",
+     "chosen_on_data_through": "2022-12-30",
+     "watch_window_days": 5,
+     "buy_all_of": [
+      "Not only new insiders",
+      "Schaff trend cycle oversold (<25)"
+     ],
+     "sell_any_of": [
+      "Price vs SMA200 bearish",
+      "EMA 20/100 crossed in last 3 days bearish"
+     ],
+     "return_on_past_data_pct": 416.9,
+     "result_pct": 3.9,
+     "spy_pct": 7.5,
+     "buys": 60
+    },
+    {
+     "quarter": "Q2-2023",
+     "chosen_on_data_through": "2023-03-31",
+     "watch_window_days": 5,
+     "buy_all_of": [
+      "Not only new insiders",
+      "Schaff trend cycle oversold (<25)"
+     ],
+     "sell_any_of": [
+      "Price vs SMA200 bearish",
+      "EMA 20/100 crossed in last 3 days bearish"
+     ],
+     "return_on_past_data_pct": 465.3,
+     "result_pct": -3.8,
+     "spy_pct": 8.7,
+     "buys": 61
+    },
+    {
+     "quarter": "Q3-2023",
+     "chosen_on_data_through": "2023-06-30",
+     "watch_window_days": 5,
+     "buy_all_of": [
+      "SMA 20 vs 50 bullish",
+      "WaveTrend cross bullish"
+     ],
+     "sell_any_of": [
+      "SMA 20 vs 200 bearish",
+      "Keltner breakout bearish"
+     ],
+     "return_on_past_data_pct": 449.2,
+     "result_pct": 2.2,
+     "spy_pct": -3.2,
+     "buys": 19
+    },
+    {
+     "quarter": "Q4-2023",
+     "chosen_on_data_through": "2023-09-29",
+     "watch_window_days": 5,
+     "buy_all_of": [
+      "SMA 20 vs 50 bullish",
+      "WaveTrend cross bullish"
+     ],
+     "sell_any_of": [
+      "SMA 20 vs 200 bearish",
+      "Keltner breakout bearish"
+     ],
+     "return_on_past_data_pct": 422.3,
+     "result_pct": 14.9,
+     "spy_pct": 11.6,
+     "buys": 23
+    },
+    {
+     "quarter": "Q1-2024",
+     "chosen_on_data_through": "2023-12-29",
+     "watch_window_days": 5,
+     "buy_all_of": [
+      "SMA 20 vs 50 bullish",
+      "WaveTrend cross bullish"
+     ],
+     "sell_any_of": [
+      "SMA 20 vs 200 bearish",
+      "Keltner breakout bearish"
+     ],
+     "return_on_past_data_pct": 479.5,
+     "result_pct": 14.2,
+     "spy_pct": 10.4,
+     "buys": 5
+    },
+    {
+     "quarter": "Q2-2024",
+     "chosen_on_data_through": "2024-03-28",
+     "watch_window_days": 5,
+     "buy_all_of": [
+      "Forecast oscillator bullish",
+      "Opening gap 2%+ (3 days) bullish"
+     ],
+     "sell_any_of": [
+      "Price vs SMA200 bearish",
+      "EMA 20/100 crossed in last 3 days bearish"
+     ],
+     "return_on_past_data_pct": 675.4,
+     "result_pct": 10.5,
+     "spy_pct": 4.4,
+     "buys": 23
+    },
+    {
+     "quarter": "Q3-2024",
+     "chosen_on_data_through": "2024-06-28",
+     "watch_window_days": 5,
+     "buy_all_of": [
+      "SMA 20 vs 50 bullish",
+      "Opening gap 2%+ (3 days) bullish"
+     ],
+     "sell_any_of": [
+      "12-1 month momentum bearish",
+      "Stop-loss 15%"
+     ],
+     "return_on_past_data_pct": 611.2,
+     "result_pct": 17.9,
+     "spy_pct": 5.8,
+     "buys": 11
+    },
+    {
+     "quarter": "Q4-2024",
+     "chosen_on_data_through": "2024-09-30",
+     "watch_window_days": 5,
+     "buy_all_of": [
+      "SMA 20 vs 50 bullish",
+      "WaveTrend cross bullish"
+     ],
+     "sell_any_of": [
+      "SMA 20 vs 200 bearish",
+      "Keltner breakout bearish"
+     ],
+     "return_on_past_data_pct": 668.8,
+     "result_pct": 5.8,
+     "spy_pct": 2.5,
+     "buys": 27
+    },
+    {
+     "quarter": "Q1-2025",
+     "chosen_on_data_through": "2024-12-31",
+     "watch_window_days": 5,
+     "buy_all_of": [
+      "SMA 20 vs 50 bullish",
+      "Opening gap 2%+ (3 days) bullish"
+     ],
+     "sell_any_of": [
+      "Price vs SMA200 bearish",
+      "EMA 20/100 crossed in last 3 days bearish"
+     ],
+     "return_on_past_data_pct": 843.6,
+     "result_pct": -16.5,
+     "spy_pct": -4.3,
+     "buys": 25
+    },
+    {
+     "quarter": "Q2-2025",
+     "chosen_on_data_through": "2025-03-31",
+     "watch_window_days": 5,
+     "buy_all_of": [
+      "SMA 20 vs 50 bullish",
+      "Bull/bear power bullish"
+     ],
+     "sell_any_of": [
+      "Price vs SMA200 bearish",
+      "SMA 50/200 crossed in last 3 days bearish"
+     ],
+     "return_on_past_data_pct": 641.9,
+     "result_pct": 13.2,
+     "spy_pct": 10.8,
+     "buys": 33
+    },
+    {
+     "quarter": "Q3-2025",
+     "chosen_on_data_through": "2025-06-30",
+     "watch_window_days": 5,
+     "buy_all_of": [
+      "SMA 20 vs 50 bullish",
+      "Volume imbalance gap (3 days) bullish"
+     ],
+     "sell_any_of": [
+      "SMA 50 vs 200 bearish",
+      "Keltner breakout bearish"
+     ],
+     "return_on_past_data_pct": 705.4,
+     "result_pct": 18.5,
+     "spy_pct": 8.1,
+     "buys": 30
+    },
+    {
+     "quarter": "Q4-2025",
+     "chosen_on_data_through": "2025-09-30",
+     "watch_window_days": 5,
+     "buy_all_of": [
+      "Schaff trend cycle oversold (<25)",
+      "SPY above / below SMA50 bullish"
+     ],
+     "sell_any_of": [
+      "SMA 20 vs 200 bearish",
+      "Not up after 15 days"
+     ],
+     "return_on_past_data_pct": 799.5,
+     "result_pct": 0.3,
+     "spy_pct": 2.7,
+     "buys": 37
+    },
+    {
+     "quarter": "Q1-2026",
+     "chosen_on_data_through": "2025-12-31",
+     "watch_window_days": 5,
+     "buy_all_of": [
+      "SMA 20 vs 50 bullish",
+      "WaveTrend cross bullish"
+     ],
+     "sell_any_of": [
+      "SMA 20 vs 200 bearish",
+      "Keltner breakout bearish"
+     ],
+     "return_on_past_data_pct": 1044.5,
+     "result_pct": 0.2,
+     "spy_pct": -4.4,
+     "buys": 19
+    },
+    {
+     "quarter": "Q2-2026",
+     "chosen_on_data_through": "2026-03-31",
+     "watch_window_days": 5,
+     "buy_all_of": [
+      "SMA 20 vs 50 bullish",
+      "WaveTrend cross bullish"
+     ],
+     "sell_any_of": [
+      "SMA 20 vs 200 bearish",
+      "Keltner breakout bearish"
+     ],
+     "return_on_past_data_pct": 1140.2,
+     "result_pct": 12.7,
+     "spy_pct": 15.1,
+     "buys": 17
+    },
+    {
+     "quarter": "Q3-2026",
+     "chosen_on_data_through": "2026-06-30",
+     "watch_window_days": 5,
+     "buy_all_of": [
+      "SMA 20 vs 50 bullish",
+      "WaveTrend cross bullish"
+     ],
+     "sell_any_of": [
+      "SMA 20 vs 200 bearish",
+      "Keltner breakout bearish"
+     ],
+     "return_on_past_data_pct": 1242.9,
+     "result_pct": -11.9,
+     "spy_pct": 2.4,
+     "buys": 17
+    },
+    {
+     "quarter": "Q4-2026",
+     "chosen_on_data_through": "2026-09-30",
+     "watch_window_days": 5,
+     "buy_all_of": [
+      "Not only new insiders",
+      "Opening gap 2%+ (3 days) bullish"
+     ],
+     "sell_any_of": [
+      "SMA 20 vs 200 bearish",
+      "Stop-loss 15%"
+     ],
+     "return_on_past_data_pct": 933.8,
+     "result_pct": 4.6,
+     "spy_pct": -2.8,
+     "buys": 56
+    }
+   ]
+  },
+  "3 rules": {
+   "total_pct": 25.2,
+   "quarters": [
+    {
+     "quarter": "Q1-2020",
+     "chosen_on_data_through": "2019-12-31",
+     "watch_window_days": 20,
+     "buy_all_of": [
+      "SMA 20 vs 50 bullish",
+      "Williams accumulation/distribution bullish",
+      "Opening gap 2%+ (3 days) bullish"
+     ],
+     "sell_any_of": [
+      "SMA 50/200 crossed in last 3 days bearish",
+      "Stop-loss 8%",
+      "Not up after 30 days"
+     ],
+     "return_on_past_data_pct": 232.2,
+     "result_pct": -9.9,
+     "spy_pct": -19.6,
+     "buys": 21
+    },
+    {
+     "quarter": "Q2-2020",
+     "chosen_on_data_through": "2020-03-31",
+     "watch_window_days": 10,
+     "buy_all_of": [
+      "Price vs TEMA20 bullish",
+      "Stochastic %K vs %D bullish",
+      "Volume 1.5x+ on an up / down day bullish"
+     ],
+     "sell_any_of": [
+      "EMA 50/200 crossed in last 3 days bearish",
+      "12-1 month momentum bearish",
+      "Stop-loss 15%"
+     ],
+     "return_on_past_data_pct": 152.9,
+     "result_pct": 3.4,
+     "spy_pct": 20.6,
+     "buys": 50
+    },
+    {
+     "quarter": "Q3-2020",
+     "chosen_on_data_through": "2020-06-30",
+     "watch_window_days": 20,
+     "buy_all_of": [
+      "SMA 20 vs 50 bullish",
+      "10-day rate of change bullish",
+      "Opening gap 2%+ (3 days) bullish"
+     ],
+     "sell_any_of": [
+      "EMA 50/200 crossed in last 3 days bearish",
+      "Stop-loss 15%",
+      "Not up after 30 days"
+     ],
+     "return_on_past_data_pct": 336.1,
+     "result_pct": -0.8,
+     "spy_pct": 8.7,
+     "buys": 35
+    },
+    {
+     "quarter": "Q4-2020",
+     "chosen_on_data_through": "2020-09-30",
+     "watch_window_days": 45,
+     "buy_all_of": [
+      "Price vs LSMA20 bullish",
+      "Stochastic RSI oversold (<20)",
+      "Opening gap 2%+ (3 days) bullish"
+     ],
+     "sell_any_of": [
+      "EMA 50/200 crossed in last 3 days bearish",
+      "Stop-loss 8%",
+      "Not up after 15 days"
+     ],
+     "return_on_past_data_pct": 381.6,
+     "result_pct": 46.2,
+     "spy_pct": 12.4,
+     "buys": 11
+    },
+    {
+     "quarter": "Q1-2021",
+     "chosen_on_data_through": "2020-12-31",
+     "watch_window_days": 60,
+     "buy_all_of": [
+      "CEO/CFO/chair-level buyer",
+      "WaveTrend cross bullish",
+      "Opening gap 2%+ (3 days) bullish"
+     ],
+     "sell_any_of": [
+      "SMA 20/200 crossed in last 3 days bearish",
+      "Positive volume index bearish",
+      "Stop-loss 15%"
+     ],
+     "return_on_past_data_pct": 409.0,
+     "result_pct": 7.6,
+     "spy_pct": 6.2,
+     "buys": 18
+    },
+    {
+     "quarter": "Q2-2021",
+     "chosen_on_data_through": "2021-03-31",
+     "watch_window_days": 45,
+     "buy_all_of": [
+      "Stochastic RSI oversold (<20)",
+      "Volume rate of change bullish",
+      "Opening gap 2%+ (3 days) bullish"
+     ],
+     "sell_any_of": [
+      "EMA 20/200 crossed in last 3 days bearish",
+      "Stop-loss 8%",
+      "Not up after 30 days"
+     ],
+     "return_on_past_data_pct": 698.0,
+     "result_pct": 12.9,
+     "spy_pct": 8.4,
+     "buys": 11
+    },
+    {
+     "quarter": "Q3-2021",
+     "chosen_on_data_through": "2021-06-30",
+     "watch_window_days": 45,
+     "buy_all_of": [
+      "Stochastic RSI oversold (<20)",
+      "Volume rate of change bullish",
+      "Opening gap 2%+ (3 days) bullish"
+     ],
+     "sell_any_of": [
+      "EMA 20/200 crossed in last 3 days bearish",
+      "Stop-loss 8%",
+      "Not up after 30 days"
+     ],
+     "return_on_past_data_pct": 787.3,
+     "result_pct": -8.8,
+     "spy_pct": 0.6,
+     "buys": 17
+    },
+    {
+     "quarter": "Q4-2021",
+     "chosen_on_data_through": "2021-09-30",
+     "watch_window_days": 20,
+     "buy_all_of": [
+      "SMA 20 vs 50 bullish",
+      "10-day rate of change bullish",
+      "Opening gap 2%+ (3 days) bullish"
+     ],
+     "sell_any_of": [
+      "EMA 20/200 crossed in last 3 days bearish",
+      "Stop-loss 15%",
+      "Not up after 30 days"
+     ],
+     "return_on_past_data_pct": 701.1,
+     "result_pct": 12.7,
+     "spy_pct": 11.1,
+     "buys": 15
+    },
+    {
+     "quarter": "Q1-2022",
+     "chosen_on_data_through": "2021-12-31",
+     "watch_window_days": 10,
+     "buy_all_of": [
+      "Price vs LSMA20 bullish",
+      "Ease of movement bullish",
+      "Volume rate of change bullish"
+     ],
+     "sell_any_of": [
+      "Price vs SMA200 bearish",
+      "EMA 50/100 crossed in last 3 days bearish",
+      "Stop-loss 15%"
+     ],
+     "return_on_past_data_pct": 594.7,
+     "result_pct": -6.2,
+     "spy_pct": -4.6,
+     "buys": 58
+    },
+    {
+     "quarter": "Q2-2022",
+     "chosen_on_data_through": "2022-03-31",
+     "watch_window_days": 5,
+     "buy_all_of": [
+      "SMA 20 vs 50 bullish",
+      "Relative volatility index bullish",
+      "NR7 narrowest range in 7 days"
+     ],
+     "sell_any_of": [
+      "Price vs SMA200 bearish",
+      "EMA 20/100 crossed in last 3 days bearish",
+      "Stop-loss 25%"
+     ],
+     "return_on_past_data_pct": 391.4,
+     "result_pct": -14.1,
+     "spy_pct": -16.1,
+     "buys": 11
+    },
+    {
+     "quarter": "Q3-2022",
+     "chosen_on_data_through": "2022-06-30",
+     "watch_window_days": 5,
+     "buy_all_of": [
+      "SMA 20 vs 50 bullish",
+      "Relative volatility index bullish",
+      "NR7 narrowest range in 7 days"
+     ],
+     "sell_any_of": [
+      "Price vs SMA200 bearish",
+      "EMA 20/100 crossed in last 3 days bearish",
+      "Stop-loss 25%"
+     ],
+     "return_on_past_data_pct": 391.7,
+     "result_pct": -7.3,
+     "spy_pct": -4.9,
+     "buys": 34
+    },
+    {
+     "quarter": "Q4-2022",
+     "chosen_on_data_through": "2022-09-30",
+     "watch_window_days": 5,
+     "buy_all_of": [
+      "SMA 20 vs 50 bullish",
+      "Relative volatility index bullish",
+      "NR7 narrowest range in 7 days"
+     ],
+     "sell_any_of": [
+      "Price vs SMA200 bearish",
+      "EMA 20/100 crossed in last 3 days bearish",
+      "Stop-loss 25%"
+     ],
+     "return_on_past_data_pct": 361.5,
+     "result_pct": 1.3,
+     "spy_pct": 7.6,
+     "buys": 21
+    },
+    {
+     "quarter": "Q1-2023",
+     "chosen_on_data_through": "2022-12-30",
+     "watch_window_days": 5,
+     "buy_all_of": [
+      "SMA 20 vs 50 bullish",
+      "Relative volatility index bullish",
+      "NR7 narrowest range in 7 days"
+     ],
+     "sell_any_of": [
+      "Price vs SMA200 bearish",
+      "EMA 20/100 crossed in last 3 days bearish",
+      "Stop-loss 25%"
+     ],
+     "return_on_past_data_pct": 370.8,
+     "result_pct": 0.8,
+     "spy_pct": 7.5,
+     "buys": 17
+    },
+    {
+     "quarter": "Q2-2023",
+     "chosen_on_data_through": "2023-03-31",
+     "watch_window_days": 5,
+     "buy_all_of": [
+      "Not only new insiders",
+      "Schaff trend cycle oversold (<25)",
+      "Discount / premium zone bullish"
+     ],
+     "sell_any_of": [
+      "EMA 20/200 crossed in last 3 days bearish",
+      "Stop-loss 8%",
+      "Not up after 30 days"
+     ],
+     "return_on_past_data_pct": 381.9,
+     "result_pct": 2.5,
+     "spy_pct": 8.7,
+     "buys": 30
+    },
+    {
+     "quarter": "Q3-2023",
+     "chosen_on_data_through": "2023-06-30",
+     "watch_window_days": 5,
+     "buy_all_of": [
+      "SMA 20 vs 50 bullish",
+      "Qstick bullish",
+      "Up day / down day bullish"
+     ],
+     "sell_any_of": [
+      "SMA 50 vs 200 bearish",
+      "Keltner breakout bearish",
+      "Stop-loss 15%"
+     ],
+     "return_on_past_data_pct": 402.4,
+     "result_pct": -5.1,
+     "spy_pct": -3.2,
+     "buys": 33
+    },
+    {
+     "quarter": "Q4-2023",
+     "chosen_on_data_through": "2023-09-29",
+     "watch_window_days": 5,
+     "buy_all_of": [
+      "SMA 20 vs 50 bullish",
+      "Relative volatility index bullish",
+      "NR7 narrowest range in 7 days"
+     ],
+     "sell_any_of": [
+      "Price vs SMA200 bearish",
+      "EMA 20/100 crossed in last 3 days bearish",
+      "Stop-loss 25%"
+     ],
+     "return_on_past_data_pct": 374.2,
+     "result_pct": -2.2,
+     "spy_pct": 11.6,
+     "buys": 14
+    },
+    {
+     "quarter": "Q1-2024",
+     "chosen_on_data_through": "2023-12-29",
+     "watch_window_days": 5,
+     "buy_all_of": [
+      "Price above the insider's trade-day price",
+      "Opening gap 2%+ (3 days) bullish",
+      "Up day / down day bullish"
+     ],
+     "sell_any_of": [
+      "SMA 50/200 crossed in last 3 days bearish",
+      "12-1 month momentum bearish",
+      "Stop-loss 25%"
+     ],
+     "return_on_past_data_pct": 436.6,
+     "result_pct": 6.4,
+     "spy_pct": 10.4,
+     "buys": 28
+    },
+    {
+     "quarter": "Q2-2024",
+     "chosen_on_data_through": "2024-03-28",
+     "watch_window_days": 5,
+     "buy_all_of": [
+      "Stochastic %K vs %D bullish",
+      "Weekly pivot point bullish",
+      "SPY above / below SMA50 bullish"
+     ],
+     "sell_any_of": [
+      "EMA 50/200 crossed in last 3 days bearish",
+      "12-1 month momentum bearish",
+      "Stop-loss 25%"
+     ],
+     "return_on_past_data_pct": 786.0,
+     "result_pct": -9.8,
+     "spy_pct": 4.4,
+     "buys": 16
+    },
+    {
+     "quarter": "Q3-2024",
+     "chosen_on_data_through": "2024-06-28",
+     "watch_window_days": 5,
+     "buy_all_of": [
+      "Stochastic %K vs %D bullish",
+      "Weekly pivot point bullish",
+      "SPY above / below SMA50 bullish"
+     ],
+     "sell_any_of": [
+      "EMA 50/200 crossed in last 3 days bearish",
+      "12-1 month momentum bearish",
+      "Stop-loss 25%"
+     ],
+     "return_on_past_data_pct": 750.2,
+     "result_pct": 0.5,
+     "spy_pct": 5.8,
+     "buys": 13
+    },
+    {
+     "quarter": "Q4-2024",
+     "chosen_on_data_through": "2024-09-30",
+     "watch_window_days": 5,
+     "buy_all_of": [
+      "Price vs TEMA20 bullish",
+      "SMA 20 vs 50 bullish",
+      "Opening gap 2%+ (3 days) bullish"
+     ],
+     "sell_any_of": [
+      "EMA 50/200 crossed in last 3 days bearish",
+      "12-1 month momentum bearish",
+      "Stop-loss 15%"
+     ],
+     "return_on_past_data_pct": 640.6,
+     "result_pct": 8.3,
+     "spy_pct": 2.5,
+     "buys": 15
+    },
+    {
+     "quarter": "Q1-2025",
+     "chosen_on_data_through": "2024-12-31",
+     "watch_window_days": 5,
+     "buy_all_of": [
+      "SMA 20 vs 50 bullish",
+      "Bull/bear power bullish",
+      "Volume imbalance gap (3 days) bullish"
+     ],
+     "sell_any_of": [
+      "SMA 50 vs 200 bearish",
+      "Keltner breakout bearish",
+      "Stop-loss 25%"
+     ],
+     "return_on_past_data_pct": 806.2,
+     "result_pct": -5.0,
+     "spy_pct": -4.3,
+     "buys": 27
+    },
+    {
+     "quarter": "Q2-2025",
+     "chosen_on_data_through": "2025-03-31",
+     "watch_window_days": 5,
+     "buy_all_of": [
+      "SMA 20 vs 50 bullish",
+      "Bull/bear power bullish",
+      "Volume imbalance gap (3 days) bullish"
+     ],
+     "sell_any_of": [
+      "EMA 50/200 crossed in last 3 days bearish",
+      "12-1 month momentum bearish",
+      "Stop-loss 15%"
+     ],
+     "return_on_past_data_pct": 687.0,
+     "result_pct": 11.3,
+     "spy_pct": 10.8,
+     "buys": 34
+    },
+    {
+     "quarter": "Q3-2025",
+     "chosen_on_data_through": "2025-06-30",
+     "watch_window_days": 5,
+     "buy_all_of": [
+      "SMA 20 vs 50 bullish",
+      "Bull/bear power bullish",
+      "Volume imbalance gap (3 days) bullish"
+     ],
+     "sell_any_of": [
+      "EMA 50/200 crossed in last 3 days bearish",
+      "12-1 month momentum bearish",
+      "Stop-loss 15%"
+     ],
+     "return_on_past_data_pct": 773.0,
+     "result_pct": -1.3,
+     "spy_pct": 8.1,
+     "buys": 27
+    },
+    {
+     "quarter": "Q4-2025",
+     "chosen_on_data_through": "2025-09-30",
+     "watch_window_days": 5,
+     "buy_all_of": [
+      "SMA 20 vs 50 bullish",
+      "Bull/bear power bullish",
+      "Up day / down day bullish"
+     ],
+     "sell_any_of": [
+      "SMA 50 vs 200 bearish",
+      "Keltner breakout bearish",
+      "Stop-loss 15%"
+     ],
+     "return_on_past_data_pct": 858.1,
+     "result_pct": 4.1,
+     "spy_pct": 2.7,
+     "buys": 13
+    },
+    {
+     "quarter": "Q1-2026",
+     "chosen_on_data_through": "2025-12-31",
+     "watch_window_days": 5,
+     "buy_all_of": [
+      "Stochastic %K vs %D bullish",
+      "Weekly pivot point bullish",
+      "SPY above / below SMA50 bullish"
+     ],
+     "sell_any_of": [
+      "EMA 50/200 crossed in last 3 days bearish",
+      "12-1 month momentum bearish",
+      "Stop-loss 15%"
+     ],
+     "return_on_past_data_pct": 973.1,
+     "result_pct": -4.2,
+     "spy_pct": -4.4,
+     "buys": 8
+    },
+    {
+     "quarter": "Q2-2026",
+     "chosen_on_data_through": "2026-03-31",
+     "watch_window_days": 5,
+     "buy_all_of": [
+      "Price above the insider's trade-day price",
+      "SMA 20 vs 50 bullish",
+      "Bull/bear power bullish"
+     ],
+     "sell_any_of": [
+      "SMA 50 vs 200 bearish",
+      "Keltner breakout bearish",
+      "Stop-loss 15%"
+     ],
+     "return_on_past_data_pct": 977.3,
+     "result_pct": 14.2,
+     "spy_pct": 15.1,
+     "buys": 28
+    },
+    {
+     "quarter": "Q3-2026",
+     "chosen_on_data_through": "2026-06-30",
+     "watch_window_days": 5,
+     "buy_all_of": [
+      "Price above the insider's trade-day price",
+      "SMA 20 vs 50 bullish",
+      "Bull/bear power bullish"
+     ],
+     "sell_any_of": [
+      "SMA 50 vs 200 bearish",
+      "Keltner breakout bearish",
+      "Stop-loss 15%"
+     ],
+     "return_on_past_data_pct": 1152.4,
+     "result_pct": -11.3,
+     "spy_pct": 2.4,
+     "buys": 15
+    },
+    {
+     "quarter": "Q4-2026",
+     "chosen_on_data_through": "2026-09-30",
+     "watch_window_days": 5,
+     "buy_all_of": [
+      "Stochastic %K vs %D bullish",
+      "Weekly pivot point bullish",
+      "SPY above / below SMA50 bullish"
+     ],
+     "sell_any_of": [
+      "EMA 50/200 crossed in last 3 days bearish",
+      "12-1 month momentum bearish",
+      "Stop-loss 15%"
+     ],
+     "return_on_past_data_pct": 975.5,
+     "result_pct": -7.2,
+     "spy_pct": -2.8,
+     "buys": 33
+    }
+   ]
+  },
+  "up to 3 rules, chosen on the last 2 years only": {
+   "total_pct": 33.8,
+   "quarters": [
+    {
+     "quarter": "Q1-2020",
+     "chosen_on_data_through": "2019-12-31",
+     "watch_window_days": 20,
+     "buy_all_of": [
+      "Relative vigor index bullish",
+      "Forecast oscillator bullish",
+      "NR7 narrowest range in 7 days"
+     ],
+     "sell_any_of": [
+      "EMA 50/100 crossed in last 3 days bearish",
+      "Positive volume index bearish"
+     ],
+     "return_on_past_data_pct": 235.5,
+     "result_pct": -15.7,
+     "spy_pct": -19.6,
+     "buys": 186
+    },
+    {
+     "quarter": "Q2-2020",
+     "chosen_on_data_through": "2020-03-31",
+     "watch_window_days": 10,
+     "buy_all_of": [
+      "SPY above / below SMA50 bullish"
+     ],
+     "sell_any_of": [
+      "Positive volume index bearish",
+      "In a fair value gap bearish",
+      "Equal lows / highs held bearish"
+     ],
+     "return_on_past_data_pct": 65.7,
+     "result_pct": 9.4,
+     "spy_pct": 20.6,
+     "buys": 168
+    },
+    {
+     "quarter": "Q3-2020",
+     "chosen_on_data_through": "2020-06-30",
+     "watch_window_days": 20,
+     "buy_all_of": [
+      "SMA 3 vs 10 bullish",
+      "Positive volume index bullish",
+      "Opening gap 2%+ (3 days) bullish"
+     ],
+     "sell_any_of": [
+      "MACD histogram bearish",
+      "ATR falling / rising bearish",
+      "Discount / premium zone bearish"
+     ],
+     "return_on_past_data_pct": 120.4,
+     "result_pct": 0.6,
+     "spy_pct": 8.7,
+     "buys": 99
+    },
+    {
+     "quarter": "Q4-2020",
+     "chosen_on_data_through": "2020-09-30",
+     "watch_window_days": 45,
+     "buy_all_of": [
+      "Price vs McGinley bullish",
+      "Opening gap 2%+ (3 days) bullish"
+     ],
+     "sell_any_of": [
+      "SMA 5/20 crossed in last 3 days bearish",
+      "WaveTrend overbought (>60)",
+      "Mass index bulge bearish"
+     ],
+     "return_on_past_data_pct": 158.6,
+     "result_pct": 33.9,
+     "spy_pct": 12.4,
+     "buys": 133
+    },
+    {
+     "quarter": "Q1-2021",
+     "chosen_on_data_through": "2020-12-31",
+     "watch_window_days": 60,
+     "buy_all_of": [
+      "Price vs McGinley bullish",
+      "Opening gap 2%+ (3 days) bullish"
+     ],
+     "sell_any_of": [
+      "SMA 8/20 crossed in last 3 days bearish",
+      "RSI(14) overbought (>70)",
+      "In an order block bearish"
+     ],
+     "return_on_past_data_pct": 303.7,
+     "result_pct": 6.9,
+     "spy_pct": 6.2,
+     "buys": 167
+    },
+    {
+     "quarter": "Q2-2021",
+     "chosen_on_data_through": "2021-03-31",
+     "watch_window_days": 45,
+     "buy_all_of": [
+      "3 down days in a row"
+     ],
+     "sell_any_of": [
+      "Relative momentum index overbought (>75)",
+      "ATR falling / rising bearish"
+     ],
+     "return_on_past_data_pct": 211.3,
+     "result_pct": 2.7,
+     "spy_pct": 8.4,
+     "buys": 33
+    },
+    {
+     "quarter": "Q3-2021",
+     "chosen_on_data_through": "2021-06-30",
+     "watch_window_days": 45,
+     "buy_all_of": [
+      "RSI(2) oversold (<10)",
+      "Rank correlation index oversold (<-80)",
+      "Liquidity sweep (3 days) bullish"
+     ],
+     "sell_any_of": [
+      "EMA 50/100 crossed in last 3 days bearish"
+     ],
+     "return_on_past_data_pct": 375.0,
+     "result_pct": -11.3,
+     "spy_pct": 0.6,
+     "buys": 10
+    },
+    {
+     "quarter": "Q4-2021",
+     "chosen_on_data_through": "2021-09-30",
+     "watch_window_days": 20,
+     "buy_all_of": [
+      "Rank correlation index oversold (<-80)",
+      "Range indicator contraction / expansion bullish"
+     ],
+     "sell_any_of": [
+      "EMA 20/200 crossed in last 3 days bearish",
+      "Not up after 15 days"
+     ],
+     "return_on_past_data_pct": 307.3,
+     "result_pct": -2.8,
+     "spy_pct": 11.1,
+     "buys": 33
+    },
+    {
+     "quarter": "Q1-2022",
+     "chosen_on_data_through": "2021-12-31",
+     "watch_window_days": 10,
+     "buy_all_of": [
+      "Price below the insider's trade-day price",
+      "SMA 10 vs 100 bullish",
+      "Opening gap 2%+ (3 days) bullish"
+     ],
+     "sell_any_of": [
+      "EMA 50 vs 100 bearish"
+     ],
+     "return_on_past_data_pct": 234.4,
+     "result_pct": -4.8,
+     "spy_pct": -4.6,
+     "buys": 6
+    },
+    {
+     "quarter": "Q2-2022",
+     "chosen_on_data_through": "2022-03-31",
+     "watch_window_days": 5,
+     "buy_all_of": [
+      "Price below the insider's trade-day price",
+      "ATR falling / rising bullish",
+      "Elder force index bullish"
+     ],
+     "sell_any_of": [
+      "SMA 50/200 crossed in last 3 days bearish",
+      "Stop-loss 25%"
+     ],
+     "return_on_past_data_pct": 244.4,
+     "result_pct": -12.3,
+     "spy_pct": -16.1,
+     "buys": 17
+    },
+    {
+     "quarter": "Q3-2022",
+     "chosen_on_data_through": "2022-06-30",
+     "watch_window_days": 5,
+     "buy_all_of": [
+      "25%+ below ~52-week high"
+     ],
+     "sell_any_of": [
+      "SMA 10/50 crossed in last 3 days bearish",
+      "120-day rate of change bearish",
+      "Ulcer index calm / stressed bearish"
+     ],
+     "return_on_past_data_pct": 164.5,
+     "result_pct": -2.5,
+     "spy_pct": -4.9,
+     "buys": 160
+    },
+    {
+     "quarter": "Q4-2022",
+     "chosen_on_data_through": "2022-09-30",
+     "watch_window_days": 5,
+     "buy_all_of": [
+      "25%+ below ~52-week high"
+     ],
+     "sell_any_of": [
+      "Keltner breakout bearish",
+      "120-day rate of change bearish",
+      "Ulcer index calm / stressed bearish"
+     ],
+     "return_on_past_data_pct": 122.5,
+     "result_pct": -1.1,
+     "spy_pct": 7.6,
+     "buys": 139
+    },
+    {
+     "quarter": "Q1-2023",
+     "chosen_on_data_through": "2022-12-30",
+     "watch_window_days": 5,
+     "buy_all_of": [
+      "Price below the insider's trade-day price"
+     ],
+     "sell_any_of": [
+      "60-day rate of change bearish",
+      "Opening gap 2%+ (3 days) bearish",
+      "SPY above / below SMA200 bearish"
+     ],
+     "return_on_past_data_pct": 71.1,
+     "result_pct": -6.7,
+     "spy_pct": 7.5,
+     "buys": 120
+    },
+    {
+     "quarter": "Q2-2023",
+     "chosen_on_data_through": "2023-03-31",
+     "watch_window_days": 5,
+     "buy_all_of": [
+      "Relative momentum index oversold (<30)"
+     ],
+     "sell_any_of": [
+      "120-day rate of change bearish",
+      "Intraday momentum index overbought (>70)",
+      "Volatility ≤ 40% / > 100% bearish"
+     ],
+     "return_on_past_data_pct": 46.1,
+     "result_pct": 6.9,
+     "spy_pct": 8.7,
+     "buys": 106
+    },
+    {
+     "quarter": "Q3-2023",
+     "chosen_on_data_through": "2023-06-30",
+     "watch_window_days": 5,
+     "buy_all_of": [
+      "12-1 month momentum bullish",
+      "Market facilitation index green / squat bullish",
+      "Down day"
+     ],
+     "sell_any_of": [
+      "12-1 month momentum bearish"
+     ],
+     "return_on_past_data_pct": 55.4,
+     "result_pct": 0.1,
+     "spy_pct": -3.2,
+     "buys": 14
+    },
+    {
+     "quarter": "Q4-2023",
+     "chosen_on_data_through": "2023-09-29",
+     "watch_window_days": 5,
+     "buy_all_of": [
+      "Price below the insider's trade-day price",
+      "120-day rate of change bullish",
+      "ATR falling / rising bullish"
+     ],
+     "sell_any_of": [
+      "12-1 month momentum bearish"
+     ],
+     "return_on_past_data_pct": 48.6,
+     "result_pct": 10.0,
+     "spy_pct": 11.6,
+     "buys": 11
+    },
+    {
+     "quarter": "Q1-2024",
+     "chosen_on_data_through": "2023-12-29",
+     "watch_window_days": 5,
+     "buy_all_of": [
+      "SMA 50 vs 200 bullish",
+      "Fisher transform cross bullish",
+      "Choppiness: trending / choppy bullish"
+     ],
+     "sell_any_of": [
+      "12-1 month momentum bearish"
+     ],
+     "return_on_past_data_pct": 90.5,
+     "result_pct": 25.1,
+     "spy_pct": 10.4,
+     "buys": 16
+    },
+    {
+     "quarter": "Q2-2024",
+     "chosen_on_data_through": "2024-03-28",
+     "watch_window_days": 5,
+     "buy_all_of": [
+      "SMA 50 vs 200 bullish",
+      "SMI ergodic oscillator bullish",
+      "Market facilitation index green / squat bullish"
+     ],
+     "sell_any_of": [
+      "EMA 50 vs 200 bearish",
+      "12-1 month momentum bearish"
+     ],
+     "return_on_past_data_pct": 189.5,
+     "result_pct": -15.2,
+     "spy_pct": 4.4,
+     "buys": 5
+    },
+    {
+     "quarter": "Q3-2024",
+     "chosen_on_data_through": "2024-06-28",
+     "watch_window_days": 5,
+     "buy_all_of": [
+      "EMA 50 vs 200 bullish",
+      "Market facilitation index green / squat bullish",
+      "Opening gap 2%+ (3 days) bullish"
+     ],
+     "sell_any_of": [
+      "EMA 50 vs 200 bearish"
+     ],
+     "return_on_past_data_pct": 152.2,
+     "result_pct": -1.4,
+     "spy_pct": 5.8,
+     "buys": 10
+    },
+    {
+     "quarter": "Q4-2024",
+     "chosen_on_data_through": "2024-09-30",
+     "watch_window_days": 5,
+     "buy_all_of": [
+      "12-1 month momentum bullish",
+      "Bull/bear power bullish"
+     ],
+     "sell_any_of": [
+      "SMA 20/100 crossed in last 3 days bearish"
+     ],
+     "return_on_past_data_pct": 161.4,
+     "result_pct": 2.2,
+     "spy_pct": 2.5,
+     "buys": 7
+    },
+    {
+     "quarter": "Q1-2025",
+     "chosen_on_data_through": "2024-12-31",
+     "watch_window_days": 5,
+     "buy_all_of": [
+      "EMA 20 vs 200 bullish",
+      "Relative strength vs SPY (50-day) bullish",
+      "SPY above / below SMA200 bullish"
+     ],
+     "sell_any_of": [
+      "SMA 50 vs 200 bearish",
+      "12-1 month momentum bearish",
+      "Not up after 15 days"
+     ],
+     "return_on_past_data_pct": 191.9,
+     "result_pct": -8.8,
+     "spy_pct": -4.3,
+     "buys": 25
+    },
+    {
+     "quarter": "Q2-2025",
+     "chosen_on_data_through": "2025-03-31",
+     "watch_window_days": 5,
+     "buy_all_of": [
+      "12-1 month momentum bullish",
+      "SPY above / below SMA200 bullish"
+     ],
+     "sell_any_of": [
+      "EMA 50 vs 200 bearish",
+      "Not up after 30 days"
+     ],
+     "return_on_past_data_pct": 142.4,
+     "result_pct": 17.6,
+     "spy_pct": 10.8,
+     "buys": 15
+    },
+    {
+     "quarter": "Q3-2025",
+     "chosen_on_data_through": "2025-06-30",
+     "watch_window_days": 5,
+     "buy_all_of": [
+      "120-day rate of change bullish"
+     ],
+     "sell_any_of": [
+      "SMA 10/50 crossed in last 3 days bearish",
+      "12-1 month momentum bearish"
+     ],
+     "return_on_past_data_pct": 136.8,
+     "result_pct": 17.6,
+     "spy_pct": 8.1,
+     "buys": 42
+    },
+    {
+     "quarter": "Q4-2025",
+     "chosen_on_data_through": "2025-09-30",
+     "watch_window_days": 5,
+     "buy_all_of": [
+      "120-day rate of change bullish",
+      "12-1 month momentum bullish",
+      "Relative strength vs SPY (50-day) bullish"
+     ],
+     "sell_any_of": [
+      "EMA 50/100 crossed in last 3 days bearish"
+     ],
+     "return_on_past_data_pct": 219.0,
+     "result_pct": 7.1,
+     "spy_pct": 2.7,
+     "buys": 5
+    },
+    {
+     "quarter": "Q1-2026",
+     "chosen_on_data_through": "2025-12-31",
+     "watch_window_days": 5,
+     "buy_all_of": [
+      "Price vs SMA200 bullish",
+      "EMA 50 vs 100 bullish"
+     ],
+     "sell_any_of": [
+      "SMA 20 vs 100 bearish",
+      "Trailing stop 25%"
+     ],
+     "return_on_past_data_pct": 154.3,
+     "result_pct": -9.4,
+     "spy_pct": -4.4,
+     "buys": 36
+    },
+    {
+     "quarter": "Q2-2026",
+     "chosen_on_data_through": "2026-03-31",
+     "watch_window_days": 5,
+     "buy_all_of": [
+      "Not only new insiders"
+     ],
+     "sell_any_of": [
+      "SMA 20/100 crossed in last 3 days bearish",
+      "120-day rate of change bearish"
+     ],
+     "return_on_past_data_pct": 154.2,
+     "result_pct": 5.5,
+     "spy_pct": 15.1,
+     "buys": 42
+    },
+    {
+     "quarter": "Q3-2026",
+     "chosen_on_data_through": "2026-06-30",
+     "watch_window_days": 5,
+     "buy_all_of": [
+      "Price vs McGinley bullish"
+     ],
+     "sell_any_of": [
+      "SMA 50 vs 100 bearish",
+      "Stop-loss 25%",
+      "Hold at most 60 days"
+     ],
+     "return_on_past_data_pct": 169.5,
+     "result_pct": -5.6,
+     "spy_pct": 2.4,
+     "buys": 64
+    },
+    {
+     "quarter": "Q4-2026",
+     "chosen_on_data_through": "2026-09-30",
+     "watch_window_days": 5,
+     "buy_all_of": [
+      "Market structure (BOS/CHoCH) bullish"
+     ],
+     "sell_any_of": [
+      "12-1 month momentum bearish",
+      "TD sequential 9 bearish"
+     ],
+     "return_on_past_data_pct": 143.6,
+     "result_pct": -1.3,
+     "spy_pct": -2.8,
+     "buys": 78
+    }
+   ]
+  }
+ }
+}

@@ -40,9 +40,9 @@ export interface AppConfig {
   /** digestOnlySources: alerts from these sources skip Telegram and go into the morning brief. groupWindowSeconds: hold stock alerts this long so same-ticker alerts from separate passes share one message (0 = send at once). */
   alerts?: { digestOnlySources?: string[]; groupWindowSeconds?: number; buyAlertAt?: 'entry' | 'filing' };
   /** Paper portfolio of recommended buys (src/strategy.ts, src/bots/picks.ts). */
-  picks?: { enabled?: boolean; maxPositions?: number; positionPct?: number; costBps?: number; cooldownDays?: number; entry?: Partial<import('./strategy.ts').EntryRule> & { minScore: number };
+  picks?: { enabled?: boolean; maxPositions?: number; positionPct?: number; costBps?: number; cooldownDays?: number; idleIn?: 'SPY' | null; entry?: Partial<import('./strategy.ts').EntryRule> & { minScore: number };
     exit?: { stopPct: number | null; trailPct: number | null; takePct: number | null; maxHoldDays: number | null; trend: 'none' | 'sma5' | 'sma10' | 'ma20' | 'ma50'; onSignalLoss: boolean;
-      trendConfirm?: 1 | 2; macd?: 'none' | 'hist' | 'int5' | 'int10'; rsi?: 'none' | 'drop70' | 'over80'; atrTrail?: number | null; breakevenPct?: number | null; notWorkingDays?: number | null; rsi2Over?: number | null; downDays?: number | null } };
+      trendConfirm?: 1 | 2; macd?: 'none' | 'hist' | 'int5' | 'int10'; rsi?: 'none' | 'drop70' | 'over80'; atrTrail?: number | null; breakevenPct?: number | null; notWorkingDays?: number | null; gainUnder?: 10 | 20 | 50 | 200 | null; stalledDays?: 15 | 20 | null; rsi2Over?: number | null; downDays?: number | null } };
   dashboard: { enabled: boolean; port: number; host: string };
   related: { maxMarkets: number; eventsPerQuery: number; sectorQueries: Record<string, string[]> };
   cappz: { port: number; host: string; includeCongress: boolean; offer: Record<string, unknown> };

@@ -1103,11 +1103,13 @@ function explainEntry(e, P) {
   if (e.maxVolPct != null) out.push(`Skip it if its volatility is over ${e.maxVolPct}% a year (EWMA, the size of its recent daily moves). In tests, the jumpiest stocks did worst after insider buys.`);
   if (e.maxChasePct != null) out.push(e.maxChasePct === 0 ? 'Skip it if the price is already above where it was the day it appeared (no chasing a jump).' : `Skip it if the price is more than ${e.maxChasePct}% above where it was the day it appeared.`);
   if (e.pullbackPct) out.push(`Wait for a ${e.pullbackPct}% pullback from that price.`);
+  if (e.maxFilingDays != null) out.push(`Drop a stock from the watch list ${e.maxFilingDays} days after its newest buy filing became public.`);
   if (e.skipNewInsiders) out.push('Skip stocks whose only buys are Form 4s from new insiders (their first Form 4 less than 3 years before the filing). Over the past year those buys trailed small caps by 5% after 20 sessions and 12% after 60, in every part of the year. House and Senate buys still count.');
-  if (e.sma3h) out.push(`Only buy once the day\u2019s high is above its SMA3H (the 3-day average of daily highs), or the previous close was above the previous SMA3H${e.sma3h === 'aboveRising' ? ', and both SMA3H and SMA3L (the 3-day average of lows) are rising that day' : ''}. Checked every 30 minutes, so a stock can qualify later in the day.`);
+  if (e.sma4h) out.push(`Only buy once the day\u2019s high is above its SMA4H (the 4-day average of daily highs), or the previous close was above the previous SMA4H${e.sma4h === 'aboveRising' ? ', and both SMA4H and SMA4L (the 4-day average of lows) are rising that day' : ''}. Checked every 30 minutes, so a stock can qualify later in the day.`);
   if (e.sma3Above) out.push(e.sma3Above === 'all' ? 'Only buy while the 3-day average is above the 10, 20, 50 and 200-day averages.' : `Only buy while the 3-day average is above the ${e.sma3Above}-day average.`);
   if (e.topN) out.push(`Only the top ${e.topN} of the day.`);
   out.push({ close: 'Buy at that session’s close.', nextOpen: 'Buy at the next market open.', nextClose: 'Buy at the next session’s close.' }[e.timing ?? 'close']);
+  if (e.addAtPct) out.push(`Add to winners, once: when a stock closes ${e.addAtPct}% above our price, buy ${e.addPct ?? 100}% of a normal position more. Our price then becomes the average.`);
   if (P.rules.cooldownDays) out.push(`After a sale, don't buy the same stock again for ${P.rules.cooldownDays} sessions.`);
   return out;
 }
@@ -1126,17 +1128,19 @@ function explainExit(x) {
   if (x.macd && x.macd !== 'none') out.push('MACD momentum turns negative.');
   if (x.rsi && x.rsi !== 'none') out.push(x.rsi === 'drop70' ? 'RSI(14) falls back under 70.' : 'RSI(14) reaches 80.');
   if (x.notWorkingDays) out.push(`Not working: still not above our price after ${x.notWorkingDays} sessions.`);
+  if (x.gainUnder) out.push(`Starts to decline: the stock is in profit and closes under its ${x.gainUnder}-day average.`);
+  if (x.stalledDays) out.push(`Stops gaining: after ${x.stalledDays} sessions or more, it closes no higher than it did ${x.stalledDays} sessions earlier.`);
   if (x.onSignalLoss) out.push('It drops off the buy list.');
   if (x.maxHoldDays != null) out.push(`Time limit: ${x.maxHoldDays} trading days after buying.`);
   if (!out.length) out.push('Never sold (hold).');
-  out.push('Checked every 30 minutes in market hours on the latest price; indicator signals use daily closes.');
+  out.push('Decided on each finished daily close, then sold at the first check of the next trading day.');
   return out;
 }
 function renderPicks(s) {
   const P = s.picks;
   if (!P) return;
   const ex = P.rules.exit, sm = P.summary;
-  $('pkSub').textContent = `${P.rules.maxPositions} slots · ${P.rules.positionPct}% of the portfolio each · buy: ${P.describeEntry || 'when it appears'} · sell: ${P.describe} · ${P.started ? `started ${dayTxt(P.started.day)}` : 'starts at the next market-hours check'} · paper only`;
+  $('pkSub').textContent = `${P.rules.maxPositions} slots · ${P.rules.positionPct}% of the portfolio each${P.rules.idleIn ? ', the rest in SPY' : ''} · buy: ${P.describeEntry || 'when it appears'} · sell: ${P.describe} · ${P.started ? `started ${dayTxt(P.started.day)}` : 'starts at the next market-hours check'} · paper only`;
   const openTickers = P.open.map((p) => p.ticker.replace(/\.(?=[A-Z]$)/, '-')).join(',');
   const cb = el('button', { class: 'tog', disabled: !openTickers || null, title: openTickers || 'No open picks', onclick: async (e) => { const ok = await copyText(openTickers); e.target.textContent = ok ? '✓ Copied' : 'Copy failed'; setTimeout(() => (e.target.textContent = 'Copy open picks'), 1600); } }, 'Copy open picks');
   $('pkTools').replaceChildren(cb);
@@ -1145,7 +1149,7 @@ function renderPicks(s) {
   $('pkKpis').replaceChildren(
     kpi('Portfolio', P.started ? sgn(sm.valuePct) : '—', P.started ? `since ${dayTxt(P.started.day)}` : 'not started', P.started ? tone(sm.valuePct) : null),
     kpi('SPY same days', sgn(sm.spyPct), vs == null ? '' : `picks ${vs >= 0 ? 'ahead' : 'behind'} by ${Math.abs(vs * 100).toFixed(1)} pts`),
-    kpi('Open', `${sm.open}/${sm.maxPositions}`, sm.avgOpen == null ? '' : `avg ${sgn(sm.avgOpen)} · cash ${Math.round(sm.cash * 100)}%`),
+    kpi('Open', `${sm.open}/${sm.maxPositions}`, sm.avgOpen == null ? '' : `avg ${sgn(sm.avgOpen)} · ${P.rules.idleIn ? 'idle, held in SPY' : 'cash'} ${Math.round(sm.cash * 100)}%`),
     kpi('Sold', String(sm.closed), sm.winRate == null ? 'none yet' : `${Math.round(sm.winRate * 100)}% winners · avg ${sgn(sm.avgClosed)}`));
 
   const RT = P.rolling, sp = (v) => `${v > 0 ? '+' : ''}${v}%`;
@@ -1181,11 +1185,13 @@ function renderPicks(s) {
     if (ex.takePct != null) out.push(`target ${money2(p.entry_price * (1 + ex.takePct / 100))}`);
     if (ex.maxHoldDays != null) out.push(`time exit in ~${Math.max(0, ex.maxHoldDays - bizDays(p.entry_date))}d`);
     if (ex.notWorkingDays && bizDays(p.entry_date) < ex.notWorkingDays) out.push(`must be above ${money2(p.entry_price)} in ~${ex.notWorkingDays - bizDays(p.entry_date)}d`);
+    if (ex.gainUnder) out.push(`in profit: sell on a close under the ${ex.gainUnder}-day avg`);
+    if (ex.stalledDays) out.push(bizDays(p.entry_date) < ex.stalledDays ? `stall check in ~${ex.stalledDays - bizDays(p.entry_date)}d` : `sell if no gain in ${ex.stalledDays}d`);
     if (ex.rsi === 'over80') out.push('sell when RSI(14) hits 80');
     return out.join(' · ');
   };
   const th = (cols) => el('thead', {}, el('tr', {}, cols.map(([t, n]) => el('th', { class: n ? 'num' : '' }, t))));
-  const tick = (p) => el('td', {}, el('b', {}, `$${p.ticker}`), p.notes?.length ? el('span', { class: 'badge err', style: 'margin-left:6px', title: p.notes.map((n) => `${n.who} sold ${usd(n.usd)} on ${n.date}`).join('\n') }, `⚠ ${p.notes.length} insider sale${p.notes.length > 1 ? 's' : ''}`) : '');
+  const tick = (p) => el('td', {}, el('b', {}, `$${p.ticker}`), p.added_at ? el('span', { class: 'badge', style: 'margin-left:6px', title: `Bought more on ${dayTxt(p.added_at)}; the entry price is the average` }, 'added') : '', p.notes?.length ? el('span', { class: 'badge err', style: 'margin-left:6px', title: p.notes.map((n) => `${n.who} sold ${usd(n.usd)} on ${n.date}`).join('\n') }, `⚠ ${p.notes.length} insider sale${p.notes.length > 1 ? 's' : ''}`) : '');
   $('pkOpen').replaceChildren(P.open.length ? el('table', {}, th([['Pick'], ['Found'], ['Entry', 1], ['Now', 1], ['Gain', 1], ['Days', 1], ['Why it was picked'], ['Sell levels']]),
     el('tbody', {}, [...P.open].sort((a, b) => b.gain - a.gain).map((p) => el('tr', {}, tick(p), el('td', { class: 'mute', title: new Date(p.found_at).toLocaleString() }, dayTxt(p.found_at)), el('td', { class: 'num' }, money2(p.entry_price)), el('td', { class: 'num' }, money2(p.last_price)),
       el('td', { class: 'num', style: `color:var(${tone(p.gain)});font-weight:600` }, sgn(p.gain)), el('td', { class: 'num' }, String(bizDays(p.entry_date))), el('td', { class: 'mute', style: 'max-width:360px' }, `${p.setup} · rank ${p.score}${p.why ? ' · ' + p.why : ''}`), el('td', { class: 'mute' }, levels(p))))))

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { findConviction, isMarketMakerLike, noiseMarket, positionOutcome, selectWatchlist, sharpStats, skillStats, payoutPerShare, type PositionRow, type WhaleTrade } from '../src/bots/whales.ts';
+import { findConviction, isMarketMakerLike, noiseMarket, positionOutcome, provenWallets, selectWatchlist, sharpStats, skillStats, payoutPerShare, type PositionRow, type WhaleTrade } from '../src/bots/whales.ts';
 import { freshCandidate, toWhaleTrade } from '../src/bots/whaleStream.ts';
 import { evaluateDip, isDipSetup } from '../src/bots/dips.ts';
 import { findDipEntry, stats } from '../src/backtest.ts';
@@ -52,6 +52,17 @@ test('watchlist merges profit, gainers, sharp, pinned; drops blocked and market 
   assert.equal(tags['0xe'], 'gainer');
   assert.equal(tags['0xpin'], 'pinned');
   assert.ok(!tags['0xb'] && !tags['0xbad'] && !tags['0xf']);
+});
+
+test('watchlist keeps wallets with proven copy CLV after they leave the leaderboards', () => {
+  const w = (markets: number, pts: number, t: number | null) => ({ n: markets, markets, pts, t, pctPos: 50 });
+  const store = { at: '', days: 30, delayMin: 15, wallets: { '0xgood': w(356, 0.8, 4.8), '0xfew': w(9, 10, 4.5), '0xweak': w(90, 0.2, 1.7), '0xneg': w(90, -1, -4), '0xok': w(80, 0.5, 2.9), '0xbad': w(80, 0.5, 5) } };
+  const ids = provenWallets(store, { minClvT: 2.5, minClvMarkets: 30 });
+  assert.deepEqual(ids, ['0xbad', '0xgood', '0xok']);
+  assert.deepEqual(provenWallets(null, { minClvT: 2.5, minClvMarkets: 30 }), []);
+  const cands = ids.map((wallet, i) => ({ wallet, name: wallet, period: 'proven', rank: i + 1, pnl: 0, volume: 0 }));
+  const list = selectWatchlist([], new Map(), whalesCfg, new Set(['0xok']), cands); // 0xbad is blocked, 0xok inactive
+  assert.deepEqual(list.filter((x) => x.tags.includes('proven')).map((x) => x.wallet), ['0xgood']);
 });
 
 test('conviction: one wallet, one big directional bet', () => {

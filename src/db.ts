@@ -63,6 +63,8 @@ export function openDb(dataDir: string, file = 'monitor.db') {
   // poly_bets.notify: 1 = this bet's alerts go to Telegram (its BUY did), 0 = dashboard only (opened while BUY alerts were paused).
   try { db.exec('ALTER TABLE poly_bets ADD COLUMN notify INTEGER NOT NULL DEFAULT 1'); } catch { /* exists */ }
   try { db.exec('ALTER TABLE llm_usage ADD COLUMN local_tokens INTEGER NOT NULL DEFAULT 0'); } catch { /* exists */ }
+  // picks.added_at: when the paper portfolio bought more of a winner (picks.entry.addAtPct); entry_price is then the average.
+  try { db.exec('ALTER TABLE picks ADD COLUMN added_at TEXT'); } catch { /* exists */ }
   const now = () => new Date().toISOString();
 
   return {

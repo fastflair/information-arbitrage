@@ -140,7 +140,7 @@ export async function loadReplay(ctx: Ctx, start: string, fresh: boolean): Promi
   if (!fresh && existsSync(file) && Date.now() - statSync(file).mtimeMs < 12 * 3_600_000) {
     const j = JSON.parse(readFileSync(file, 'utf8')) as { days: DayRank[]; bars: Record<string, Bar[]>; spy: Bar[] };
     ctx.log(`lab: using cached replay (${j.days.length} days, ${Object.keys(j.bars).length} tickers)`);
-    return { days: j.days, ser: new Map(Object.entries(j.bars).map(([t, b]) => [t, series(b)])), spy: series(j.spy) };
+    return { days: j.days, ser: new Map([...Object.entries(j.bars), ['SPY', j.spy] as const].map(([t, b]) => [t, series(b)])), spy: series(j.spy) };
   }
   const { days, series: ser, spy } = await replayRankings(ctx, start);
   writeFileSync(file, JSON.stringify({ days, bars: Object.fromEntries([...ser].map(([t, s]) => [t, s.bars])), spy: spy.bars }));
