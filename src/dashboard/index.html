@@ -1105,6 +1105,7 @@ function explainEntry(e, P) {
   if (e.pullbackPct) out.push(`Wait for a ${e.pullbackPct}% pullback from that price.`);
   if (e.maxFilingDays != null) out.push(`Drop a stock from the watch list ${e.maxFilingDays} days after its newest buy filing became public.`);
   if (e.skipNewInsiders) out.push('Skip stocks whose only buys are Form 4s from new insiders (their first Form 4 less than 3 years before the filing). Over the past year those buys trailed small caps by 5% after 20 sessions and 12% after 60, in every part of the year. House and Senate buys still count.');
+  if (e.uptrend) out.push('Only buy in an uptrend: on the last finished day, the low was above the 23-day EMA (an average that favors recent closes) and the 5-day RSI was above the 14-day RSI.');
   if (e.sma4h) out.push(`Only buy once the day\u2019s high is above its SMA4H (the 4-day average of daily highs), or the previous close was above the previous SMA4H${e.sma4h === 'aboveRising' ? ', and both SMA4H and SMA4L (the 4-day average of lows) are rising that day' : ''}. Checked every 30 minutes, so a stock can qualify later in the day.`);
   if (e.sma3Above) out.push(e.sma3Above === 'all' ? 'Only buy while the 3-day average is above the 10, 20, 50 and 200-day averages.' : `Only buy while the 3-day average is above the ${e.sma3Above}-day average.`);
   if (e.topN) out.push(`Only the top ${e.topN} of the day.`);

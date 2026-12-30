@@ -79,7 +79,7 @@ type Watch = Record<string, { day0: string; lastSeen: string; firstPrice: number
  */
 async function allowedEntries(candidates: Candidate[], buyNow: Set<string>, watch: Watch, r: Rules, sessions: string[], today: string, livePrice: (t: string) => number | null): Promise<Candidate[]> {
   const e = r.entry, timing = e.timing ?? 'close';
-  const plain = timing === 'close' && !e.delay && e.window == null && e.maxAge == null && e.maxFilingDays == null && !e.pullbackPct && e.maxChasePct == null && e.maxVolPct == null && (e.confirm ?? 'none') === 'none' && !e.topN && !e.sma3Above;
+  const plain = timing === 'close' && !e.delay && e.window == null && e.maxAge == null && e.maxFilingDays == null && !e.pullbackPct && e.maxChasePct == null && e.maxVolPct == null && (e.confirm ?? 'none') === 'none' && !e.topN && !e.uptrend && !e.sma3Above;
   if (plain) return candidates;
   const decision = timing === 'close' ? today : sessions.filter((d) => d < today).at(-1);
   if (!decision) return [];

@@ -263,7 +263,7 @@
       "delay": 1,
       "maxChasePct": null,
       "maxVolPct": 80,
-      "sma4h": null, "skipNewInsiders": true, "maxFilingDays": 15,
+      "uptrend": true, "sma4h": null, "skipNewInsiders": true, "maxFilingDays": 15,
       "addAtPct": 60, "addPct": 100
     },
     "exit": {

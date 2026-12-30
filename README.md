@@ -243,6 +243,8 @@ Paper only: nothing is ever traded.
   trade price with the date and time they were found.
 * **Entry rule** (`picks.entry`): a stock's *day 0* is the first session it ranks as a Buy candidate. It can be bought from the open two
   sessions later, if it is still a candidate with a rank of 70 or more and volatility of 80% or less, and not every buyer is a new insider.
+  `uptrend` (since 2026-12-29): on the last finished session before the buy, the low must be above the 23-day EMA and RSI(5) above RSI(14). In tests it raised the gain since
+  March 2025 and lowered the largest drop, but cost 0.4 to 1.4 points a year over 2018–2026.
   `sma4h` (the SMA4H/SMA4L check, `"aboveRising"`) is off since 2026-12-29: it neither avoided falling stocks nor added profit (see below). `maxFilingDays`: a stock leaves the watch list 15 calendar days after its newest buy filing.
 * **Sizing (the cumulative return):** 20 slots. Each new pick gets 5% of the portfolio's *current* value (or the cash left, if less), the
   highest-ranked Buy candidates first. Money not in a pick stays in cash and earns nothing; 0.1% costs on each side. The cumulative return is portfolio value ÷ 100 − 1, so gains
@@ -352,9 +354,12 @@ starts (2018 to 2025), each held up to two years. SPY averaged +15.0% a year. Ra
 |---|---|---|---|---|---|---|---|
 | no adding (rule before) | +79.7% | +24.2% | +12.6% | +63.0% | 29% | +10.0% | +11.0% |
 | add 100% once up 50% | +85.6% | +17.6% | +18.5% | +98.0% | 37% | +11.0% | +11.8% |
-| **add 100% once up 60% (in use)** | **+115.6%** | **+34.6%** | **+20.1%** | **+94.5%** | **36%** | **+10.9%** | **+11.7%** |
+| **add 100% once up 60% (in use; tested before the uptrend rule)** | **+115.6%** | **+34.6%** | **+20.1%** | **+94.5%** | **36%** | **+10.9%** | **+11.7%** |
 | add 100% once up 75% | +133.0% | +50.9% | +25.5% | +93.4% | 31% | +10.8% | +11.6% |
 | SPY | +26.5% | +7.0% | +14.4% | – | – | +15.2% | +15.0% |
+
+**Uptrend buy rule, added 2026-12-29** (`uptrend`): the dashboard backtest went from +115.6% to +121.9%, the past year from +34.6% to +40.4%, and the largest drop from 36.1% to 28.4%.
+Over 2018–2026 it earned less per year (+10.2% against +11.6% on the full stock list). It was chosen for the smaller drops and the results since 2025, not for the long history.
 
 * All 32 settings tried (up 20% to 150%, adding 50% to 200%) beat no adding before the graph; at 60% it did in 7 of 8 start years. The gain there is about 1 point a year: the graph's jump is mostly luck.
 * **No earlier exit helped on the long history:** RSI(5) under RSI(14) made 0% to +8.3% a year against +10.0%, volume climax +7.8% to +9.5%, 4 to 10×ATR trails +7.0% to +9.9%, RSI 80 +6.9% to +8.6%.

@@ -76,6 +76,8 @@ export interface EntryRule {
   topN?: number | null;
   /** Skip stocks whose annualised volatility (EWMA, λ 0.94) on the decision session is above this % (e.g. 60). */
   maxVolPct?: number | null;
+  /** Buy only in an uptrend: on the decision session the low is above the 23-day EMA and RSI(5) is above RSI(14). See uptrendOk. */
+  uptrend?: boolean | null;
   /** SMA4H gate on the session of the buy: 'above' = that session's high above its 4-day average of highs (SMA4H), or the
    * previous close above the previous SMA4H; 'aboveRising' = also SMA4H and SMA4L (4-day average of lows) rising. See sma4hTrigger. */
   sma4h?: Sma4hMode | null;
@@ -94,6 +96,8 @@ export interface Ind { sma5: number | null; sma10: number | null; sma20: number 
   rsi2?: number | null; stoch?: number | null; vol?: number | null; pclose2?: number | null; sma3?: number | null;
   /** 4-day averages of the highs and of the lows (SMA4H, SMA4L). */
   sma4h?: number | null; sma4l?: number | null;
+  /** The session's low, the 23-day EMA of closes (null for the first 40 sessions, while it settles) and Wilder RSI(5). */
+  low?: number | null; ema23?: number | null; rsi5?: number | null;
   /** The closes 15 and 20 sessions back. */
   pclose15?: number | null; pclose20?: number | null }
 export interface Quote { close: number; ma20: number | null; ma50: number | null; ind?: Ind;
@@ -113,7 +117,7 @@ const TREND_N: Record<Trend, string> = { none: '', sma5: '5', sma10: '10', ma20:
 export const describeEntry = (e: EntryRule) => [
   e.minScore ? `score ≥ ${e.minScore}` : '', e.topN ? `top ${e.topN} only` : '', e.maxAge != null ? `filing ≤ ${e.maxAge} sessions old` : '', e.maxFilingDays != null ? `filed in the last ${e.maxFilingDays} days` : '',
   e.delay ? `wait ${e.delay} session${e.delay > 1 ? 's' : ''}` : '', e.window != null ? `within ${e.window} session${e.window === 1 ? '' : 's'}` : '',
-  e.maxVolPct != null ? `volatility ≤ ${e.maxVolPct}%` : '', e.skipNewInsiders ? 'no new-insider-only buys' : '', e.sma4h ? (e.sma4h === 'aboveRising' ? 'high above SMA4H (or prior close above it) · SMA4H & SMA4L rising' : 'high above SMA4H (or prior close above it)') : '', e.sma3Above ? (e.sma3Above === 'all' ? '3-day avg above 10, 20, 50 & 200-day avgs' : `3-day avg above ${e.sma3Above}-day avg`) : '', e.pullbackPct ? `after a ${e.pullbackPct}% pullback` : '', e.maxChasePct != null ? `skip if ${e.maxChasePct}%+ above day-0 price` : '',
+  e.maxVolPct != null ? `volatility ≤ ${e.maxVolPct}%` : '', e.skipNewInsiders ? 'no new-insider-only buys' : '', e.uptrend ? 'low above 23-day EMA & RSI(5) above RSI(14)' : '', e.sma4h ? (e.sma4h === 'aboveRising' ? 'high above SMA4H (or prior close above it) · SMA4H & SMA4L rising' : 'high above SMA4H (or prior close above it)') : '', e.sma3Above ? (e.sma3Above === 'all' ? '3-day avg above 10, 20, 50 & 200-day avgs' : `3-day avg above ${e.sma3Above}-day avg`) : '', e.pullbackPct ? `after a ${e.pullbackPct}% pullback` : '', e.maxChasePct != null ? `skip if ${e.maxChasePct}%+ above day-0 price` : '',
   e.confirm && e.confirm !== 'none' ? ({ upDay: 'on an up day', downDay: 'on a down day', aboveSma5: 'close above 5-day avg', belowSma5: 'close below 5-day avg', aboveSma20: 'close above 20-day avg', rsiUnder50: 'RSI < 50', rsiOver50: 'RSI > 50', macdUp: 'MACD histogram > 0' } as const)[e.confirm] : '',
   ({ close: 'buy at that close', nextOpen: 'buy at next open', nextClose: 'buy at next close' } as const)[e.timing ?? 'close'],
   e.addAtPct ? `add ${e.addPct ?? 100}% more once up ${e.addAtPct}%` : '',
@@ -159,6 +163,15 @@ export function computeIndicators(bars: Bar[]): Ind[] {
     if (i < 14) tr += t / 14; else tr = (tr * 13 + t) / 14;
     atr.push(i >= 13 ? tr : null);
   }
+  const ema23: (number | null)[] = [], rsi5: (number | null)[] = [];
+  let e23 = c[0] ?? 0, g5 = 0, l5 = 0;
+  for (let i = 0; i < n; i++) {
+    if (i) e23 += (2 / 24) * (c[i] - e23);
+    const d = i ? c[i] - c[i - 1] : 0, g = Math.max(0, d), l = Math.max(0, -d);
+    if (i >= 1 && i <= 5) { g5 += g / 5; l5 += l / 5; } else if (i > 5) { g5 = (g5 * 4 + g) / 5; l5 = (l5 * 4 + l) / 5; }
+    ema23.push(i >= 40 ? e23 : null);
+    rsi5.push(i >= 5 ? (l5 === 0 ? 100 : 100 - 100 / (1 + g5 / l5)) : null);
+  }
   const rsi2: (number | null)[] = [];
   let g2 = 0, l2 = 0;
   for (let i = 0; i < n; i++) {
@@ -179,12 +192,16 @@ export function computeIndicators(bars: Bar[]): Ind[] {
     ev = 0.94 * ev + 0.06 * lr[i] ** 2;
     vol.push(i >= 20 ? Math.sqrt(ev * 252) : null);
   }
-  for (let i = 0; i < n; i++) out.push({ sma3: s3[i], sma4h: s4h[i], sma4l: s4l[i], rsi2: rsi2[i], stoch: stoch[i], vol: vol[i], pclose2: i >= 2 ? c[i - 2] : null, pclose15: i >= 15 ? c[i - 15] : null, pclose20: i >= 20 ? c[i - 20] : null, sma5: s5[i], sma10: s10[i], sma20: s20[i], sma50: s50[i], sma200: s200[i], pclose: i ? c[i - 1] : null, psma5: i ? s5[i - 1] : null, psma10: i ? s10[i - 1] : null, psma20: i ? s20[i - 1] : null, psma50: i ? s50[i - 1] : null,
+  for (let i = 0; i < n; i++) out.push({ low: bars[i].low ?? c[i], ema23: ema23[i], rsi5: rsi5[i], sma3: s3[i], sma4h: s4h[i], sma4l: s4l[i], rsi2: rsi2[i], stoch: stoch[i], vol: vol[i], pclose2: i >= 2 ? c[i - 2] : null, pclose15: i >= 15 ? c[i - 15] : null, pclose20: i >= 20 ? c[i - 20] : null, sma5: s5[i], sma10: s10[i], sma20: s20[i], sma50: s50[i], sma200: s200[i], pclose: i ? c[i - 1] : null, psma5: i ? s5[i - 1] : null, psma10: i ? s10[i - 1] : null, psma20: i ? s20[i - 1] : null, psma50: i ? s50[i - 1] : null,
     hist: hist[i], int5: i5[i], int10: i10[i], rsi: rsi[i], prsi: i ? rsi[i - 1] : null, atr: atr[i] });
   return out;
 }
 
 export const smaOf = (x: Ind, n: SmaLen) => (n === 10 ? x.sma10 : n === 20 ? x.sma20 : n === 50 ? x.sma50 : x.sma200 ?? null);
+/** Pure: the low is above the 23-day EMA and RSI(5) is above RSI(14). Unknown (too little history) = no. */
+export function uptrendOk(x: Ind | undefined): boolean {
+  return x?.low != null && x.ema23 != null && x.rsi5 != null && x.rsi != null && x.low > x.ema23 && x.rsi5 > x.rsi;
+}
 /** Pure: is the 3-day average above the slower average(s)? Unknown (too little history) = no. */
 export function sma3AboveOk(x: Ind | undefined, mode: SmaLen | 'all'): boolean {
   if (!x || x.sma3 == null) return false;
@@ -360,6 +377,7 @@ export function entryFilter(day: DayRank, n: number, start: Map<string, number>,
     const q = quote(c.ticker), a = anchor.get(c.ticker);
     if (!q) continue;
     if (e.maxVolPct != null && !(q.ind?.vol != null && q.ind.vol * 100 <= e.maxVolPct)) continue;
+    if (e.uptrend && !uptrendOk(q.ind)) continue;
     if (e.sma3Above && !sma3AboveOk(q.ind, e.sma3Above)) continue;
     if (e.pullbackPct && !(a && q.close <= a * (1 - e.pullbackPct / 100))) continue;
     if (e.maxChasePct != null && a && q.close > a * (1 + e.maxChasePct / 100)) continue;
