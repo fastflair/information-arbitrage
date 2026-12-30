@@ -8,6 +8,7 @@
  *   serve                   CAPPZ paid agent (HTTP) + the monitor in the same process
  *   dashboard [--port N]    live desk dashboard only (http://127.0.0.1:8788); `run` and `serve` start it too
  *   whales refresh | list   rebuild the whale watchlist now / show it (it also refreshes every watchlistRefreshHours)
+ *   military [hours] [--scan]   new accounts betting on military action (default 48 h); --scan reads open markets first (prints; sends nothing)
  *   whales clv              score every watched wallet by copy closing-line value now (the Best trades gate)
  *   backfill house <year…> [--limit N] [--concurrency N] [--budget TOKENS] [--reread]   load historical House PTRs (--reread: read filings read before again, store only missing trades)
  *   backtest [--sources house,senate,form4] [--min-score N]   copy-on-disclosure vs dip-and-turn returns
@@ -26,6 +27,7 @@ import { buildDigest } from './digest.ts';
 import { serveCappz } from './cappz/server.ts';
 import { loadMarket, paperLoop, snapshot } from './mm/paper.ts';
 import { loadWatchlist, refreshWatchlist } from './bots/whales.ts';
+import { createMilitaryWatch, militaryBets } from './bots/military.ts';
 import { refreshCopyClv } from './bots/clv.ts';
 import { researchItem, researchPass } from './bots/research.ts';
 import { researchLines } from './bots/polyBets.ts';
@@ -116,6 +118,19 @@ switch (cmd) {
     const list = loadWatchlist(ctx.db);
     if (args[0] === 'list' || args[0] === 'refresh') for (const w of list) console.log(`${String(w.rank).padStart(3)}  ${w.wallet}  ${(w.name ?? '').slice(0, 24).padEnd(24)}  ${w.tags.join(',').padEnd(18)}  pnl $${Math.round(w.pnl).toLocaleString()}${w.stats ? `  win ${Math.round(w.stats.winRate * 100)}% (exp ${Math.round((w.stats.expectedWinRate ?? w.stats.avgEntry) * 100)}%) z ${w.stats.z ?? '?'} edge ${w.stats.edge >= 0 ? '+' : ''}${Math.round(w.stats.edge * 100)}pts avg entry ${w.stats.avgEntry.toFixed(2)} (${w.stats.closed} resolved)` : ''}`);
     else console.log('Usage: whales refresh | whales list | whales clv | whales research [bet id]');
+    break;
+  }
+  case 'military': {
+    const hours = Number(args.find((a) => /^\d+$/.test(a)) ?? 48), since = Date.now() / 1000 - hours * 3600;
+    // Signals are not stored here, so the running monitor still sends its own alerts.
+    if (args.includes('--scan')) await createMilitaryWatch(ctx, async () => {}, { dryRun: true }).scan(args.includes('--full') ? undefined : hours);
+    const groups = new Map<string, ReturnType<typeof militaryBets>>();
+    for (const b of militaryBets(ctx, since)) { const k = `${b.theater} · ${b.direction}`; (groups.get(k) ?? groups.set(k, []).get(k)!).push(b); }
+    console.log(`New accounts betting on military action, last ${hours} h`);
+    for (const [k, bs] of [...groups].sort((a, b) => b[1].length - a[1].length)) {
+      console.log(`\n${k}: ${new Set(bs.map((b) => b.wallet)).size} new accounts, $${Math.round(bs.reduce((a, b) => a + b.usd, 0)).toLocaleString()}`);
+      for (const b of bs.sort((x, y) => y.usd - x.usd).slice(0, 8)) console.log(`  ${new Date(b.lastTs * 1000).toISOString().slice(5, 16)}  $${String(Math.round(b.usd)).padStart(6)} @ ${(b.usd / b.shares).toFixed(3)}  account ${b.ageHours.toFixed(1).padStart(5)} h old  ${b.title} — ${b.outcome}  ${b.wallet.slice(0, 10)}`);
+    }
     break;
   }
   case 'backfill': {
@@ -222,7 +237,7 @@ switch (cmd) {
     break;
   }
   default:
-    console.log(`Usage: npm start | npm run once [-- form4 house senate whales dips] | npm run status | whales refresh|list | backfill house 2025 | backtest | npm run serve | npm run mm -- quote <slug>
+    console.log(`Usage: npm start | npm run once [-- form4 house senate whales dips] | npm run status | whales refresh|list | military [hours] [--scan] | backfill house 2025 | backtest | npm run serve | npm run mm -- quote <slug>
 See README.md.`);
 }
 if (cmd !== 'run' && cmd !== 'serve' && cmd !== 'dashboard' && !(cmd === 'mm' && args[0] === 'paper')) ctx.db.close();

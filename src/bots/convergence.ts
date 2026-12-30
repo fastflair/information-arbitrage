@@ -76,6 +76,18 @@ export function scoreSignal(s: Signal, c: ScoreContext): { score: number; reason
       else if (p <= 0.4) add(5, `underdog at ${p.toFixed(2)}`);
       if (((s.data.priorTrades as number) ?? 99) <= 2) add(5, 'first trades ever');
     }
+    else if (kind === 'military-bet') {
+      const age = (s.data.ageHours as number) ?? 24, p = s.price ?? 1;
+      add(60, 'new account betting on military action');
+      add(sizeTier(s.usdMin, [[10_000, 20], [5_000, 15], [2_500, 10], [1_000, 5]]), `$${Math.round(s.usdMin).toLocaleString()} bet`);
+      if (age <= 1) add(10, 'bet within an hour of creating the account'); else if (age <= 6) add(5, 'bet within 6 hours of creating the account');
+      if (p <= 0.15) add(10, `long shot at ${p.toFixed(2)}`); else if (p <= 0.25) add(5, `underdog at ${p.toFixed(2)}`);
+    } else if (kind === 'military-intel') {
+      const n = ((s.data.wallets as unknown[]) ?? []).length, quick = (s.data.quickBets as number) ?? 0;
+      add(60 + Math.min(20, 2 * n), `${n} new accounts on the same side`);
+      add(sizeTier(s.usdMin, [[25_000, 10], [10_000, 7], [5_000, 4]]), `$${Math.round(s.usdMin).toLocaleString()} together`);
+      if (quick >= 3) add(10, `${quick} bet within an hour of creating the account`);
+    }
     if ((s.price ?? 0) > 0.85) add(-10, 'little upside left (price > 0.85)');
   } else if (s.source === 'dip') {
     const dd = (s.data.drawdownPct as number) ?? 0;
@@ -102,7 +114,9 @@ async function enrich(ctx: Ctx, s: Signal): Promise<Signal> {
 }
 
 /** The alert bar for a signal: whales have their own (stricter) bar; stock signals use the top-level minScore. */
-export const alertBar = (s: Pick<Signal, 'source'>, cfg: Ctx['cfg']) => (s.source === 'whale' ? cfg.whales?.minScore ?? cfg.minScore : cfg.minScore);
+export const alertBar = (s: Pick<Signal, 'source'> & { data?: Signal['data'] }, cfg: Ctx['cfg']) => (isMilitary(s) ? 0 : s.source === 'whale' ? cfg.whales?.minScore ?? cfg.minScore : cfg.minScore);
+/** Military signals already met their own rules (src/bots/military.ts), so the score ranks them but does not gate them. */
+const isMilitary = (s: { data?: Record<string, unknown> }) => String(s.data?.kind ?? '').startsWith('military-');
 
 /** Why a signal is stored and shown but never alerted, whatever its score (or null). */
 export function alertBlock(s: Signal, cfg: Ctx['cfg']): string | null {

@@ -22,6 +22,9 @@ CREATE TABLE IF NOT EXISTS whale_trades (
   size REAL, price REAL, ts INTEGER, title TEXT, slug TEXT, event_slug TEXT, PRIMARY KEY (tx, token_id, wallet)
 );
 CREATE INDEX IF NOT EXISTS whale_trades_ts ON whale_trades (ts);
+CREATE TABLE IF NOT EXISTS military_bets (wallet TEXT NOT NULL, token_id TEXT NOT NULL, condition_id TEXT NOT NULL, title TEXT, outcome TEXT, slug TEXT, event_slug TEXT,
+  theater TEXT NOT NULL, direction TEXT NOT NULL, usd REAL NOT NULL, shares REAL NOT NULL, first_ts INTEGER NOT NULL, last_ts INTEGER NOT NULL, age_hours REAL NOT NULL, PRIMARY KEY (wallet, token_id));
+CREATE INDEX IF NOT EXISTS military_bets_ts ON military_bets (last_ts);
 CREATE TABLE IF NOT EXISTS watchlist (wallet TEXT PRIMARY KEY, rank INTEGER, pnl REAL, volume REAL, name TEXT, updated_at TEXT);
 CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS llm_usage (day TEXT PRIMARY KEY, tokens INTEGER NOT NULL);

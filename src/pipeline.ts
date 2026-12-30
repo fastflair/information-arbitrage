@@ -8,6 +8,7 @@ import { runForm4 } from './bots/form4.ts';
 import { runCongress } from './bots/congress.ts';
 import { refreshWatchlist, runWhales } from './bots/whales.ts';
 import { startWhaleStream } from './bots/whaleStream.ts';
+import { createMilitaryWatch, militaryOpts } from './bots/military.ts';
 import { runDips } from './bots/dips.ts';
 import { converge } from './bots/convergence.ts';
 import { flushHeldAlerts, sendBriefs } from './bots/brief.ts';
@@ -105,7 +106,13 @@ export async function runForever(ctx: Ctx): Promise<never> {
   ctx.log(`monitor up: ${bots.map((b) => `${b}/${botIntervalMs(ctx, b) / 60_000}m`).join(', ')} · min score ${ctx.cfg.minScore} · LLM ${ctx.llm.available ? ctx.llm.model : 'off'} · Telegram ${ctx.secrets.telegramToken ? 'on' : 'off (console)'}`);
   if (ctx.cfg.whales.enabled && ctx.cfg.whales.realtime) {
     await refreshWatchlist(ctx).catch((e) => ctx.log(`whales: watchlist refresh failed: ${(e as Error).message}`));
-    startWhaleStream(ctx, async (sigs) => { await sendBriefs(ctx, await converge(ctx, sigs)); });
+    const deliver = async (sigs: Signal[]) => { await sendBriefs(ctx, await converge(ctx, sigs)); };
+    const military = militaryOpts(ctx).enabled ? createMilitaryWatch(ctx, deliver) : null;
+    startWhaleStream(ctx, deliver, military?.onTrade);
+    if (military) { // the scan fills the window at start-up, then hourly catches what the stream missed
+      const scan = (): Promise<unknown> => military.scan().catch((e) => ctx.log(`military: scan failed: ${(e as Error).message}`)).finally(() => setTimeout(scan, 3_600_000));
+      void scan();
+    }
   }
   for (const [i, b] of bots.entries()) {
     const every = botIntervalMs(ctx, b);

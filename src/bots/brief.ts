@@ -27,10 +27,15 @@ const single = (p: Parts) => [`🔔 ${p.tag} ${p.score}/100 · ${p.line1}`, p.li
 
 async function briefParts(s: Scored, prices: Prices): Promise<Parts> {
   const kind = s.data.kind as string | undefined;
-  const tag = s.source === 'form4' ? 'FORM 4' : s.source === 'whale' ? (kind === 'conviction' ? 'WHALE BET' : kind === 'fresh' ? 'NEW WALLET' : 'WHALES') : s.source === 'dip' ? 'DIP SETUP' : s.source === 'house' ? 'HOUSE' : 'SENATE';
+  const tag = s.source === 'form4' ? 'FORM 4' : s.source === 'whale' ? (kind === 'military-bet' ? '🎯 MILITARY BET' : kind === 'military-intel' ? '🛰️ MILITARY INTEL' : kind === 'conviction' ? 'WHALE BET' : kind === 'fresh' ? 'NEW WALLET' : 'WHALES') : s.source === 'dip' ? 'DIP SETUP' : s.source === 'house' ? 'HOUSE' : 'SENATE';
   const signal = s.reasons.filter((r) => !/open-market buy|range|combined|top wallets entered|one big bet|large bet|now trading below/.test(r)).slice(0, 3).join('; ') || s.reasons[0] || '';
   let line1: string, line2: string, line3: string;
-  if (s.source === 'whale') {
+  if (kind === 'military-intel') {
+    const d = s.data as { theater: string; direction: string; windowHours: number; normalPerDay: number; markets: number; quickBets: number; lastHours: number }, mid = await prices.mid(String(s.data.tokenId));
+    line1 = `${d.theater}: ${s.actor} betting on ${d.direction === 'calm' ? 'calm (ceasefire holds or no attack)' : 'escalation'}`;
+    line2 = `${usd(s.usdMin)} together in ${d.windowHours} h (normally ${d.normalPerDay} new accounts a day), ${d.lastHours} of them in the last 6 h${d.markets > 1 ? `, across ${d.markets} markets` : ''}`;
+    line3 = `Main market: ${s.subject}, paid ${s.price?.toFixed(3)} → now ${mid?.toFixed(3) ?? 'n/a'}`;
+  } else if (s.source === 'whale') {
     const mid = await prices.mid(String(s.data.tokenId));
     line1 = `${s.actor} (${s.role}) bought ${s.subject}`;
     line2 = kind === 'consensus' || !kind ? `Size: ${usd(s.usdMin)} combined in ${Math.round((Date.now() - Date.parse(s.eventDate)) / 60000)} min` : `Size: ${usd(s.usdMin)} at ${s.price?.toFixed(3)}`;

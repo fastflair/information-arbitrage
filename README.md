@@ -133,6 +133,35 @@ three source hues pass all colour-blind checks: Form 4 blue, Congress orange, wh
 Stacked charts, where only neighbours touch, add violet for dips. Status colours (✓ ok, ✕ error, ▲ alert) always come with an icon and a label.
 It binds to localhost only. Set `dashboard.host` to `0.0.0.0` only behind your own authentication.
 
+## Military watch: new accounts betting on military action (`src/bots/military.ts`)
+
+Before the US strike on Cuba (28 Dec 2026), 61 new Polymarket accounts bet about $17K in total, many within an hour of being created.
+The new-wallet rule above needs $10K from one wallet and saw none of it. This watch reads every trade in markets on strikes, invasions,
+captures, blockades and ceasefires, looks up the age of each account that buys $100+ at 2–60¢, and sends two kinds of Telegram alert:
+
+* **🎯 MILITARY BET:** one account at most 6 hours old puts $1,000+ on an outcome at 35¢ or less ($5,000+ in a theater that sees more than 3 new accounts a day).
+* **🛰️ MILITARY INTEL:** 5+ accounts under a day old, $1,500+ together, on the same side (escalation or calm) of the same theater within 24 h, **and at least
+  3× that theater's normal daily number** over the previous 14 days. One warning a day per theater and side, unless the number doubles.
+
+At first start it reads 15 days of trades in open military markets to learn what is normal (several minutes); after that, an hourly scan fills any gap in the stream.
+`node --experimental-strip-types src/main.ts military 48` lists the new-account bets on record (`--scan` reads the markets first). Settings: `whales.military` in `config/app.json`.
+
+**How far to trust it** (checked on 8 markets; the thresholds were chosen on the same data, so expect worse live):
+
+| Market | Outcome | INTEL warnings before the event or market end | BET alerts |
+|---|---|---|---|
+| US strike on Cuba by Dec 31 | happened | 2: 33 h and 70 min ahead | 3 in 61 days |
+| US strikes Iran by Feb 28 | happened | 2: about 18 h and 12 h ahead | 7 in 7 days |
+| Maduro out by Jan 31 | happened | 0 (missed: fired only once the price had already jumped) | 1 in 18 days |
+| US strikes Iran by Jan 31 | did not happen | 0 | 4 in 10 days |
+| US strikes Iran by Feb 20 | did not happen | 4 | 6 in 9 days |
+| US strike on Cuba by Mar 31 | did not happen | 0 | 0 in 48 days |
+| US invades Venezuela by Jan 31 | did not happen | 3, all after Maduro's capture | 3 in 45 days |
+| US invades Cuba in 2026 | not so far | 2, one of them after the strike | 3 in 76 days |
+
+New accounts were no more common among $1,000+ buyers where the event happened (3–9%) than where it did not (0–23%), so a single new account proves nothing.
+INTEL is a reason to look; BET is a pointer to a bet, **not a tested edge**: three events are too few to measure a return.
+
 ## When an alert fires
 
 * **Stock signals** (Form 4, Congress, dips): score ≥ `minScore` (80).
@@ -141,6 +170,7 @@ It binds to localhost only. Set `dashboard.host` to `0.0.0.0` only behind your o
   * not contested: no watched wallet bought another outcome of the same market in the last `whales.contestedLookbackHours` (6);
   * a consensus needs `whales.alertMinWallets` (4) or more wallets.
 * Signals that fail a rule are still stored, scored and shown on the dashboard, marked "– muted" with the reason. The paid CAPPZ digest leaves them out.
+* Military signals skip the score bar and these rules: they have their own (see Military watch).
 * Whale signals never combine with stock signals, because a prediction market has no ticker. They are a separate alert stream.
 
 ## Scoring rules (`src/bots/convergence.ts`)

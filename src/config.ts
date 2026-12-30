@@ -31,6 +31,8 @@ export interface AppConfig {
     /** Whale alerts need this score (stock signals use the top-level minScore). */
     minScore: number; contestedLookbackHours: number; alertSportsAndCrypto: boolean; excludeSlugPrefixes: string[];
     fresh: { enabled: boolean; minUsd: number; maxPrice: number; maxPriorTrades: number };
+    /** New accounts betting on military action (src/bots/military.ts, defaults in MILITARY_DEFAULTS). */
+    military?: Partial<import('./bots/military.ts').MilitaryOpts>;
   };
   dips: { enabled: boolean; intervalMinutes: number; lookbackDays: number; minDipPct: number; maxDipPct: number; reboundPct: number; sources: string[]; minOriginalScore: number; highlights?: Partial<{ windowDays: number; minRangePct: number; nearTopPos: number; maxAboveMa20Pct: number; minBouncePct: number; ma50TolPct: number; momentumDays: number; minAboveEntryPct: number; maxMomentumAboveMa20Pct: number; minBuyCatalyst: number; maxEntryAboveLowPct: number }> };
   llm: { dailyTokenBudget: number };

@@ -28,7 +28,7 @@ export function freshCandidate(t: WhaleTrade, o: Ctx['cfg']['whales']['fresh'], 
   return !noiseMarket(t, excludeSlugPrefixes);
 }
 
-export function startWhaleStream(ctx: Ctx, onSignals: (s: Signal[]) => Promise<void>): { stop: () => void } {
+export function startWhaleStream(ctx: Ctx, onSignals: (s: Signal[]) => Promise<void>, onTrade?: (t: WhaleTrade) => void): { stop: () => void } {
   const { cfg, db, log } = ctx;
   let watched = new Set<string>();
   const reloadWatch = () => { watched = new Set(loadWatchlist(db).map((w) => w.wallet)); };
@@ -125,6 +125,7 @@ export function startWhaleStream(ctx: Ctx, onSignals: (s: Signal[]) => Promise<v
       if (m.topic !== 'activity' || !m.payload?.proxyWallet) return;
       received++; minuteSeen++; unflushedSeen++;
       const t = toWhaleTrade(m.payload);
+      onTrade?.(t);
       if (watched.has(t.wallet)) {
         minuteWatched++; unflushedWatched++;
         if (t.size * t.price >= 100) db.emit('trade', { wallet: t.wallet, name: label.get(t.wallet) ?? t.wallet.slice(0, 10), side: t.side, usd: Math.round(t.size * t.price), price: t.price, outcome: t.outcome, title: t.title, url: usLink(db, t.eventSlug, t.title).url });

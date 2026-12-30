@@ -27,6 +27,7 @@ export async function buildDigest(ctx: Ctx, raw: unknown, opts: { includeCongres
     const hours = Math.min(Math.max(Number(input.hours) || 24, 1), 24 * 30);
     const minScore = Math.min(Math.max(Number(input.minScore ?? ctx.cfg.minScore), 0), 100);
     items = ctx.db.recent(new Date(Date.now() - hours * 3_600_000).toISOString(), minScore, sources)
+      .filter((x) => !String(x.data.kind ?? '').startsWith('military-')) // the owner's own alerts, not part of the paid product
       .filter((x) => !x.reasons.some((r) => r.startsWith('+0 not alerted')) && (input.minScore !== undefined || x.score >= alertBar(x, ctx.cfg)));
     scope = `last ${hours}h, score ≥ ${minScore}`;
   }
