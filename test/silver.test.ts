@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { deflateRawSync } from 'node:zlib';
-import { parseLbma, parseSlv, parseUsgs, silverReference, silverView, usBalance, usFlows, usgsLinks } from '../src/data/silver.ts';
+import { parseHistory, parseSlv, parseUsgs, silverReference, silverView, usBalance, usFlows, usgsLinks } from '../src/data/silver.ts';
+import { flowOutlook, levelOutlook, priceOutlook } from '../src/data/silverForecast.ts';
 import { openDb } from '../src/db.ts';
 import type { Ctx } from '../src/context.ts';
 
@@ -27,12 +28,6 @@ function workbook(...tabs: Array<Array<Array<string | number | null>>>): Uint8Ar
   });
   return zip({ 'xl/sharedStrings.xml': `<sst>${strings.map((s) => `<si><t xml:space="preserve">${s}</t></si>`).join('')}</sst>`, ...files });
 }
-
-test('LBMA workbook: text and Excel-date months, silver column in million oz', () => {
-  const book = (metal: string) => workbook([['Month End', 'Gold', metal], [null, "Troy Ounces ('000s)"], ['2026-11', 314139, 899973], [42614, 244025, 969175]]);
-  assert.deepEqual(parseLbma(book('Silver')), [{ d: '2016-09-30', v: 969.175 }, { d: '2026-11-30', v: 899.973 }]);
-  assert.throws(() => parseLbma(book('Platinum')), /layout changed/);
-});
 
 // Cut from the USGS workbook "Silver in June 2026".
 const trade = (dir: string, total: number, unit = 'kilograms') => [[`Table 3. U.S. ${dir} of silver.`], [`[Data are in ${unit}, unless otherwise specified.]`], ['Period and country or locality', 'Bullion', null, 'Dore', null, 'Ores', null, 'Total'], ['2025'],
@@ -73,15 +68,41 @@ test('reference table: supply adds up to USGS consumption', () => {
   for (const y of silverReference().usa) near(y.mine + y.scrap + y.imports - y.exports, y.consumption, 60);
 });
 
-test('view: null before the first refresh; the public page never gets LBMA figures or error text', () => {
+test('view: null before the first refresh; the page never gets retired sources or error text', () => {
   const db = openDb(':memory:'), ctx = { db } as unknown as Ctx;
   assert.equal(silverView(ctx), null);
   db.kvSet('silver:sources', { spot: { at: 'x', ok: true }, usgs: { at: 'x', ok: false, error: 'secret path' }, london: { at: 'x', ok: true }, comex: { at: 'x', ok: true } });
-  const ins = db.raw.prepare('INSERT INTO silver_series (series, day, value) VALUES (?, ?, ?)');
-  ins.run('london', '2026-10-31', 928.8); ins.run('london', '2026-11-30', 899.973);
-  const own = silverView(ctx)!, pub = silverView(ctx, true)!;
-  near(own.london!.changePct, -3.1); assert.equal(own.balance, null);
-  assert.equal(pub.london, null);
-  assert.deepEqual(Object.keys(pub.sources), ['spot', 'usgs']); // retired and private sources are gone
-  assert.ok(!/899\.9|secret/.test(JSON.stringify(pub)));
+  db.raw.prepare('INSERT INTO silver_series (series, day, value) VALUES (?, ?, ?)').run('london', '2026-11-30', 899.973);
+  const v = silverView(ctx)!;
+  assert.equal(v.balance, null);
+  assert.deepEqual(Object.keys(v.sources), ['spot', 'usgs']);
+  assert.ok(!/899\.9|secret/.test(JSON.stringify(v)));
+});
+
+test('price history: finished weekdays only', () => {
+  const r = (day: string, avg_price: string) => ({ day: `${day} 00:00:00`, avg_price });
+  assert.deepEqual(parseHistory([r('2026-12-25', '42.5'), r('2026-12-26', '42.6'), r('2026-12-27', '42.6'), r('2026-12-28', '0'), r('2026-12-29', '41.9'), r('2026-12-30', '40.9')], '2026-12-30'), [{ d: '2026-12-25', v: 42.5 }, { d: '2026-12-29', v: 41.9 }]);
+});
+
+// A repeatable random walk: normal steps from a small seeded generator.
+const walk = (n: number, sd: (i: number) => number) => {
+  let s = 7, v = Math.log(30); const u = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  return Array.from({ length: n }, (_, i) => { v += sd(i) * Math.sqrt(-2 * Math.log(u())) * Math.cos(2 * Math.PI * u()); return { d: String(i), v: Math.exp(v) }; });
+};
+test('price outlook: no change in the middle, 8-in-10 range, wider after volatile weeks, no peeking', () => {
+  const p = walk(4000, () => 0.01), o = priceOutlook(p, 22, 'x')!;
+  near(o.mid, p.at(-1)!.v, 1e-9); assert.ok(o.lo < o.mid && o.hi > o.mid); assert.equal(o.tests, 120);
+  assert.ok(o.held! > 0.7 && o.held! < 0.9, `held ${o.held}`);
+  near(Math.log(o.hi / o.lo), 2 * 1.2816 * 0.01 * Math.sqrt(22), 0.03);
+  const wild = priceOutlook(walk(4000, (i) => (i > 3900 ? 0.03 : 0.01)), 22, 'x')!;
+  assert.ok(Math.log(wild.hi / wild.lo) > 1.5 * Math.log(o.hi / o.lo));
+  assert.equal(priceOutlook(p.slice(0, 300), 22, 'x'), null);
+});
+test('flow and level outlooks: average or last value, never below zero, null when too short', () => {
+  const p = [100, 120, 90, 110, 95, 105, 10, 200, 5, 60].map((v, i) => ({ d: String(i), v }));
+  const f = flowOutlook(p, 'x')!;
+  near(f.mid, (200 + 5 + 60) / 3, 1e-9); assert.equal(f.lo, 0); assert.equal(f.held, null);
+  const l = levelOutlook(p, 1, 'x')!;
+  assert.equal(l.mid, 60); near(l.hi - 60, 60 - l.lo, 1e-9);
+  assert.equal(flowOutlook(p.slice(0, 7), 'x'), null);
 });

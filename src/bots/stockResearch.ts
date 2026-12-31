@@ -1,5 +1,5 @@
 /**
- * On-demand research for one ranked stock (dashboard "Research" button): recent headlines naming the company,
+ * On-demand research for one ranked stock (`research <TICKER>`): recent headlines naming the company,
  * its recent SEC filings, and a short AI read of the business catalyst and the main risk. Cached 24 h in kv.
  * Without the LLM (no key, or the daily budget is spent) it still returns the headlines and filings.
  */

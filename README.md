@@ -116,8 +116,11 @@ Requests are Ed25519-signed (`src/polyus/client.ts`); nothing places orders yet.
 
 ## Live dashboard
 
-`npm start` (or `serve`) also serves a live desk at **http://127.0.0.1:8788**. To run it alone beside cron, use `node --experimental-strip-types src/main.ts dashboard`.
-It reads the shared SQLite event log, so it works however the bots are run. Panels:
+`node --experimental-strip-types src/main.ts dashboard` serves the site on http://127.0.0.1:8790 (public at info.stocksignal.cc through a Cloudflare tunnel). It is the only dashboard:
+read-only, with an hourly limit on live look-ups. It collects nothing itself: `npm start` (or `serve`) must be running to keep it current, and has no web page of its own.
+`research <TICKER>` adds headlines, SEC filings and an AI read to a ranked stock for 24 hours.
+Four pages share one header, each with its own address: **Overview** (`#overview`: funnel, signals tape, timeline, bot status, log), **Polymarket** (`#polymarket`),
+**Stocks: Congress & insiders** (`#stocks`) and **Silver** (`#silver`). Only the open page is drawn. Panels:
 
 * **Signal funnel:** a radial cone where angle is sector and distance from the centre is score. Alerts (≥ 80) sit in the throat and are pinned and labelled.
   Faint outer dots are filings dropped as noise today, one dot per filing. Click any dot to open its score breakdown; **Table** shows the same data as a list.
@@ -131,7 +134,7 @@ It reads the shared SQLite event log, so it works however the bots are run. Pane
 The colours come from the dataviz skill's validated palette on a navy surface. On the radial chart (where every pair of colours can sit together),
 three source hues pass all colour-blind checks: Form 4 blue, Congress orange, whales aqua. Dip setups are therefore drawn as a **shape** (hollow diamond), not a fourth hue.
 Stacked charts, where only neighbours touch, add violet for dips. Status colours (✓ ok, ✕ error, ▲ alert) always come with an icon and a label.
-It binds to localhost only. Set `dashboard.host` to `0.0.0.0` only behind your own authentication.
+It binds to localhost only; the tunnel is what makes it public.
 
 ## Military watch: new accounts betting on military action (`src/bots/military.ts`)
 
@@ -166,19 +169,22 @@ INTEL is a reason to look; BET is a pointer to a bet, **not a tested edge**: thr
 
 Spot price, US supply against ordinary use, fund holdings and futures positioning, with a what-if model of a US shortage or surplus. Display only: it
 sends no alerts, changes no scores, and is **not a tested trading signal**. `node --experimental-strip-types src/main.ts silver` refreshes and prints it.
-It is on the public page (`silver.public` in `config/app.json`), so it only uses sources that allow that:
+The page is public, so it only uses sources that allow that:
 
 | Number | Source | Why it may be shown | Updated |
 |---|---|---|---|
-| Spot price; we keep one a day | gold-api.com | its terms permit commercial use | 5 min |
+| Spot price, and daily averages since 2002 with a free `GOLD_API_KEY` in `.env` | gold-api.com | its terms permit commercial use | 5 min; history twice a day |
 | US mine output, imports, exports | USGS monthly silver survey | US public domain | monthly, about 4 months behind |
 | US by year, COMEX year-end stock, mines by country | `config/silver.json`, typed in from USGS Mineral Commodity Summaries | US public domain | by hand, each February |
 | Ounces held by SLV | SEC filings | public filings | quarterly |
 | Hedge-fund net position | CFTC | US public domain | weekly |
-| London vaults | LBMA | no reuse terms found, so **private page only** | monthly |
 
 * **US balance** = mine output + recycling + imports − exports − ordinary use. The first, third and fourth are the last 6 months scaled to a year; ordinary use is the
   2021–2024 average of USGS apparent consumption. It is rough, and it is a US figure: metal that leaves the US is still in the world market.
+* **Outlook** (`src/data/silverForecast.ts`): the next month for the price and futures position, and the next published period for trade, mine output and SLV holdings, each with an
+  8-in-10 range. The middle is the latest value (the last three months' average for trade and mines), because nothing tested did clearly better: on 179 separate months (2012–2026, each
+  trained on earlier data only) ridge, random forest, extra trees and LightGBM were 4–22% less accurate than "no change", ARIMA, ETS and Theta tied, and Chronos-2 (1.6% better) and
+  an AutoGluon ensemble (2.5% better, 83 months) were within noise. The price range scales with recent volatility and held about 79% of the time. It says how far, not which way.
 * **COMEX, London and Shanghai stocks and the World Silver Survey are summarized and linked, not reproduced.** Showing that data on a public or commercial page
   needs a licence or written permission (CME also forbids automated access). The summaries are the `reports` list in `config/silver.json`: written by hand, in our own
   words, rounded and dated. The panel marks one as possibly out of date after 45 days (or its own `maxAgeDays`). Never paste those tables in or fill them from a feed.

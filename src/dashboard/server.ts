@@ -1,52 +1,38 @@
 /**
- * Public read-only mode: requests that arrive through a Cloudflare tunnel (they carry `cf-connecting-ip`) can view
- * everything already computed, but cannot start new AI research (LLM spend), and live look-ups (trade review, wallet
- * drill-down) share a small hourly budget. Local requests (no such header) keep every feature.
+ * The dashboard: a public, read-only site (info.stocksignal.cc, through a Cloudflare tunnel). It shows what `run` has already
+ * computed and starts no work of its own: no AI research (LLM spend), and live look-ups (trade review, wallet drill-down)
+ * share a small hourly budget.
  *
- * Local live dashboard: GET / (page), GET /api/state (snapshot),  GET /api/open-picks (open paper positions, for followers), GET /api/wallet?address=0x… (drill-down), GET /api/events (Server-Sent Events tailing the
- * shared event log). Reads SQLite only, so it works beside `run`, `serve` or cron. Binds to 127.0.0.1 by default.
+ * GET / (page), GET /api/state (snapshot), GET /api/open-picks (open paper positions, for followers), GET /api/wallet?address=0x…
+ * (drill-down), GET /api/events (Server-Sent Events tailing the shared event log). Reads the shared SQLite file. Binds to 127.0.0.1.
  */
-import { flushTelegramOutbox } from '../lib/telegram.ts';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import type { Ctx } from '../context.ts';
 import { buildState } from './state.ts';
 import { isWallet, walletDetail } from './wallet.ts';
-import { tagRecentMarkets } from '../data/marketTags.ts';
-import { refreshDashboardMarkets } from '../data/marketStatus.ts';
-import { refreshBestBets } from '../bots/bestBets.ts';
-import { refreshCopyClv } from '../bots/clv.ts';
-import { trackPolyBets } from '../bots/polyBets.ts';
-import { researchPass } from '../bots/research.ts';
-import { refreshUsIndex } from '../data/polyUs.ts';
-import { refreshSilver } from '../data/silver.ts';
 import { reviewSignal } from '../data/relatedMarkets.ts';
-import { cachedResearch, researchStock } from '../bots/stockResearch.ts';
 import { openPicksApi } from '../bots/picks.ts';
-import type { Highlight } from '../bots/highlights.ts';
 
-/** `publicOnly`: every request is treated as public and no background jobs run (for a second, internet-facing instance). */
-export function startDashboard(ctx: Ctx, port = ctx.cfg.dashboard?.port ?? 8788, host = ctx.cfg.dashboard?.host ?? '127.0.0.1', publicOnly = false) {
+export function startDashboard(ctx: Ctx, port = ctx.cfg.dashboard.port, host = ctx.cfg.dashboard.host) {
   const page = new URL('./index.html', import.meta.url);
-  // Public visitors: live look-ups share PUBLIC_LOOKUPS_PER_HOUR; at most PUBLIC_STREAMS open event streams.
+  // Live look-ups share PUBLIC_LOOKUPS_PER_HOUR; at most PUBLIC_STREAMS open event streams.
   const PUBLIC_LOOKUPS_PER_HOUR = 60, PUBLIC_STREAMS = 40;
   let lookups: number[] = [], streams = 0;
   const lookupAllowed = () => { const now = Date.now(); lookups = lookups.filter((t) => now - t < 3_600_000); if (lookups.length >= PUBLIC_LOOKUPS_PER_HOUR) return false; lookups.push(now); return true; };
   createServer(async (req, res) => {
     try {
       const url = new URL(req.url ?? '/', 'http://localhost');
-      const isPublic = publicOnly || !!req.headers['cf-connecting-ip'];
       const deny = (code: number, msg: string) => { res.writeHead(code, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' }); return res.end(msg); };
-      if (isPublic && (url.pathname === '/api/review' || url.pathname === '/api/wallet') && !lookupAllowed())
+      if ((url.pathname === '/api/review' || url.pathname === '/api/wallet') && !lookupAllowed())
         return deny(429, 'The public page has used its live look-ups for this hour. Try again later.');
       if (url.pathname === '/' || url.pathname === '/index.html') {
         res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' });
-        const html = await readFile(page, 'utf8');
-        return res.end(isPublic ? html.replace("<script>\n'use strict';", "<script>\n'use strict';\nwindow.PUBLIC_VIEW = true;") : html);
+        return res.end(await readFile(page, 'utf8'));
       }
       if (url.pathname === '/api/state') {
         res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
-        return res.end(JSON.stringify(buildState(ctx, isPublic)));
+        return res.end(JSON.stringify(buildState(ctx)));
       }
       if (url.pathname === '/api/open-picks') {
         res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
@@ -73,18 +59,9 @@ export function startDashboard(ctx: Ctx, port = ctx.cfg.dashboard?.port ?? 8788,
         res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
         return res.end(body);
       }
-      if (url.pathname === '/api/stock') {
-        const t = (url.searchParams.get('t') ?? '').toUpperCase();
-        const h = ctx.db.kvGet<{ list: Highlight[] }>('highlights')?.list.find((x) => x.ticker === t);
-        if (!h) { res.writeHead(404, { 'content-type': 'text/plain' }); return res.end('not a ranked stock'); }
-        if (isPublic) { const hit = cachedResearch(ctx, t); if (!hit) return deny(403, 'Research runs on the private dashboard only.'); res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); return res.end(JSON.stringify(hit)); }
-        const body = JSON.stringify(await researchStock(ctx, h, url.searchParams.get('refresh') === '1'));
-        res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
-        return res.end(body);
-      }
       if (url.pathname === '/api/events') {
-        if (isPublic && streams >= PUBLIC_STREAMS) return deny(503, 'Too many viewers right now.');
-        if (isPublic) { streams++; req.on('close', () => streams--); }
+        if (streams >= PUBLIC_STREAMS) return deny(503, 'Too many viewers right now.');
+        streams++; req.on('close', () => streams--);
         res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive' });
         let last = Number(req.headers['last-event-id'] ?? url.searchParams.get('after') ?? ctx.db.maxEventId() - 60);
         const tick = () => {
@@ -99,47 +76,5 @@ export function startDashboard(ctx: Ctx, port = ctx.cfg.dashboard?.port ?? 8788,
     } catch (e) {
       res.writeHead(500, { 'content-type': 'text/plain' }); res.end((e as Error).message);
     }
-  }).listen(port, host, () => ctx.log(`dashboard${publicOnly ? ' (public, read-only)' : ''}: http://${host === '0.0.0.0' ? 'localhost' : host}:${port}`));
-  if (publicOnly) return; // the main instance does the background work
-  // Each background loop skips a pass while its last one is still running. A request that never settles must not
-  // stop a loop for good (Dec 13: Best trades, the bet tracker and research all froze), so a pass is abandoned
-  // after `limitMs` and the next one runs.
-  const guarded = (name: string, limitMs: number, fn: () => Promise<unknown>, quiet = false) => {
-    let busy = false;
-    return async () => {
-      if (busy) return;
-      busy = true;
-      let timer: ReturnType<typeof setTimeout> | undefined;
-      try {
-        await Promise.race([fn(), new Promise<never>((_, rej) => { timer = setTimeout(() => rej(new Error(`pass still running after ${Math.round(limitMs / 60_000)} min: abandoned`)), limitMs); })]);
-      } catch (e) { if (!quiet || /abandoned/.test((e as Error).message)) ctx.log(`${name}: ${(e as Error).message}`); }
-      finally { clearTimeout(timer); busy = false; }
-    };
-  };
-  // Topic tags for the stocks/crypto panel, then market status (open / ended / resolved), so finished Polymarket events leave the live panels.
-  const tag = guarded('tags', 15 * 60_000, async () => { await tagRecentMarkets(ctx); await refreshDashboardMarkets(ctx); }, true);
-  void tag(); setInterval(tag, 60_000).unref();
-  // Polymarket US event index (links go to polymarket.us), every 30 minutes.
-  const usIndex = guarded('polyus index', 20 * 60_000, () => refreshUsIndex(ctx.db), true);
-  void usIndex(); setInterval(usIndex, 30 * 60_000).unref();
-  // Best Polymarket trades: skilled wallets' open positions, every 5 minutes.
-  const best = guarded('best trades', 10 * 60_000, () => refreshBestBets(ctx), true);
-  setTimeout(best, 10_000).unref(); setInterval(best, 5 * 60_000).unref();
-  // Copy closing-line value of every watched wallet (the Best trades gate), every 6 hours.
-  const clvPass = guarded('clv', 2 * 3_600_000, async () => { const r = await refreshCopyClv(ctx); ctx.log(`clv: ${Object.keys(r.wallets).length} wallets scored`); await best(); });
-  setTimeout(clvPass, 2 * 60_000).unref(); setInterval(clvPass, 6 * 3_600_000).unref();
-  // Telegram resend queue (failed BUY / SELL / RESULT messages), every minute.
-  const flush = guarded('telegram outbox', 10 * 60_000, () => flushTelegramOutbox(ctx), true);
-  setInterval(flush, 60_000).unref();
-  // Bet tracker: BUY alerts for new Best trades, RESULT (and SELL) alerts for open ones, every minute (game time included).
-  const track = guarded('polybets', 15 * 60_000, () => trackPolyBets(ctx));
-  setTimeout(track, 20_000).unref(); setInterval(track, 60_000).unref();
-  // Silver panel: each source has its own interval (spot 5 min, stocks 6-24 h).
-  if (ctx.cfg.silver?.enabled !== false) {
-    const silver = guarded('silver', 10 * 60_000, () => refreshSilver(ctx));
-    setTimeout(silver, 5_000).unref(); setInterval(silver, 5 * 60_000).unref();
-  }
-  // Research check (sportsbook odds + analyst) for Best trades, Potential bets and open bets, every 5 minutes.
-  const check = guarded('research', 30 * 60_000, async () => { const r = await researchPass(ctx); if (r.analyst || r.settled) ctx.log(`research: ${r.books} book checks, ${r.analyst} analyst reports, ${r.settled} settled`); });
-  setTimeout(check, 45_000).unref(); setInterval(check, 5 * 60_000).unref();
+  }).listen(port, host, () => ctx.log(`dashboard (public, read-only): http://${host === '0.0.0.0' ? 'localhost' : host}:${port}`));
 }

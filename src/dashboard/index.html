@@ -41,7 +41,14 @@
   .chips { display: flex; gap: 6px; flex-wrap: wrap; }
   .chip { font-size: 11px; color: var(--ink-2); border: 1px solid var(--hair); border-radius: 999px; padding: 2px 9px; display: inline-flex; align-items: center; gap: 6px; background: var(--surface); }
   .dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; flex: none; }
-  .kpis { display: flex; gap: 8px; margin-left: auto; flex-wrap: wrap; justify-content: flex-end; }
+  .kpis { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
+  [hidden] { display: none !important; }
+  nav.tabs { position: sticky; top: 0; z-index: 5; background: var(--page); border-bottom: 1px solid var(--hair); margin-top: 8px; }
+  nav.tabs > div { max-width: 1880px; margin: 0 auto; padding: 0 14px; display: flex; gap: 4px; overflow-x: auto; }
+  nav.tabs a { flex: none; padding: 9px 14px 8px; font-size: 14px; font-weight: 600; color: var(--ink-2); text-decoration: none; border-bottom: 2px solid transparent; }
+  nav.tabs a:hover { color: var(--ink); }
+  nav.tabs a:focus-visible { outline: 2px solid var(--form4); outline-offset: -2px; }
+  nav.tabs a[aria-current] { color: var(--ink); border-bottom-color: var(--form4); }
   .kpi { background: var(--surface); border: 1px solid var(--hair); border-radius: 9px; padding: 6px 12px; min-width: 104px; }
   .kpi .l { font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); }
   .kpi .v { font-size: 20px; font-weight: 650; line-height: 1.2; }
@@ -76,11 +83,12 @@
   .ag-rep { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-bottom: 14px; }
   .ag-rep .ag-v { font-size: 12px; } .ag-rep b { font-size: 13px; }
   .ag-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+  .ag-wide { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 18px; margin-bottom: 14px; }
   .ag-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; }
   .ag-in { display: grid; grid-template-columns: minmax(0, 1fr) minmax(90px, 160px) 52px; gap: 10px; align-items: center; font-size: 12px; color: var(--ink-2); padding: 2px 0; }
   .ag-in input { width: 100%; accent-color: var(--form4); } .ag-in output { text-align: right; color: var(--ink); font-variant-numeric: tabular-nums; }
   .ag-list { margin: 0; padding-left: 0; list-style: none; } .ag-list li { margin-bottom: 7px; line-height: 1.5; color: var(--ink-2); }
-  @media (max-width: 1300px) { .ag-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } .ag-rep { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ag-grid, .ag-two { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 1300px) { .ag-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } .ag-rep { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ag-grid, .ag-two, .ag-wide { grid-template-columns: minmax(0, 1fr); } }
   @media (max-width: 700px) { .ag-rep { grid-template-columns: minmax(0, 1fr); } .ag-kpis { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
   .chip.bad { border-color: var(--critical); color: var(--ink); }
   .clock { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -184,7 +192,15 @@
   svg text { fill: var(--ink-2); font: 10px var(--sans); }
 
   .stack { display: grid; gap: 10px; align-content: start; min-width: 0; }
-  @media (max-width: 1300px) { .stack { grid-column: span 6; } }
+  @media (max-width: 1300px) { .stack { grid-column: span 6; } #page-overview .stack.span-3 { grid-column: span 12; grid-template-columns: 1fr 1fr; } #page-overview > :has(> #selected) { grid-column: span 12; } }
+  @media (max-width: 1300px) { #page-overview .stack.span-6 { grid-column: span 12; } }
+  @media (max-width: 800px) {
+    #page-overview .stack.span-3 { grid-template-columns: minmax(0, 1fr); }
+    nav.tabs a { padding: 9px 10px 8px; } nav.tabs .wide { display: none; }
+    .split { grid-template-columns: minmax(0, 1fr); } .page .card { overflow-x: auto; }
+    .rk-head, .rk-row { grid-template-columns: 34px minmax(0, 1fr) 104px 40px 14px; gap: 8px; } .rk-bar { width: 40px; }
+    .rk-co { display: block; }
+  }
   button.chip { cursor: pointer; font: 11px var(--sans); }
   button.chip[aria-pressed="true"] { color: var(--ink); border-color: var(--ink-2); background: var(--surface-2); }
   tr.detail td { background: var(--surface-2); padding: 4px 8px 8px; }
@@ -210,72 +226,29 @@
 </style>
 </head>
 <body>
-<div class="wrap">
+<div class="wrap" style="padding-bottom:0">
   <header class="top">
     <div class="brand"><span class="mark" aria-hidden="true"></span>FILINGS DESK <span style="color:var(--ink-3);font-weight:400;letter-spacing:0">insider &amp; whale monitor</span></div>
     <div class="chips" id="chips"></div>
     <button class="copyt" id="copyTickers" disabled title="Copy up to 10 stocks that pass the buy rule, as comma-separated tickers"><span class="l">Copy buys</span><span class="n" id="copyTickersPreview">loading…</span></button>
     <div class="clock" id="clock">--:--:--</div>
-    <div class="kpis" id="kpis"></div>
   </header>
+</div>
+<nav class="tabs" aria-label="Pages"><div>
+  <a href="#overview">Overview</a>
+  <a href="#polymarket">Polymarket</a>
+  <a href="#stocks">Stocks<span class="wide">: Congress &amp; insiders</span></a>
+  <a href="#silver" id="silverTab" hidden>Silver</a>
+</div></nav>
 
+<!-- Overview: every source together, and the health of the bots -->
+<main class="wrap page" id="page-overview" hidden>
+  <div class="kpis span-12" id="kpis"></div>
   <div class="tape" aria-label="Live event tape"><div class="live"><span class="dot" style="background:#fff"></span>LIVE</div><div class="track" id="tape"></div></div>
-
-  <!-- Best Polymarket trades: open bets of the most skilled watched wallets -->
-  <section class="card span-12">
-    <h2>Best Polymarket trades <span class="sub" id="pbSub">open bets of watched wallets with proven skill (settled) · games &amp; events · hedges left out</span></h2>
-    <div id="polyBest"></div>
-  </section>
-
-  <!-- Potential Polymarket bets: out of interest only (no alerts, not tracked) -->
-  <section class="card span-12">
-    <h2>Potential Polymarket bets <span class="sub" id="pwSub">out of interest, not buys · no alerts · not tracked</span></h2>
-    <div id="polyWatch"></div>
-  </section>
-
-  <!-- Polymarket bet tracker: each Best-trade BUY alert opened as a bet, followed to a SELL alert or the result -->
-  <section class="card span-12">
-    <h2>Polymarket bets <span class="sub" id="ptSub">opened at each BUY alert · closed at the SELL alert or the result · alerts go to Telegram</span></h2>
-    <div class="pk-kpis" id="ptKpis" style="margin-bottom:8px"></div>
-    <div class="pk-sec" style="margin-top:0">Open bets</div><div class="scroll" style="max-height:300px" id="ptOpen"></div>
-    <div class="pk-sec">History</div><div class="scroll" style="max-height:300px" id="ptClosed"></div>
-  </section>
-
-  <!-- Silver: price, US supply flows, fund holdings, futures positioning -->
-  <section class="card span-12" id="silverCard" style="display:none">
-    <h2>Silver supply <span class="sub">price, US supply and use, fund holdings · information only, not a tested signal</span></h2>
-    <div class="ag-v" id="agVerdict" style="margin-bottom:10px"></div>
-    <div class="ag-kpis" id="agKpis"></div>
-    <div class="pk-sec" style="margin-top:0">What the vault and market reports say</div>
-    <div class="ag-rep" id="agReports"></div>
-    <div class="ag-grid">
-      <div><div class="pk-h">US imports and exports by month (million oz)</div><div id="agFlows"></div></div>
-      <div><div class="pk-h">Silver held by the SLV fund, quarter end (million oz)</div><div id="agSlv"></div></div>
-      <div><div class="pk-h">COMEX vault stock, year end (million oz)</div><div id="agComex"></div></div>
-    </div>
-    <div class="ag-two">
-      <div><div class="pk-sec">US shortage or surplus: try your own numbers <button class="tog" id="agReset" style="margin-left:6px;text-transform:none;letter-spacing:0">Reset</button></div><div id="agModel"></div></div>
-      <div><div class="pk-sec">United States by year (million oz)</div><div class="scroll" id="agUsa"></div>
-        </div>
-    </div>
-    <div class="ag-grid">
-      <div><div class="pk-h">Spot price, one reading a day ($/oz)</div><div id="agPrice"></div></div>
-      <div><div class="pk-h">Hedge funds' net futures position (contracts)</div><div id="agFunds"></div></div>
-      <div id="agLondonBox"><div class="pk-h">London vaults, month end (million oz) <span class="mute" style="font-weight:400">· private page only</span></div><div id="agLondon"></div></div>
-    </div>
-    <div class="ag-two">
-      <div><div class="pk-sec">Largest mine producers, 2025 (million oz)</div><div id="agMines"></div></div>
-      <div><div class="pk-sec">Other things that move the price</div><div id="agFactors"></div></div>
-    </div>
-    <p class="pk-note" id="agSources"></p>
-  </section>
-
-  <!-- Row 1 -->
   <section class="card span-3">
     <h2>Selected signal <span class="sub">click any dot or row</span></h2>
     <div id="selected"></div>
   </section>
-
   <section class="card span-6 funnel-card">
     <h2>Signal funnel <span class="sub">angle = sector · distance from centre = score (stock alerts ≥ <span id="thr">80</span>, whales ≥ <span id="wthr">90</span>) · last 7 days · drag to rotate / tilt, fling to spin, double-click to reset</span>
       <button class="tog" id="funnelSpin" aria-pressed="true" title="Slowly rotate the funnel when idle">Spin</button>
@@ -292,49 +265,30 @@
       <span><span class="faint"></span>Filing dropped as noise today (1 dot = 1)</span>
     </div>
   </section>
-
   <div class="span-3 stack">
     <section class="card">
-      <h2>Whale tracker <span class="sub" id="wlSub"></span></h2>
-      <div class="scroll" style="max-height:300px" id="watchlist"></div>
+      <h2>Noise filter <span class="sub">today</span></h2>
+      <div id="noise"></div>
     </section>
     <section class="card">
-      <h2>Stocks &amp; crypto bets <span class="sub">watched wallets · 7 days</span></h2>
-      <div class="chips" id="finChips" role="group" aria-label="Filter by topic" style="margin-bottom:8px"></div>
-      <div class="scroll" style="max-height:330px" id="finance"></div>
+      <h2>Agents <span class="sub">bots &amp; stream</span></h2>
+      <div id="agents"></div>
     </section>
   </div>
-
-  <!-- Row 2 -->
-  <section class="card span-5">
+  <section class="card span-6">
     <h2>Signals tape <span class="sub">every scored event · newest first</span></h2>
     <div class="scroll" style="max-height:330px" id="signalsTape"></div>
   </section>
-  <section class="card span-3">
-    <h2>Noise filter <span class="sub">today</span></h2>
-    <div id="noise"></div>
-  </section>
-  <section class="card span-4">
-    <h2>Sector heatmap <span class="sub">signals per hour · last 24 h</span></h2>
-    <div id="heat"></div>
-  </section>
-
-  <!-- Row 3 -->
-  <section class="card span-6">
-    <h2>Timeline <span class="sub">signals per 30 min · last 24 h · ▲ = alert sent</span></h2>
-    <div id="timeline"></div>
-  </section>
-  <section class="card span-3">
-    <h2>Congress radar <span class="sub">click a trade to review it</span></h2>
-    <form id="tickerForm" style="display:flex;gap:6px;margin-bottom:8px"><input id="tickerIn" aria-label="Ticker" placeholder="Ticker, e.g. MSFT" autocomplete="off" style="flex:1;min-width:0;background:var(--surface-2);color:var(--ink);border:1px solid var(--hair);border-radius:6px;padding:4px 8px;font:12px var(--sans)"><button class="tog" type="submit">Find trades</button></form>
-    <div class="scroll" style="max-height:300px" id="congress"></div>
-  </section>
-  <section class="card span-3">
-    <h2>Agents <span class="sub">bots &amp; stream</span></h2>
-    <div id="agents"></div>
-  </section>
-
-  <!-- Row 4 -->
+  <div class="span-6 stack">
+    <section class="card">
+      <h2>Timeline <span class="sub">signals per 30 min · last 24 h · ▲ = alert sent</span></h2>
+      <div id="timeline"></div>
+    </section>
+    <section class="card">
+      <h2>Sector heatmap <span class="sub">signals per hour · last 24 h</span></h2>
+      <div id="heat"></div>
+    </section>
+  </div>
   <section class="card span-4">
     <h2>Desk log <span class="sub">every bot, every reason</span></h2>
     <div class="log" id="log"></div>
@@ -344,25 +298,54 @@
     <div class="scroll" style="max-height:300px" id="briefs"></div>
   </section>
   <section class="card span-4">
+    <h2>Data cost <span class="sub">free official feeds</span></h2>
+    <div id="costs"></div>
+  </section>
+</main>
+
+<!-- Polymarket: bets to copy, the tracker, watched wallets -->
+<main class="wrap page" id="page-polymarket" hidden>
+  <section class="card span-12">
+    <h2>Best Polymarket trades <span class="sub" id="pbSub">open bets of watched wallets with proven skill (settled) · games &amp; events · hedges left out</span></h2>
+    <div id="polyBest"></div>
+  </section>
+  <section class="card span-12">
+    <h2>Potential Polymarket bets <span class="sub" id="pwSub">out of interest, not buys · no alerts · not tracked</span></h2>
+    <div id="polyWatch"></div>
+  </section>
+  <section class="card span-12">
+    <h2>Polymarket bets <span class="sub" id="ptSub">opened at each BUY alert · closed at the SELL alert or the result · alerts go to Telegram</span></h2>
+    <div class="pk-kpis" id="ptKpis" style="margin-bottom:8px"></div>
+    <div class="pk-sec" style="margin-top:0">Open bets</div><div class="scroll" style="max-height:300px" id="ptOpen"></div>
+    <div class="pk-sec">History</div><div class="scroll" style="max-height:300px" id="ptClosed"></div>
+  </section>
+  <section class="card span-4">
+    <h2>Whale tracker <span class="sub" id="wlSub"></span></h2>
+    <div class="scroll" style="max-height:300px" id="watchlist"></div>
+  </section>
+  <section class="card span-4">
+    <h2>Stocks &amp; crypto bets <span class="sub">watched wallets · 7 days</span></h2>
+    <div class="chips" id="finChips" role="group" aria-label="Filter by topic" style="margin-bottom:8px"></div>
+    <div class="scroll" style="max-height:330px" id="finance"></div>
+  </section>
+  <section class="card span-4">
     <h2>Whale trades <span class="sub">watched wallets · live</span></h2>
     <div class="scroll" style="max-height:300px" id="trades"></div>
   </section>
-
-  <!-- Polymarket history: whale signals on markets that are over -->
   <section class="card span-12">
     <h2>Completed Polymarket events <span class="sub" id="pcSub">whale signals on markets that have ended · for review, not live</span></h2>
     <div class="pk-kpis" id="pcKpis" style="margin-bottom:8px"></div>
     <div class="scroll" style="max-height:360px" id="polyCompleted"></div>
   </section>
+</main>
 
-  <!-- Stocks to analyze -->
+<!-- Stocks bought by members of Congress and company insiders -->
+<main class="wrap page" id="page-stocks" hidden>
   <section class="card span-12">
     <h2>Candidate rankings <span class="sub" id="hlSub">stocks bought by insiders or members of Congress · price setup + catalyst</span></h2>
     <div id="hlTabs" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px"></div>
     <div class="scroll" style="max-height:760px" id="highlights"></div>
   </section>
-
-  <!-- Recommended buys: paper portfolio -->
   <section class="card span-12">
     <h2>Recommended buys · paper portfolio <span class="sub" id="pkSub">top buy candidates, bought into 20 slots and sold by a backtested rule</span><span id="pkTools"></span></h2>
     <div class="pk-warn" id="pkWarn"></div>
@@ -379,6 +362,19 @@
     <div class="pk-sec">Sold picks</div><div class="scroll" style="max-height:360px" id="pkClosed"></div>
     <div class="pk-sec">Buy signals sent</div><div class="scroll" style="max-height:360px" id="pkSignals"></div>
   </section>
+  <section class="card span-3">
+    <h2>Congress radar <span class="sub">click a trade to review it</span></h2>
+    <form id="tickerForm" style="display:flex;gap:6px;margin-bottom:8px"><input id="tickerIn" aria-label="Ticker" placeholder="Ticker, e.g. MSFT" autocomplete="off" style="flex:1;min-width:0;background:var(--surface-2);color:var(--ink);border:1px solid var(--hair);border-radius:6px;padding:4px 8px;font:12px var(--sans)"><button class="tog" type="submit">Find trades</button></form>
+    <div class="scroll" style="max-height:300px" id="congress"></div>
+  </section>
+  <section class="card span-3">
+    <h2>Dip setups <span class="sub">below the buyer's entry, turning up</span></h2>
+    <div class="scroll" style="max-height:280px" id="dips"></div>
+  </section>
+  <section class="card span-6">
+    <h2>Backtest <span class="sub" id="btSub">copy on disclosure vs dip-and-turn</span></h2>
+    <div id="backtest"></div>
+  </section>
   <section class="card span-12">
     <h2>Dip entry · paper tracking <span class="sub" id="dpSub">sharp dip in a calmer stock after an insider or House buy · no alerts</span></h2>
     <div class="pk-kpis" id="dpKpis"></div>
@@ -388,21 +384,42 @@
     <h2>Alert track record <span class="sub" id="trSub">how the alerts you were sent have done since</span></h2>
     <div id="track"></div>
   </section>
+</main>
 
-  <!-- Row 5 -->
-  <section class="card span-3">
-    <h2>Dip setups <span class="sub">below the buyer's entry, turning up</span></h2>
-    <div class="scroll" style="max-height:280px" id="dips"></div>
+<!-- Silver: price, US supply flows, fund holdings, futures positioning -->
+<main class="wrap page" id="page-silver" hidden>
+  <section class="card span-12">
+    <h2>Silver supply <span class="sub">price, US supply and use, fund holdings · information only, not a tested signal</span></h2>
+    <div class="ag-v" id="agVerdict" style="margin-bottom:10px"></div>
+    <div class="ag-kpis" id="agKpis"></div>
+    <div class="pk-sec" style="margin-top:0">What the vault and market reports say</div>
+    <div class="ag-rep" id="agReports"></div>
+    <div class="ag-wide">
+      <div><div class="pk-h">Spot price, past year and the next month ($/oz, daily average)</div><div id="agPrice"></div></div>
+      <div><div class="pk-h">What to expect next</div><div class="scroll" id="agOutlook"></div></div>
+    </div>
+    <div class="ag-grid">
+      <div><div class="pk-h">US imports and exports by month (million oz)</div><div id="agFlows"></div></div>
+      <div><div class="pk-h">US mine output by month (million oz)</div><div id="agMine"></div></div>
+      <div><div class="pk-h">Hedge funds' net futures position (contracts)</div><div id="agFunds"></div></div>
+    </div>
+    <div class="ag-two" style="margin-top:14px">
+      <div><div class="pk-h">Inventory: silver held by the SLV fund, quarter end (million oz)</div><div id="agSlv"></div></div>
+      <div><div class="pk-h">Inventory: COMEX vault stock, year end (million oz)</div><div id="agComex"></div></div>
+    </div>
+    <p class="pk-note" id="agInvNote"></p>
+    <div class="ag-two">
+      <div><div class="pk-sec">US shortage or surplus: try your own numbers <button class="tog" id="agReset" style="margin-left:6px;text-transform:none;letter-spacing:0">Reset</button></div><div id="agModel"></div></div>
+      <div><div class="pk-sec">United States by year (million oz)</div><div class="scroll" id="agUsa"></div>
+        </div>
+    </div>
+    <div class="ag-two">
+      <div><div class="pk-sec">Largest mine producers, 2025 (million oz)</div><div id="agMines"></div></div>
+      <div><div class="pk-sec">Other things that move the price</div><div id="agFactors"></div></div>
+    </div>
+    <p class="pk-note" id="agSources"></p>
   </section>
-  <section class="card span-6">
-    <h2>Backtest <span class="sub" id="btSub">copy on disclosure vs dip-and-turn</span></h2>
-    <div id="backtest"></div>
-  </section>
-  <section class="card span-3">
-    <h2>Data cost <span class="sub">free official feeds</span></h2>
-    <div id="costs"></div>
-  </section>
-</div>
+</main>
 <div id="drawerBack"></div>
 <aside id="drawer" role="dialog" aria-modal="true" aria-labelledby="dwName" tabindex="-1"></aside>
 <div id="tip" role="tooltip"></div>
@@ -531,7 +548,7 @@ function sectorsOf(s) {
   return fixed.filter((x) => present.has(x) || ['defense', 'tech', 'energy', 'prediction markets'].includes(x)).concat([...present].filter((x) => !fixed.includes(x)));
 }
 function layoutFunnel() {
-  const s = STATE; if (!s) return;
+  const s = STATE; if (!s || !cvs.offsetParent) return;
   const dpr = devicePixelRatio || 1, w = cvs.clientWidth, h = cvs.clientHeight;
   cvs.width = w * dpr; cvs.height = h * dpr; g.setTransform(dpr, 0, 0, dpr, 0, 0);
   const secs = sectorsOf(s);
@@ -739,7 +756,7 @@ function drawFunnel(t) {
   g.font = '10px system-ui'; g.fillStyle = ink2; g.textAlign = 'center'; g.fillText('top score · 7d', cx, throat.y + 22); g.textAlign = 'left';
   if (hoverPt) { g.beginPath(); g.arc(hoverPt.x, hoverPt.y, 9, 0, Math.PI * 2); g.strokeStyle = ink; g.lineWidth = 1; g.stroke(); }
 }
-function loop(t) { if (cvs.style.display !== 'none') drawFunnel(t); requestAnimationFrame(loop); }
+function loop(t) { if (cvs.offsetParent) drawFunnel(t); /* not while its page or the canvas is hidden */ requestAnimationFrame(loop); }
 requestAnimationFrame(loop);
 function nearest(ev) {
   const b = cvs.getBoundingClientRect(), x = ev.clientX - b.left, y = ev.clientY - b.top;
@@ -797,7 +814,6 @@ cvs.addEventListener('pointerleave', () => { if (drag?.moved) return; hoverPt = 
 const spinBtn = $('funnelSpin');
 spinBtn.setAttribute('aria-pressed', String(spinOn));
 spinBtn.addEventListener('click', () => { spinOn = !spinOn; spinBtn.setAttribute('aria-pressed', String(spinOn)); localStorage.setItem('funnelSpin', spinOn ? 'on' : 'off'); });
-addEventListener('resize', () => layoutFunnel());
 $('funnelTable').addEventListener('click', (e) => {
   const on = e.target.getAttribute('aria-pressed') !== 'true'; e.target.setAttribute('aria-pressed', String(on));
   cvs.style.display = on ? 'none' : 'block'; $('stages').style.display = on ? 'none' : 'grid'; $('funnelTableView').style.display = on ? 'block' : 'none';
@@ -1015,23 +1031,16 @@ function hlSpark(h, W = 150, H = 34) {
   svg.addEventListener('pointerleave', () => { dot.style.display = 'none'; hideTip(); });
   return svg;
 }
-function hlResearchBlock(h, s) {
+function hlResearchBlock(h) {
   const r = h.research;
-  const run = async (btn, force) => {
-    btn.disabled = true; btn.textContent = 'Researching… (news, SEC filings, AI read: 10–30 s)';
-    try { const res = await fetch(`api/stock?t=${encodeURIComponent(h.ticker)}${force ? '&refresh=1' : ''}`, { cache: 'no-store' }); if (!res.ok) throw new Error(await res.text()); h.research = await res.json(); renderHighlights(s); }
-    catch (e) { btn.disabled = false; btn.textContent = `Research failed: ${e.message} (retry)`; }
-  };
-  if (!r && window.PUBLIC_VIEW) return el('div', { class: 'rk-sec mute' }, 'AI research for this stock has not been run yet (it runs on the private dashboard).');
-  if (!r) { const btn = el('button', { class: 'tog', onclick: () => run(btn, false) }, 'Research: recent news, SEC filings and an AI read of the catalyst'); return el('div', { class: 'rk-sec' }, btn); }
+  if (!r) return el('div', { class: 'rk-sec mute' }, 'No AI research for this stock in the last 24 hours.');
   const sec = (t, v) => v ? el('div', { class: 'rk-sec' }, el('div', { class: 'rk-h' }, t), el('div', {}, v)) : null;
-  const again = window.PUBLIC_VIEW ? '' : el('button', { class: 'tog', onclick: () => run(again, true) }, 'Refresh research');
   return el('div', {},
     ...[sec('Business catalyst', r.catalyst), sec('Main risk', r.risk), sec('Next to watch', r.watch)].filter(Boolean),
     ...(!r.ai ? [el('div', { class: 'mute rk-sec' }, 'AI read unavailable (no key, or today’s LLM budget is spent): headlines and filings only.')] : []),
     ...(r.news.length ? [el('div', { class: 'rk-sec' }, el('div', { class: 'rk-h' }, 'Recent headlines'), el('ul', { class: 'rk-list' }, r.news.slice(0, 6).map((n) => el('li', {}, el('span', { class: 'mute' }, `${n.date} `), el('a', { href: n.link, target: '_blank', rel: 'noopener' }, n.title), n.source ? el('span', { class: 'mute' }, ` · ${n.source}`) : ''))))] : []),
     ...(r.filings.length ? [el('div', { class: 'rk-sec' }, el('div', { class: 'rk-h' }, 'SEC filings, last 120 days'), el('ul', { class: 'rk-list' }, r.filings.map((f) => el('li', {}, el('span', { class: 'mute' }, `${f.date} `), el('a', { href: f.url, target: '_blank', rel: 'noopener' }, f.form), f.what ? el('span', { class: 'mute' }, ` · ${f.what}`) : ''))))] : []),
-    el('div', { class: 'rk-foot' }, `Researched ${ago(r.at)} · `, again));
+    el('div', { class: 'rk-foot' }, `Researched ${ago(r.at)}`));
 }
 function renderHighlights(s) {
   const H0 = s.highlights;
@@ -1061,7 +1070,7 @@ function renderHighlights(s) {
           el('div', { class: 'rk-sec' }, el('div', { class: 'rk-h' }, 'Why it’s here'), el('div', {}, d.whyHere)),
           el('div', { class: 'rk-sec' }, el('div', { class: 'rk-h' }, `Why ${HL_ASSESS[h.assessment].toLowerCase()}`), el('div', {}, d.whyCall)),
           el('div', { class: 'rk-sec' }, el('div', { class: 'rk-h' }, 'What would change the call'), el('div', {}, d.change)),
-          hlResearchBlock(h, s),
+          hlResearchBlock(h),
           el('div', { class: 'rk-links' }, ...d.links.map((l) => el('a', { href: l.url, target: '_blank', rel: 'noopener' }, l.label))),
           el('div', { class: 'rk-foot' }, `Signal published ${b.filed || b.date} · ranking as of ${new Date(H0.at).toLocaleString()} · `, el('button', { class: 'tog', onclick: () => openReview(b.id) }, 'Open trade review'))),
         el('div', { class: 'rk-chart' }, el('div', { class: 'rk-h' }, '90 days · dashed = buyer’s entry'), hlSpark(h, 300, 110),
@@ -1117,50 +1126,60 @@ function indexChart(points, { title, H = 170 } = {}) {
 }
 
 // ── silver supply panel ────────────────────────────────────────────────────────────────────────
-/** One series over real dates, with a crosshair tooltip. `points`: [{d, v}]. */
-function dateLine(points, { label, f, tip: ft = f, H = 170 }) {
+/** One series over real dates, with a crosshair tooltip. `points`: [{d, v}]. `fc`: {d, mid, lo, hi} adds the outlook as a widening band. */
+function dateLine(points, { label, f, tip: ft = f, H = 170, fc = null }) {
   const box = el('div', { class: 'ixc' });
   if (points.length < 2) { box.append(el('div', { class: 'empty' }, 'No history yet.')); return box; }
   requestAnimationFrame(() => {
-    const W = Math.max(240, box.clientWidth), pl = 40, pr = 56, pt = 10, pb = 20, T = points.map((p) => Date.parse(p.d)), t0 = T[0], t1 = T.at(-1);
-    const vs = points.map((p) => p.v), min = Math.min(...vs), max = Math.max(...vs), raw = (max - min || max * 0.1 || 1) / 3, mag = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 5, 10].map((k) => k * mag).find((k) => k >= raw);
+    const W = Math.max(240, box.clientWidth), pl = 40, pr = 56, pt = 10, pb = 20, T = points.map((p) => Date.parse(p.d)), t0 = T[0], tl = T.at(-1), t1 = fc ? Date.parse(fc.d) : tl;
+    const vs = points.map((p) => p.v), min = Math.min(...vs, fc?.lo ?? Infinity), max = Math.max(...vs, fc?.hi ?? -Infinity), raw = (max - min || max * 0.1 || 1) / 3, mag = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 5, 10].map((k) => k * mag).find((k) => k >= raw);
     const lo = Math.floor(min / step) * step, hi = Math.ceil(max / step) * step;
     const x = (t) => pl + ((t - t0) / (t1 - t0 || 1)) * (W - pl - pr), y = (v) => pt + (1 - (v - lo) / (hi - lo || 1)) * (H - pt - pb);
-    const svg = sv('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': `${label}: ${ft(vs[0])} on ${points[0].d}, ${ft(vs.at(-1))} on ${points.at(-1).d}, low ${ft(min)}, high ${ft(max)}` });
+    const svg = sv('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': `${label}: ${ft(vs[0])} on ${points[0].d}, ${ft(vs.at(-1))} on ${points.at(-1).d}, low ${ft(Math.min(...vs))}, high ${ft(Math.max(...vs))}${fc ? `; outlook for ${fc.d}: ${ft(fc.lo)} to ${ft(fc.hi)}` : ''}` });
     for (let g = lo; g <= hi + step / 2; g += step) svg.append(sv('line', { x1: pl, x2: W - pr, y1: y(g), y2: y(g), stroke: css('--grid') }), sv('text', { x: pl - 5, y: y(g) + 3, 'text-anchor': 'end' }, f(g)));
-    svg.append(sv('text', { x: pl, y: H - 4 }, dayTxt(points[0].d)), sv('text', { x: W - pr, y: H - 4, 'text-anchor': 'end' }, dayTxt(points.at(-1).d)));
+    svg.append(sv('text', { x: pl, y: H - 4 }, dayTxt(points[0].d)), sv('text', { x: W - pr, y: H - 4, 'text-anchor': 'end' }, dayTxt(fc ? fc.d : points.at(-1).d)));
+    if (fc) {
+      const xs = x(tl), ys = y(vs.at(-1)), xe = x(t1);
+      svg.append(sv('path', { d: `M${xs},${ys} L${xe},${y(fc.hi)} V${y(fc.lo)} Z`, fill: css('--form4'), 'fill-opacity': 0.22 }), sv('line', { x1: xs, y1: ys, x2: xe, y2: y(fc.mid), stroke: css('--form4'), 'stroke-width': 2, 'stroke-dasharray': '4 4' }));
+      const far = y(fc.lo) - y(fc.hi) >= 26; // room for all three labels
+      if (far) svg.append(sv('text', { x: xe + 8, y: y(fc.hi) + 4 }, ft(fc.hi)), sv('text', { x: xe + 8, y: y(fc.lo) + 4 }, ft(fc.lo)));
+    }
     svg.append(sv('path', { d: points.map((p, i) => `${i ? 'L' : 'M'}${x(T[i]).toFixed(1)},${y(p.v).toFixed(1)}`).join(''), fill: 'none', stroke: css('--form4'), 'stroke-width': 2, 'stroke-linejoin': 'round' }));
-    svg.append(sv('text', { x: W - pr + 8, y: y(vs.at(-1)) + 4, style: `fill:${css('--ink')};font-size:12px` }, ft(vs.at(-1))));
-    const dot = sv('circle', { r: 4, cx: x(t1), cy: y(vs.at(-1)), fill: css('--form4'), stroke: css('--surface'), 'stroke-width': 2 });
+    const end = fc ? fc.mid : vs.at(-1);
+    svg.append(sv('text', { x: W - pr + 8, y: y(end) + 4, style: `fill:${css('--ink')};font-size:12px` }, ft(end)));
+    const dot = sv('circle', { r: 4, cx: x(tl), cy: y(vs.at(-1)), fill: css('--form4'), stroke: css('--surface'), 'stroke-width': 2 });
     const cross = sv('line', { y1: pt, y2: H - pb, stroke: css('--axis'), style: 'display:none' }), hit = sv('rect', { x: pl, y: 0, width: W - pl - pr, height: H, fill: 'transparent' });
     svg.append(cross, dot, hit);
     hit.addEventListener('pointermove', (ev) => {
       const t = t0 + ((ev.clientX - svg.getBoundingClientRect().left - pl) / (W - pl - pr)) * (t1 - t0);
+      if (fc && t > (tl + t1) / 2) { cross.style.display = 'none'; showTip(ev.clientX, ev.clientY, [el('div', { class: 'v' }, `${ft(fc.lo)} to ${ft(fc.hi)}`), el('div', { class: 'k' }, `8-in-10 range for ${fc.d} · middle ${ft(fc.mid)}`)]); return; }
       let i = 0; for (let k = 1; k < T.length; k++) if (Math.abs(T[k] - t) < Math.abs(T[i] - t)) i = k;
       cross.setAttribute('x1', x(T[i])); cross.setAttribute('x2', x(T[i])); cross.style.display = ''; dot.setAttribute('cx', x(T[i])); dot.setAttribute('cy', y(vs[i]));
       showTip(ev.clientX, ev.clientY, [el('div', { class: 'v' }, ft(vs[i])), el('div', { class: 'k' }, points[i].d)]);
     });
-    hit.addEventListener('pointerleave', () => { cross.style.display = 'none'; dot.setAttribute('cx', x(t1)); dot.setAttribute('cy', y(vs.at(-1))); hideTip(); });
+    hit.addEventListener('pointerleave', () => { cross.style.display = 'none'; dot.setAttribute('cx', x(tl)); dot.setAttribute('cy', y(vs.at(-1))); hideTip(); });
     box.replaceChildren(svg);
   });
   return box;
 }
-/** Columns side by side per row. rows: [{label, note, ...values}], keys: [[field, name, css colour]]; labels the last column of a single series. */
+/** Columns side by side per row. rows: [{label, note, ...values}], keys: [[field, name, css colour]]; labels the last column of a single series.
+ *  A row with `fc: {field: {lo, hi}}` is an outlook: outlined, with its range as a whisker. */
 function columns(rows, keys, { every = 1, H = 170 } = {}) {
   const box = el('div', { class: 'ixc' });
   if (!rows.length) { box.append(el('div', { class: 'empty' }, 'No data yet.')); return box; }
   requestAnimationFrame(() => {
-    const W = Math.max(240, box.clientWidth), pl = 34, pt = 14, pb = 20, max = Math.max(...rows.flatMap((r) => keys.map(([k]) => r[k]))), raw = max / 3, mag = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 5, 10].map((k) => k * mag).find((k) => k >= raw), hi = Math.ceil(max / step) * step;
+    const W = Math.max(240, box.clientWidth), pl = 34, pt = 14, pb = 20, max = Math.max(...rows.flatMap((r) => keys.map(([k]) => r.fc?.[k].hi ?? r[k]))), raw = max / 3, mag = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 5, 10].map((k) => k * mag).find((k) => k >= raw), hi = Math.ceil(max / step) * step;
     const y = (v) => pt + (1 - v / hi) * (H - pt - pb), band = (W - pl - 12) / rows.length, bw = Math.min(24, (band * 0.8) / keys.length - 2);
     const svg = sv('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': rows.map((r) => `${r.note}: ${keys.map(([k, n]) => `${n} ${r[k].toFixed(1)}`).join(', ')}`).join('; ') });
     for (let g = 0; g <= hi + step / 2; g += step) svg.append(sv('line', { x1: pl, x2: W, y1: y(g), y2: y(g), stroke: css(g ? '--grid' : '--axis') }), sv('text', { x: pl - 5, y: y(g) + 3, 'text-anchor': 'end' }, fmt(g)));
     rows.forEach((r, i) => {
       const cx = pl + band * (i + 0.5), x0 = cx - (keys.length * (bw + 2) - 2) / 2;
-      keys.forEach(([k, , c], j) => { const h = y(0) - y(r[k]); if (h > 0.5) svg.append(sv('path', { d: roundTop(x0 + j * (bw + 2), y(r[k]), bw, h, Math.min(4, h, bw / 2)), fill: css(c) })); });
+      keys.forEach(([k, , c], j) => { const h = y(0) - y(r[k]); if (h > 0.5) svg.append(sv('path', { d: roundTop(x0 + j * (bw + 2), y(r[k]), bw, h, Math.min(4, h, bw / 2)), ...(r.fc ? { fill: css(c), 'fill-opacity': 0.22, stroke: css(c), 'stroke-dasharray': '3 2' } : { fill: css(c) }) }));
+        if (r.fc) { const m = x0 + j * (bw + 2) + bw / 2; svg.append(sv('line', { x1: m, x2: m, y1: y(r.fc[k].lo), y2: y(r.fc[k].hi), stroke: css('--ink-2'), 'stroke-width': 1.5 })); } });
       if (keys.length === 1) svg.append(sv('text', { x: cx, y: y(r[keys[0][0]]) - 4, 'text-anchor': 'middle', style: `fill:${css('--ink')}` }, fmt(Math.round(r[keys[0][0]]))));
       if ((rows.length - 1 - i) % every === 0) svg.append(sv('text', { x: cx, y: H - 4, 'text-anchor': 'middle' }, r.label));
       const hit = sv('rect', { x: cx - band / 2, y: 0, width: band, height: H, fill: 'transparent' }); svg.append(hit);
-      hit.addEventListener('pointermove', (ev) => showTip(ev.clientX, ev.clientY, [el('div', { class: 'k' }, r.note), ...keys.map(([k, n, c]) => el('div', { class: 'row' }, el('span', { class: 'key', style: `background:var(${c})` }), `${n} ${r[k].toFixed(1)}`))]));
+      hit.addEventListener('pointermove', (ev) => showTip(ev.clientX, ev.clientY, [el('div', { class: 'k' }, r.note), ...keys.map(([k, n, c]) => el('div', { class: 'row' }, el('span', { class: 'key', style: `background:var(${c})` }), `${n} ${r[k].toFixed(1)}${r.fc ? ` (${r.fc[k].lo.toFixed(1)} to ${r.fc[k].hi.toFixed(1)})` : ''}`))]));
       hit.addEventListener('pointerleave', hideTip);
     });
     box.replaceChildren(svg);
@@ -1175,10 +1194,9 @@ const t2m = (t) => t * 0.0321507465; // metric tons → million oz
 const monTxt = (d) => new Date(d + 'T12:00:00Z').toLocaleDateString([], { month: 'short', year: 'numeric', timeZone: 'UTC' });
 let AG_KEY = '', AG_IN = null; // redraw only on new numbers, so the sliders keep their state across the 5 s refresh
 function renderSilver(s) {
-  const A = s.silver, card = $('silverCard');
-  if (!A?.reference) { card.style.display = 'none'; return; }
-  card.style.display = '';
-  const key = JSON.stringify([A.spot, A.sources, innerWidth]);
+  const A = s.silver;
+  if (!A?.reference) return;
+  const key = JSON.stringify([A.spot, A.sources, A.outlook?.spot, innerWidth]);
   if (key === AG_KEY) return;
   AG_KEY = key;
   const B = A.balance, R = A.reference, U = R.usa, last = U.at(-1), kpi = (l, v, sub) => el('div', { class: 'pk-kpi' }, el('div', { class: 'l' }, l), el('div', { class: 'v' }, v), el('div', { class: 's' }, sub));
@@ -1201,13 +1219,24 @@ function renderSilver(s) {
     kpi('SLV fund holds', A.slv.latest ? `${moz(A.slv.latest.v, 0)} Moz` : '—', A.slv.latest ? `${pctTxt(A.slv.changePct)} on the quarter · ${dayTxt(A.slv.latest.d)}` : 'no data'),
     kpi('Hedge funds', mm ? `${mm.v < 0 ? 'net short' : 'net long'}` : '—', mm ? `${fmt(Math.abs(mm.v))} contracts · ${dayTxt(mm.d)}` : 'no data'));
 
-  $('agFlows').replaceChildren(columns(A.flows.map((x) => ({ label: new Date(x.d + 'T12:00:00Z').toLocaleDateString([], { month: 'short', year: '2-digit', timeZone: 'UTC' }), note: monTxt(x.d), im: t2m(x.imports), ex: t2m(x.exports) })), [['im', 'Imports', '--form4'], ['ex', 'Exports', '--congress']], { every: 4 }));
-  $('agSlv').replaceChildren(dateLine(A.slv.series, { label: 'Silver held by SLV, million oz', f: (v) => fmt(Math.round(v)), tip: (v) => fmt(Math.round(v)) }));
+  // Outlooks (src/data/silverForecast.ts), converted to the unit each chart shows.
+  const O = A.outlook ?? {}, scale = (o, k) => o && { ...o, from: { d: o.from.d, v: o.from.v * k }, mid: o.mid * k, lo: o.lo * k, hi: o.hi * k }, T2M = t2m(1);
+  const oIm = scale(O.imports, T2M), oEx = scale(O.exports, T2M), oMine = scale(O.mine, T2M);
+  const whole = (v) => `${v < 0 ? '−' : ''}${fmt(Math.abs(Math.round(v)))}`, short = (d) => new Date(d + 'T12:00:00Z').toLocaleDateString([], { month: 'short', year: '2-digit', timeZone: 'UTC' });
+  const flowRows = A.flows.map((x) => ({ label: short(x.d), note: monTxt(x.d), im: t2m(x.imports), ex: t2m(x.exports) }));
+  if (oIm && oEx) flowRows.push({ label: short(oIm.d), note: `${monTxt(oIm.d)}, outlook`, im: oIm.mid, ex: oEx.mid, fc: { im: oIm, ex: oEx } });
+  $('agFlows').replaceChildren(columns(flowRows, [['im', 'Imports', '--form4'], ['ex', 'Exports', '--congress']], { every: 4 }));
+  $('agMine').replaceChildren(dateLine((A.mine ?? []).map((p) => ({ d: p.d, v: t2m(p.v) })), { label: 'US mine output, million oz a month', f: (v) => v.toFixed(1), fc: oMine }));
+  $('agFunds').replaceChildren(dateLine(A.futures.managedNet, { label: 'Managed money net position', f: (v) => `${Math.round(v / 1000)}K`, tip: whole, fc: O.funds }));
+  $('agSlv').replaceChildren(dateLine(A.slv.series, { label: 'Silver held by SLV, million oz', f: (v) => fmt(Math.round(v)), fc: O.slv }));
   $('agComex').replaceChildren(columns(U.map((y) => ({ label: String(y.year), note: `End of ${y.year}${y.estimate ? ' (estimate)' : ''}`, v: t2m(y.comexYearEnd) })), [['v', 'COMEX', '--form4']]));
-  $('agPrice').replaceChildren(A.spotDays.length >= 5 ? dateLine(A.spotDays, { label: 'Silver spot price', f: (v) => `$${v.toFixed(v < 100 ? 1 : 0)}`, tip: (v) => `$${v.toFixed(2)}`, H: 150 }) : el('div', { class: 'empty' }, `The chart starts after 5 days of our own readings (${A.spotDays.length} so far).`));
-  $('agFunds').replaceChildren(dateLine(A.futures.managedNet, { label: 'Managed money net position', f: (v) => `${Math.round(v / 1000)}K`, tip: (v) => `${v < 0 ? '−' : ''}${fmt(Math.abs(v))}`, H: 150 }));
-  $('agLondonBox').style.display = A.london ? '' : 'none';
-  if (A.london) $('agLondon').replaceChildren(dateLine(A.london.series, { label: 'Silver in London vaults, million oz', f: (v) => fmt(Math.round(v)), tip: (v) => fmt(Math.round(v)), H: 150 }));
+  $('agPrice').replaceChildren(A.spotDays.length >= 5 ? dateLine(A.spotDays, { label: 'Silver spot price', f: (v) => `$${v.toFixed(0)}`, tip: (v) => `$${v.toFixed(2)}`, H: 280, fc: O.spot }) : el('div', { class: 'empty' }, `The chart starts after 5 days of our own readings (${A.spotDays.length} so far).`));
+  const one = (v) => v.toFixed(1), usd2 = (v) => `$${v.toFixed(2)}`;
+  const outs = [['Spot price, $/oz', O.spot, usd2, dayTxt], ['US imports, Moz', oIm, one, monTxt], ['US exports, Moz', oEx, one, monTxt], ['US mine output, Moz', oMine, one, monTxt], ['SLV fund holdings, Moz', O.slv, whole, dayTxt], ['Hedge funds, net contracts', O.funds, whole, dayTxt]].filter(([, o]) => o);
+  const po = O.spot, pct = (v) => `${v > po.from.v ? '+' : '−'}${Math.abs(Math.round((v / po.from.v - 1) * 100))}%`;
+  $('agOutlook').replaceChildren(outs.length ? el('table', {}, th([['Series'], ['Latest', 1], ['Next'], ['Middle', 1], ['8-in-10 range', 1], ['Past ranges held', 1]]), el('tbody', {}, outs.map(([n, o, f1, when]) => el('tr', {}, el('td', {}, n), el('td', { class: 'num' }, f1(o.from.v)), el('td', { class: 'mute' }, when(o.d)), el('td', { class: 'num' }, f1(o.mid)), el('td', { class: 'num' }, `${f1(o.lo)} to ${f1(o.hi)}`), el('td', { class: 'num' }, o.held == null ? 'too few to test' : `${Math.round(o.held * 100)}% of ${o.tests}`))))) : el('div', { class: 'empty' }, 'No outlook yet.'),
+    el('p', { class: 'pk-note' }, ...(po ? [el('b', { style: 'color:var(--ink)' }, `Price: expect a move of anywhere from ${pct(po.lo)} to ${pct(po.hi)}. `)] : []), 'We cannot tell you the direction. In a December 2026 test on 179 past months, tree models, statistics, a pretrained model and AutoML did not clearly beat “the price stays where it is”, so that is the middle. The range comes from recent volatility. Trade and mine figures use the last three months’ average and are for the next month to be published, not this month. Not investment advice.'));
+  $('agInvNote').textContent = 'COMEX, London and Shanghai publish stocks more often, but showing those figures needs a paid licence or written permission, so they are summarized above and have no chart or outlook here.';
 
   // The model: a year of US flows, in million oz, starting from the recent pace.
   if (B) {
@@ -1240,7 +1269,7 @@ function renderSilver(s) {
   $('agFactors').replaceChildren(el('ul', { class: 'ag-list' }, R.factors.map((x) => el('li', {}, leanTag(x.effect), ' ', x.text, ' ', el('a', { href: x.link, target: '_blank', rel: 'noopener noreferrer', style: 'font-size:11px;white-space:nowrap' }, `source, ${dayTxt(x.asOf)}`)))));
 
   const bad = Object.entries(A.sources).filter(([, v]) => !v.ok);
-  const list = [a('gold-api.com (spot)', 'https://gold-api.com'), a('USGS monthly silver survey', 'https://www.usgs.gov/centers/national-minerals-information-center/silver-statistics-and-information'), a('USGS Mineral Commodity Summaries 2026', 'https://pubs.usgs.gov/periodicals/mcs2026/mcs2026-silver.pdf'), a('SEC filings of iShares Silver Trust', 'https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=0001330568&type=10-Q'), a('CFTC Commitments of Traders', 'https://www.cftc.gov/MarketReports/CommitmentsofTraders/index.htm'), ...(A.london ? [a('LBMA', 'https://www.lbma.org.uk/prices-and-data/london-vault-data')] : [])];
+  const list = [a('gold-api.com (price)', 'https://gold-api.com'), a('USGS monthly silver survey', 'https://www.usgs.gov/centers/national-minerals-information-center/silver-statistics-and-information'), a('USGS Mineral Commodity Summaries 2026', 'https://pubs.usgs.gov/periodicals/mcs2026/mcs2026-silver.pdf'), a('SEC filings of iShares Silver Trust', 'https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=0001330568&type=10-Q'), a('CFTC Commitments of Traders', 'https://www.cftc.gov/MarketReports/CommitmentsofTraders/index.htm')];
   $('agSources').replaceChildren('Sources: ', ...list.flatMap((n, i) => i ? [' · ', n] : [n]), '. Report summaries are in our own words; follow the links for the figures. Calculations are ours and are not endorsed by any source.', bad.length ? el('span', { style: 'color:var(--ink)' }, ` ⚠ Not updated on the last try: ${bad.map(([k, v]) => v.error ? `${k} (${v.error})` : k).join('; ')}.`) : '');
 }
 
@@ -1682,7 +1711,7 @@ function renderPolyCompleted(s) {
   const result = (x) => x.won === true ? el('span', { class: 'badge pass' }, '✓ won') : x.won === false ? el('span', { class: 'badge', style: 'color:var(--neg)' }, '✗ lost') : el('span', { class: 'badge' }, x.phase === 'resolved' ? 'resolved' : 'awaiting result');
   $('polyCompleted').replaceChildren(el('table', {},
     el('thead', {}, el('tr', {}, ['Ended', 'Signal', 'Market · outcome', 'Entry', 'Size', 'Score', 'Verdict', 'Result', 'Return'].map((h, i) => el('th', { class: [3, 4, 5, 8].includes(i) ? 'num' : '' }, h)))),
-    el('tbody', {}, rows.map((x) => { const r = ret(x); return el('tr', { class: 'clickable', onclick: () => select(x) },
+    el('tbody', {}, rows.map((x) => { const r = ret(x); return el('tr', { class: 'clickable', title: 'Show the score breakdown on Overview', onclick: () => { select(x); location.hash = 'overview'; } },
       el('td', { class: 'mute', style: 'white-space:nowrap' }, x.endDate ? ago(x.endDate) : '—'),
       el('td', {}, srcCell(x.source, x.kind)),
       el('td', {}, x.link ? el('a', { href: x.link, target: '_blank', rel: 'noopener noreferrer', onclick: (e) => e.stopPropagation() }, (x.subject || '').slice(0, 80)) : (x.subject || '').slice(0, 80)),
@@ -1780,7 +1809,33 @@ $('tickerForm').addEventListener('submit', async (ev) => {
     el('div', { style: 'color:var(--ink-3);font-size:11px;margin-top:10px' }, 'Includes the 2025–26 House backfill. Click a trade to review it.'));
 });
 
-// ── data flow: snapshot every 5 s + Server-Sent Events for the live bits ──────────────────────
+// ── pages: one per tab, addressed by the URL hash (#silver), so links and the back button work ─────────────
+// Only the open page is drawn: charts size themselves to their box, which has no width while hidden.
+const PAGES = {
+  overview: ['Overview', (s) => { layoutFunnel(); renderStages(s); renderFunnelTable(s); renderSelected(); renderSignalsTape(s); renderNoise(s); renderHeat(s); renderTimeline(s); renderAgents(s); renderBriefs(s); renderLog(s); renderCosts(s); }],
+  polymarket: ['Polymarket', (s) => { renderPolyBest(s); renderPolyWatch(s); renderPolyBets(s); renderWatchlist(s); renderFinance(s); renderTrades(s); renderPolyCompleted(s); }],
+  stocks: ['Stocks: Congress & insiders', (s) => { renderHighlights(s); renderPicks(s); renderCongress(s); renderDips(s); renderBacktest(s); renderDipPaper(s); renderTrack(s); }],
+  silver: ['Silver', renderSilver],
+};
+let PAGE = '';
+function renderPage() { if (STATE) PAGES[PAGE][1](STATE); }
+function openPage() {
+  const want = location.hash.slice(1);
+  const next = Object.hasOwn(PAGES, want) && !(want === 'silver' && STATE && !STATE.silver) ? want : 'overview';
+  if (next === PAGE) return;
+  const moved = PAGE !== '';
+  PAGE = next;
+  for (const k of Object.keys(PAGES)) $(`page-${k}`).hidden = k !== PAGE;
+  for (const a of document.querySelectorAll('nav.tabs a')) if (a.hash === `#${PAGE}`) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  document.title = `${PAGES[PAGE][0]} · Filings Desk`;
+  hideTip(); if (moved) { closeWallet(); scrollTo(0, 0); }
+  renderPage();
+}
+addEventListener('hashchange', openPage);
+let resizeT = 0;
+addEventListener('resize', () => { layoutFunnel(); clearTimeout(resizeT); resizeT = setTimeout(renderPage, 200); });
+
+// ── data flow: snapshot every 30 s + Server-Sent Events for the live bits ──────────────────────
 let first = true;
 async function refresh() {
   try {
@@ -1791,11 +1846,10 @@ async function refresh() {
     if (SELECTED) SELECTED = s.funnel.find((x) => x.id === SELECTED.id) || SELECTED;
     if (first) { if (tapeItems.length < 8) for (const x of s.funnel.slice(0, 16 - tapeItems.length).reverse()) tapeItems.push(tapeForSignal({ ...x })); renderTape(); }
     first = false;
-    renderHeader(s); layoutFunnel(); renderStages(s); renderFunnelTable(s); renderSelected(); renderSignalsTape(s); renderNoise(s); renderHeat(s); renderTimeline(s);
-    renderCongress(s); renderAgents(s); renderWatchlist(s); renderFinance(s); renderPolyBest(s); renderPolyWatch(s); renderPolyBets(s); renderPolyCompleted(s); renderTrades(s); renderBriefs(s); renderLog(s); renderDips(s); renderHighlights(s); renderPicks(s); renderDipPaper(s); renderTrack(s); renderBacktest(s); renderCosts(s); renderSilver(s);
+    renderHeader(s); $('silverTab').hidden = !s.silver; openPage(); renderPage();
   } catch (e) { console.warn('state refresh failed', e); }
 }
-refresh(); setInterval(refresh, window.PUBLIC_VIEW ? 30000 : 5000); // public visitors: a gentler refresh
+openPage(); refresh(); setInterval(refresh, 30000);
 const es = new EventSource('api/events');
 es.addEventListener('log', (m) => addLog(JSON.parse(m.data)));
 es.addEventListener('signal', (m) => { const e = JSON.parse(m.data); pushTape(tapeForSignal(e)); tapeDirty = true; });

@@ -50,7 +50,7 @@ export function summarizeClv(xs: Array<{ cond: string; clv: number }>): WalletCl
     pctPos: xs.length ? Math.round((xs.filter((x) => x.clv > 0).length / xs.length) * 100) : 0 };
 }
 
-/** Score every watched wallet; runs in the dashboard's background loop every few hours. */
+/** Score every watched wallet; runs in the background jobs every few hours. */
 export async function refreshCopyClv(ctx: Ctx): Promise<ClvStore> {
   const now = Math.floor(Date.now() / 1000), since = now - CLV_DAYS * 86_400;
   const rows = ctx.db.raw.prepare(`SELECT t.tx, t.token_id, t.wallet, t.condition_id cond, t.ts FROM whale_trades t JOIN watchlist w ON w.wallet = t.wallet

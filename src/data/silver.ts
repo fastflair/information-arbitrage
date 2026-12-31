@@ -2,11 +2,10 @@
  * SILVER: price, US supply flows, fund holdings and futures positioning (display only: no alerts, no scores, not a
  * trading signal). It is shown on the public page, so only sources that allow that are used:
  *
- *   spot     gold-api.com: its terms permit commercial use. We keep one price a day to build our own history.
+ *   spot     gold-api.com: its terms permit commercial use. Daily history since 2002 with a free key (GOLD_API_KEY).
  *   USGS     monthly silver survey (mine production, imports, exports) and config/silver.json (yearly): US public domain
  *   SEC      ounces held by the largest silver fund, SLV, from its quarterly filings
  *   CFTC     Commitments of Traders, weekly: US public domain
- *   LBMA     London vaults, PRIVATE PAGE ONLY: LBMA states no terms for republishing this table
  *
  * Summarized by hand and linked in config/silver.json, but never copied or fetched (Dec 2026), because public or commercial use needs a licence: CME's stock files (automated access
  * is also forbidden), The Vault Report, Shanghai Futures Exchange, World Silver Survey / Metals Focus, Yahoo prices.
@@ -15,6 +14,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { ROOT } from '../config.ts';
 import type { Ctx } from '../context.ts';
+import { flowOutlook, levelOutlook, priceOutlook, type Outlook, type Point } from './silverForecast.ts';
 import type { DB } from '../db.ts';
 import { getBytes, getJson, getText } from '../lib/http.ts';
 import { unzip } from '../lib/zip.ts';
@@ -24,33 +24,21 @@ export const OZ_PER_KG = 32.1507465;
 export const tonsToMoz = (t: number) => (t * 1000 * OZ_PER_KG) / 1e6;
 const DAY = 86_400_000, H = 3_600_000;
 const USGS = 'https://www.usgs.gov/centers/national-minerals-information-center/silver-statistics-and-information';
-const LBMA = 'https://www.lbma.org.uk/prices-and-data/london-vault-data';
 const SLV = 'https://data.sec.gov/api/xbrl/companyfacts/CIK0001330568.json';
-const COT = 'https://publicreporting.cftc.gov/resource/72hh-3qpy.json?cftc_contract_market_code=084691&$select=report_date_as_yyyy_mm_dd,open_interest_all,m_money_positions_long_all,m_money_positions_short_all,prod_merc_positions_short&$order=report_date_as_yyyy_mm_dd%20DESC&$limit=60';
+const COT = 'https://publicreporting.cftc.gov/resource/72hh-3qpy.json?cftc_contract_market_code=084691&$select=report_date_as_yyyy_mm_dd,open_interest_all,m_money_positions_long_all,m_money_positions_short_all,prod_merc_positions_short&$order=report_date_as_yyyy_mm_dd%20DESC&$limit=700';
 
-export interface Point { d: string; v: number }
+export type { Point };
 export const monthEnd = (ym: string) => { const [y, m] = ym.split('-').map(Number); return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10); };
 
 // ── parsers ────────────────────────────────────────────────────────────────────────────────────────────────────
 type Row = Record<string, string>; // column letter → text
-/** Every worksheet of an .xlsx as rows of cell text (enough for these two small workbooks). */
+/** Every worksheet of an .xlsx as rows of cell text (enough for the small USGS workbooks). */
 export function sheets(xlsx: Uint8Array): Row[][] {
   const files = unzip(xlsx), text = (n: string) => new TextDecoder().decode(files.get(n) ?? new Uint8Array());
   const strings = [...text('xl/sharedStrings.xml').matchAll(/<si>(.*?)<\/si>/gs)].map((m) => [...m[1].matchAll(/<t[^>]*>([^<]*)<\/t>/g)].map((t) => t[1]).join(''));
   return [...files.keys()].filter((n) => /^xl\/worksheets\/sheet\d+\.xml$/.test(n)).map((n) =>
     [...text(n).matchAll(/<row [^>]*>(.*?)<\/row>/gs)].map((row) => Object.fromEntries([...row[1].matchAll(/<c r="([A-Z]+)\d+"([^>/]*)>.*?<v>([^<]*)<\/v><\/c>/gs)]
       .map((m) => [m[1], (/\bt="s"/.test(m[2]) ? strings[Number(m[3])] ?? '' : m[3]).trim()]))));
-}
-
-/** Month-end London silver (million oz). Column A is "YYYY-MM" text or an Excel date; C is silver in thousand oz. */
-export function parseLbma(xlsx: Uint8Array): Point[] {
-  const rows = sheets(xlsx)[0] ?? [], out: Point[] = [];
-  if (!rows.some((r) => r.C === 'Silver')) throw new Error('LBMA workbook layout changed');
-  for (const r of rows) {
-    const ym = /^\d{4}-\d{2}$/.test(r.A ?? '') ? r.A : /^\d{5}$/.test(r.A ?? '') ? new Date((Number(r.A) - 25_569) * DAY).toISOString().slice(0, 7) : null;
-    if (ym && Number(r.C) > 0) out.push({ d: monthEnd(ym), v: Number(r.C) / 1000 });
-  }
-  return out.sort((a, b) => a.d.localeCompare(b.d));
 }
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -106,9 +94,17 @@ export function parseSlv(j: { facts?: Record<string, Record<string, { units: Rec
 // ── storage ────────────────────────────────────────────────────────────────────────────────────────────────────
 function put(db: DB, series: string, points: Point[]) {
   const ins = db.raw.prepare('INSERT INTO silver_series (series, day, value) VALUES (?, ?, ?) ON CONFLICT(series, day) DO UPDATE SET value = excluded.value');
-  for (const p of points) if (Number.isFinite(p.v)) ins.run(series, p.d, p.v);
+  db.raw.exec('BEGIN IMMEDIATE'); // one write for the whole batch: the price history is thousands of rows
+  try { for (const p of points) if (Number.isFinite(p.v)) ins.run(series, p.d, p.v); db.raw.exec('COMMIT'); } catch (e) { db.raw.exec('ROLLBACK'); throw e; }
 }
 const get = (db: DB, series: string): Point[] => db.raw.prepare('SELECT day d, value v FROM silver_series WHERE series = ? ORDER BY day').all(series) as unknown as Point[];
+
+const weekday = (d: string) => { const n = new Date(d).getUTCDay(); return n > 0 && n < 6; };
+/** Finished weekdays only: the market is shut at weekends, and today's average is still moving. */
+export const parseHistory = (rows: Array<{ day: string; avg_price: string }>, today: string): Point[] =>
+  rows.map((r) => ({ d: r.day.slice(0, 10), v: Number(r.avg_price) })).filter((p) => p.v > 0 && p.d < today && weekday(p.d));
+/** One price per weekday: the day's average, or our last reading where the average is not in yet. */
+const prices = (db: DB) => get(db, 'spot').filter((p) => weekday(p.d));
 
 // ── refresh ────────────────────────────────────────────────────────────────────────────────────────────────────
 const SOURCES: Array<{ key: string; everyMs: number; run: (ctx: Ctx) => Promise<void> }> = [
@@ -118,6 +114,15 @@ const SOURCES: Array<{ key: string; everyMs: number; run: (ctx: Ctx) => Promise<
     if (!(price > 0)) throw new Error('no price');
     db.kvSet('silver:spot', { price, at });
     put(db, 'spot', [{ d: at.slice(0, 10), v: price }]); // the day's last reading stays
+  } },
+  { key: 'history', everyMs: 12 * H, run: async ({ db, secrets }) => {
+    if (!secrets.goldApiKey) throw new Error('GOLD_API_KEY is not set');
+    const have = prices(db), from = have.length > 1000 ? Date.parse(have.at(-1)!.d) - 30 * 24 * H : Date.UTC(2002, 0, 1);
+    const q = new URLSearchParams({ symbol: 'XAG', startTimestamp: String(from / 1000), endTimestamp: String(Math.floor(Date.now() / 1000)), groupBy: 'day', aggregation: 'avg', orderBy: 'asc' });
+    const rows = await getJson<Array<{ day: string; avg_price: string }>>(`https://api.gold-api.com/history?${q}`, { retries: 1, headers: { 'x-api-key': secrets.goldApiKey } });
+    const points = parseHistory(rows, new Date().toISOString().slice(0, 10));
+    if (!points.length) throw new Error('no daily prices');
+    put(db, 'spot', points);
   } },
   { key: 'usgs', everyMs: 24 * H, run: async ({ db, log }) => {
     const done = new Set(db.kvGet<string[]>('silver:usgs') ?? []);
@@ -151,11 +156,6 @@ const SOURCES: Array<{ key: string; everyMs: number; run: (ctx: Ctx) => Promise<
     put(db, 'mm_net', s((r) => Number(r.m_money_positions_long_all) - Number(r.m_money_positions_short_all)));
     put(db, 'producer_short', s((r) => Number(r.prod_merc_positions_short)));
   } },
-  { key: 'london', everyMs: 24 * H, run: async ({ db }) => {
-    const link = /href="(https:\/\/cdn\.lbma\.org\.uk\/downloads\/[^"]*Vault-Holdings[^"]*\.xlsx)"/i.exec(await getText(LBMA, { retries: 1 }))?.[1];
-    if (!link) throw new Error('vault workbook link not found');
-    put(db, 'london', parseLbma(await getBytes(link, { retries: 1 })));
-  } },
 ];
 
 interface SourceStatus { at: string; ok: boolean; error?: string }
@@ -163,7 +163,7 @@ type Statuses = Record<string, SourceStatus>;
 /** Refresh the sources that are due (a failed one is retried after an hour at most). One failing never stops the others. */
 export async function refreshSilver(ctx: Ctx, force = false): Promise<Statuses> {
   // Series kept by the first version, from sources that need a licence (see the header).
-  ctx.db.raw.exec("DELETE FROM silver_series WHERE series IN ('comex_reg', 'comex_total', 'slv_shares', 'shanghai', 'price')");
+  ctx.db.raw.exec("DELETE FROM silver_series WHERE series IN ('comex_reg', 'comex_total', 'slv_shares', 'shanghai', 'price', 'london')");
   const read = (): Statuses => { const all = ctx.db.kvGet<Statuses>('silver:sources') ?? {}; return Object.fromEntries(SOURCES.filter((s) => all[s.key]).map((s) => [s.key, all[s.key]])); };
   await Promise.all(SOURCES.map(async (s) => {
     const last = read()[s.key];
@@ -173,7 +173,18 @@ export async function refreshSilver(ctx: Ctx, force = false): Promise<Statuses> 
     catch (e) { st = { at: new Date().toISOString(), ok: false, error: (e as Error).message.slice(0, 160) }; if (last?.ok !== false) ctx.log(`silver: ${s.key} failed: ${st.error}`); }
     ctx.db.kvSet('silver:sources', { ...read(), [s.key]: st }); // no await between read and write
   }));
+  ctx.db.kvSet('silver:outlook', silverOutlook(ctx.db));
   return read();
+}
+
+/** The next reading of every series we may show: price and futures a month ahead, the slower ones their next published period. */
+export interface SilverOutlook { spot: Outlook | null; funds: Outlook | null; imports: Outlook | null; exports: Outlook | null; mine: Outlook | null; slv: Outlook | null }
+export function silverOutlook(db: DB): SilverOutlook {
+  const at = (p: Point[], f: (last: Date) => Date) => (p.length ? f(new Date(p.at(-1)!.d)).toISOString().slice(0, 10) : '');
+  const days = (n: number) => (x: Date) => new Date(x.getTime() + n * 24 * H), months = (n: number) => (x: Date) => new Date(Date.UTC(x.getUTCFullYear(), x.getUTCMonth() + n + 1, 0));
+  const S = (k: string) => get(db, k), spot = prices(db), funds = S('mm_net'), slv = S('slv_oz').filter((p) => p.d >= '2016'), flow = (k: string) => { const p = S(k); return flowOutlook(p, at(p, months(1))); };
+  // 22 weekdays are 30 or 31 days.
+  return { spot: priceOutlook(spot, 22, at(spot, days(30))), funds: levelOutlook(funds, 4, at(funds, days(28)), 100), imports: flow('us_imports'), exports: flow('us_exports'), mine: flow('us_mine'), slv: levelOutlook(slv, 1, at(slv, months(3))) };
 }
 
 // ── model ──────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -201,20 +212,21 @@ export function usBalance(flows: UsFlow[], ref: Reference, months = 6) {
   return { from: last[0].d, to: last.at(-1)!.d, months, mine, scrap, imports, exports, use, balance: mine + scrap + imports - exports - use };
 }
 
-/** Everything the dashboard panel draws, or null before the first refresh. The public page gets no LBMA figures. */
-export function silverView(ctx: Ctx, isPublic = false) {
+/** Everything the dashboard panel draws, or null before the first refresh. Error texts stay in the log: the page is public. */
+export function silverView(ctx: Ctx) {
   const { db } = ctx, all = db.kvGet<Statuses>('silver:sources');
   if (!all) return null;
-  const keys = SOURCES.map((s) => s.key).filter((k) => all[k] && !(isPublic && k === 'london'));
+  const keys = SOURCES.map((s) => s.key).filter((k) => all[k]);
   const ref = silverReference(), S = (k: string) => get(db, k), last = (p: Point[]) => p.at(-1) ?? null, pct = (p: Point[]) => (p.length > 1 ? Math.round((p.at(-1)!.v / p.at(-2)!.v - 1) * 1000) / 10 : null);
-  const slv = S('slv_oz').filter((p) => p.d >= '2016'), london = isPublic ? [] : S('london'), flows = usFlows(S('us_mine'), S('us_imports'), S('us_exports'));
+  const slv = S('slv_oz').filter((p) => p.d >= '2016'), flows = usFlows(S('us_mine'), S('us_imports'), S('us_exports'));
   return {
-    sources: Object.fromEntries(keys.map((k) => [k, { at: all[k].at, ok: all[k].ok, ...(isPublic ? {} : { error: all[k].error }) }])),
-    spot: db.kvGet<{ price: number; at: string }>('silver:spot'), spotDays: S('spot'),
+    sources: Object.fromEntries(keys.map((k) => [k, { at: all[k].at, ok: all[k].ok }])),
+    spot: db.kvGet<{ price: number; at: string }>('silver:spot'), spotDays: prices(db).slice(-261), // a year of weekdays
+    outlook: db.kvGet<SilverOutlook>('silver:outlook'),
+    mine: S('us_mine'),
     flows, balance: usBalance(flows, ref),
     slv: { latest: last(slv), changePct: pct(slv), series: slv },
-    futures: { openInterest: last(S('oi')), managedNet: S('mm_net'), producerShort: last(S('producer_short')) },
-    london: london.length ? { latest: last(london), changePct: pct(london), series: london } : null,
+    futures: { openInterest: last(S('oi')), managedNet: S('mm_net').slice(-53), producerShort: last(S('producer_short')) },
     reference: ref,
   };
 }

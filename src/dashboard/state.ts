@@ -19,7 +19,7 @@ import { signalUsUrl } from './wallet.ts';
 const iso = (msAgo: number) => new Date(Date.now() - msAgo).toISOString();
 export const family = (source: string) => (source === 'house' || source === 'senate' ? 'congress' : source);
 
-export function buildState(ctx: Ctx, isPublic = false) {
+export function buildState(ctx: Ctx) {
   const { db, cfg } = ctx;
   const q = <T>(sql: string, ...p: Array<string | number>) => db.raw.prepare(sql).all(...p) as T[];
   const day = new Date().toISOString().slice(0, 10);
@@ -133,7 +133,7 @@ export function buildState(ctx: Ctx, isPublic = false) {
     picks: picksView(ctx),
     dipPaper: dipPaperView(ctx),
     trackRecord: db.kvGet('trackrecord'),
-    silver: cfg.silver?.enabled === false || (isPublic && !cfg.silver?.public) ? null : silverView(ctx, isPublic),
+    silver: cfg.silver?.enabled === false ? null : silverView(ctx),
     health: db.kvGet<{ issues: unknown[] }>('health:issues')?.issues ?? [],
     costs: [
       { feed: 'SEC EDGAR (Form 4)', cost: 0 }, { feed: 'House Clerk PTRs', cost: 0 }, { feed: 'Senate eFD', cost: 0 },

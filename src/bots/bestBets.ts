@@ -124,7 +124,7 @@ export function selectNear(list: WL[], clv: ClvStore | null, o: Opts, passed: Se
   }).sort((a, b) => (b.clvT ?? 0) - (a.clvT ?? 0));
 }
 
-/** Fetch skilled wallets' open positions, rank, and store under kv 'polybest'. Runs in the dashboard's background loop. */
+/** Fetch skilled wallets' open positions, rank, and store under kv 'polybest'. Runs in the background jobs. */
 export async function refreshBestBets(ctx: Ctx): Promise<BestBets> {
   const o: Opts = { ...BEST_DEFAULTS, ...(ctx.cfg.whales as { best?: Partial<Opts> }).best };
   const clv = ctx.db.kvGet<ClvStore>('clv:wallets');

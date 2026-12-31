@@ -6,7 +6,8 @@
  *   status                  last-24h counts, LLM tokens, what's configured
  *   digest [hours]          print the CAPPZ product JSON locally (no payment)
  *   serve                   CAPPZ paid agent (HTTP) + the monitor in the same process
- *   dashboard [--port N]    live desk dashboard only (http://127.0.0.1:8788); `run` and `serve` start it too
+ *   dashboard [--port N]    the public read-only site (http://127.0.0.1:8790); `run` or `serve` collects what it shows
+ *   research <TICKER>       headlines, SEC filings and an AI read for one ranked stock; the site shows it for 24 h
  *   whales refresh | list   rebuild the whale watchlist now / show it (it also refreshes every watchlistRefreshHours)
  *   military [hours] [--scan]   new accounts betting on military action (default 48 h); --scan reads open markets first (prints; sends nothing)
  *   whales clv              score every watched wallet by copy closing-line value now (the Best trades gate)
@@ -40,6 +41,9 @@ import { runEntryLab } from './entryLab.ts';
 import { picksView } from './bots/picks.ts';
 import { buildMorningBrief } from './bots/daily.ts';
 import { startDashboard } from './dashboard/server.ts';
+import { startBackgroundJobs } from './backgroundJobs.ts';
+import { researchStock } from './bots/stockResearch.ts';
+import type { Highlight } from './bots/highlights.ts';
 import { refreshSilver, silverView, tonsToMoz } from './data/silver.ts';
 import { createPolyUs } from './polyus/client.ts';
 import { scoreSignal } from './bots/convergence.ts';
@@ -54,7 +58,7 @@ const ctx = buildCtx();
 
 switch (cmd) {
   case 'run':
-    if (ctx.cfg.dashboard.enabled) startDashboard(ctx);
+    startBackgroundJobs(ctx);
     await runForever(ctx);
     break;
   case 'once': {
@@ -87,11 +91,17 @@ switch (cmd) {
     console.log(JSON.stringify(await buildDigest(ctx, { kind: 'digest', hours: Number(args[0]) || 24, minScore: args[1] !== undefined ? Number(args[1]) : undefined }, { includeCongress: true, summarize: args.includes('--summary') }), null, 2));
     break;
   case 'dashboard':
-    startDashboard(ctx, Number(flag('port', String(ctx.cfg.dashboard.port))), ctx.cfg.dashboard.host ?? '127.0.0.1', args.includes('--public'));
+    startDashboard(ctx, Number(flag('port', String(ctx.cfg.dashboard.port))));
     break;
+  case 'research': {
+    const t = (args[0] ?? '').toUpperCase(), h = ctx.db.kvGet<{ list: Highlight[] }>('highlights')?.list.find((x) => x.ticker === t);
+    if (!h) throw new Error(`${t || 'No ticker given'}: not a ranked stock (see: highlights)`);
+    console.log(JSON.stringify(await researchStock(ctx, h, true), null, 2));
+    break;
+  }
   case 'serve':
     await serveCappz(ctx);
-    if (ctx.cfg.dashboard.enabled) startDashboard(ctx);
+    startBackgroundJobs(ctx);
     if (!args.includes('--no-monitor')) await runForever(ctx);
     break;
   case 'whales': {
@@ -165,7 +175,7 @@ switch (cmd) {
     console.log(`spot $${v.spot?.price.toFixed(2) ?? 'n/a'}`);
     if (b) console.log(`US, tons a year at the pace of ${b.from.slice(0, 7)} to ${b.to.slice(0, 7)}: mine ${b.mine} + scrap ${b.scrap} + imports ${b.imports} - exports ${b.exports} - ordinary use ${b.use} = ${b.balance} (${tonsToMoz(b.balance).toFixed(0)} Moz)`);
     if (v.slv.latest) console.log(`SLV fund: ${v.slv.latest.v.toFixed(1)} Moz (${v.slv.latest.d}) ${v.slv.changePct}% on the quarter`);
-    if (v.london) console.log(`London vaults: ${v.london.latest!.v.toFixed(1)} Moz (${v.london.latest!.d}) ${v.london.changePct}% on the month`);
+    for (const [k, o] of Object.entries(v.outlook ?? {})) if (o) console.log(`outlook ${k.padEnd(8)} ${o.from.v.toFixed(2)} (${o.from.d}) -> ${o.d}: ${o.mid.toFixed(2)}, 8-in-10 range ${o.lo.toFixed(2)} to ${o.hi.toFixed(2)}${o.held === null ? '' : `, past ranges held ${Math.round(o.held * 100)}% of ${o.tests}`}`);
     for (const [k, x] of Object.entries(src)) if (!x.ok) console.log(`FAILED ${k}: ${x.error}`);
     break;
   }
