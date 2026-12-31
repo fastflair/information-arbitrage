@@ -13,6 +13,7 @@
  *   backfill house <year…> [--limit N] [--concurrency N] [--budget TOKENS] [--reread]   load historical House PTRs (--reread: read filings read before again, store only missing trades)
  *   backtest [--sources house,senate,form4] [--min-score N]   copy-on-disclosure vs dip-and-turn returns
  *   picks                   the paper portfolio of recommended buys (open and closed)
+ *   silver                  refresh and print the silver supply panel's numbers (prints; sends nothing)
  *   brief                   preview the morning Telegram brief (prints; sends nothing)
  *   strategy entry [--fresh] test when to buy (delays, pullbacks, freshness, confirmations); keep only what adds profit
  *   strategy lab [--fresh]  try every exit idea; keep only what adds profit (cached replay; honest 60/40 check)
@@ -39,6 +40,7 @@ import { runEntryLab } from './entryLab.ts';
 import { picksView } from './bots/picks.ts';
 import { buildMorningBrief } from './bots/daily.ts';
 import { startDashboard } from './dashboard/server.ts';
+import { refreshSilver, silverView, tonsToMoz } from './data/silver.ts';
 import { createPolyUs } from './polyus/client.ts';
 import { scoreSignal } from './bots/convergence.ts';
 import { formatBrief } from './bots/brief.ts';
@@ -156,6 +158,15 @@ switch (cmd) {
     console.log(`picks since ${v.started?.day ?? '(not started)'} · ${v.describe} · value ${f(sm.valuePct)} vs SPY ${f(sm.spyPct)} · ${sm.open}/${sm.maxPositions} open, ${sm.closed} closed`);
     for (const p of v.open) console.log(`  OPEN   $${p.ticker.padEnd(6)} ${p.entry_date} @ ${p.entry_price.toFixed(2)} → ${(p.last_price ?? p.entry_price).toFixed(2)}  ${f(p.gain)}`);
     for (const p of v.closed) console.log(`  CLOSED $${p.ticker.padEnd(6)} ${p.entry_date} @ ${p.entry_price.toFixed(2)} → ${p.exit_date} @ ${p.exit_price!.toFixed(2)}  ${f(p.ret)}  ${p.exit_reason}`);
+    break;
+  }
+  case 'silver': {
+    const src = await refreshSilver(ctx, true), v = silverView(ctx)!, b = v.balance;
+    console.log(`spot $${v.spot?.price.toFixed(2) ?? 'n/a'}`);
+    if (b) console.log(`US, tons a year at the pace of ${b.from.slice(0, 7)} to ${b.to.slice(0, 7)}: mine ${b.mine} + scrap ${b.scrap} + imports ${b.imports} - exports ${b.exports} - ordinary use ${b.use} = ${b.balance} (${tonsToMoz(b.balance).toFixed(0)} Moz)`);
+    if (v.slv.latest) console.log(`SLV fund: ${v.slv.latest.v.toFixed(1)} Moz (${v.slv.latest.d}) ${v.slv.changePct}% on the quarter`);
+    if (v.london) console.log(`London vaults: ${v.london.latest!.v.toFixed(1)} Moz (${v.london.latest!.d}) ${v.london.changePct}% on the month`);
+    for (const [k, x] of Object.entries(src)) if (!x.ok) console.log(`FAILED ${k}: ${x.error}`);
     break;
   }
   case 'brief':

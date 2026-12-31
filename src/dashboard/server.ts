@@ -19,6 +19,7 @@ import { refreshCopyClv } from '../bots/clv.ts';
 import { trackPolyBets } from '../bots/polyBets.ts';
 import { researchPass } from '../bots/research.ts';
 import { refreshUsIndex } from '../data/polyUs.ts';
+import { refreshSilver } from '../data/silver.ts';
 import { reviewSignal } from '../data/relatedMarkets.ts';
 import { cachedResearch, researchStock } from '../bots/stockResearch.ts';
 import { openPicksApi } from '../bots/picks.ts';
@@ -45,7 +46,7 @@ export function startDashboard(ctx: Ctx, port = ctx.cfg.dashboard?.port ?? 8788,
       }
       if (url.pathname === '/api/state') {
         res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
-        return res.end(JSON.stringify(buildState(ctx)));
+        return res.end(JSON.stringify(buildState(ctx, isPublic)));
       }
       if (url.pathname === '/api/open-picks') {
         res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
@@ -133,6 +134,11 @@ export function startDashboard(ctx: Ctx, port = ctx.cfg.dashboard?.port ?? 8788,
   // Bet tracker: BUY alerts for new Best trades, RESULT (and SELL) alerts for open ones, every minute (game time included).
   const track = guarded('polybets', 15 * 60_000, () => trackPolyBets(ctx));
   setTimeout(track, 20_000).unref(); setInterval(track, 60_000).unref();
+  // Silver panel: each source has its own interval (spot 5 min, stocks 6-24 h).
+  if (ctx.cfg.silver?.enabled !== false) {
+    const silver = guarded('silver', 10 * 60_000, () => refreshSilver(ctx));
+    setTimeout(silver, 5_000).unref(); setInterval(silver, 5 * 60_000).unref();
+  }
   // Research check (sportsbook odds + analyst) for Best trades, Potential bets and open bets, every 5 minutes.
   const check = guarded('research', 30 * 60_000, async () => { const r = await researchPass(ctx); if (r.analyst || r.settled) ctx.log(`research: ${r.books} book checks, ${r.analyst} analyst reports, ${r.settled} settled`); });
   setTimeout(check, 45_000).unref(); setInterval(check, 5 * 60_000).unref();

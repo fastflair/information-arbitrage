@@ -70,6 +70,18 @@
   .pk-sec { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); font-weight: 600; margin: 12px 0 6px; }
   .ixc { width: 100%; min-height: 170px; }
   @media (max-width: 1300px) { .pk-top, .pk-charts { grid-template-columns: 1fr; } .pk-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .ag-v { background: var(--surface-2); border: 1px solid var(--hair); border-radius: 8px; padding: 9px 12px; line-height: 1.5; color: var(--ink-2); }
+  .ag-v b { display: block; font-size: 15px; color: var(--ink); }
+  .ag-kpis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
+  .ag-rep { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-bottom: 14px; }
+  .ag-rep .ag-v { font-size: 12px; } .ag-rep b { font-size: 13px; }
+  .ag-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+  .ag-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; }
+  .ag-in { display: grid; grid-template-columns: minmax(0, 1fr) minmax(90px, 160px) 52px; gap: 10px; align-items: center; font-size: 12px; color: var(--ink-2); padding: 2px 0; }
+  .ag-in input { width: 100%; accent-color: var(--form4); } .ag-in output { text-align: right; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .ag-list { margin: 0; padding-left: 0; list-style: none; } .ag-list li { margin-bottom: 7px; line-height: 1.5; color: var(--ink-2); }
+  @media (max-width: 1300px) { .ag-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } .ag-rep { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ag-grid, .ag-two { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 700px) { .ag-rep { grid-template-columns: minmax(0, 1fr); } .ag-kpis { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
   .chip.bad { border-color: var(--critical); color: var(--ink); }
   .clock { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
 
@@ -227,6 +239,35 @@
     <div class="pk-kpis" id="ptKpis" style="margin-bottom:8px"></div>
     <div class="pk-sec" style="margin-top:0">Open bets</div><div class="scroll" style="max-height:300px" id="ptOpen"></div>
     <div class="pk-sec">History</div><div class="scroll" style="max-height:300px" id="ptClosed"></div>
+  </section>
+
+  <!-- Silver: price, US supply flows, fund holdings, futures positioning -->
+  <section class="card span-12" id="silverCard" style="display:none">
+    <h2>Silver supply <span class="sub">price, US supply and use, fund holdings · information only, not a tested signal</span></h2>
+    <div class="ag-v" id="agVerdict" style="margin-bottom:10px"></div>
+    <div class="ag-kpis" id="agKpis"></div>
+    <div class="pk-sec" style="margin-top:0">What the vault and market reports say</div>
+    <div class="ag-rep" id="agReports"></div>
+    <div class="ag-grid">
+      <div><div class="pk-h">US imports and exports by month (million oz)</div><div id="agFlows"></div></div>
+      <div><div class="pk-h">Silver held by the SLV fund, quarter end (million oz)</div><div id="agSlv"></div></div>
+      <div><div class="pk-h">COMEX vault stock, year end (million oz)</div><div id="agComex"></div></div>
+    </div>
+    <div class="ag-two">
+      <div><div class="pk-sec">US shortage or surplus: try your own numbers <button class="tog" id="agReset" style="margin-left:6px;text-transform:none;letter-spacing:0">Reset</button></div><div id="agModel"></div></div>
+      <div><div class="pk-sec">United States by year (million oz)</div><div class="scroll" id="agUsa"></div>
+        </div>
+    </div>
+    <div class="ag-grid">
+      <div><div class="pk-h">Spot price, one reading a day ($/oz)</div><div id="agPrice"></div></div>
+      <div><div class="pk-h">Hedge funds' net futures position (contracts)</div><div id="agFunds"></div></div>
+      <div id="agLondonBox"><div class="pk-h">London vaults, month end (million oz) <span class="mute" style="font-weight:400">· private page only</span></div><div id="agLondon"></div></div>
+    </div>
+    <div class="ag-two">
+      <div><div class="pk-sec">Largest mine producers, 2025 (million oz)</div><div id="agMines"></div></div>
+      <div><div class="pk-sec">Other things that move the price</div><div id="agFactors"></div></div>
+    </div>
+    <p class="pk-note" id="agSources"></p>
   </section>
 
   <!-- Row 1 -->
@@ -1075,6 +1116,134 @@ function indexChart(points, { title, H = 170 } = {}) {
   return box;
 }
 
+// ── silver supply panel ────────────────────────────────────────────────────────────────────────
+/** One series over real dates, with a crosshair tooltip. `points`: [{d, v}]. */
+function dateLine(points, { label, f, tip: ft = f, H = 170 }) {
+  const box = el('div', { class: 'ixc' });
+  if (points.length < 2) { box.append(el('div', { class: 'empty' }, 'No history yet.')); return box; }
+  requestAnimationFrame(() => {
+    const W = Math.max(240, box.clientWidth), pl = 40, pr = 56, pt = 10, pb = 20, T = points.map((p) => Date.parse(p.d)), t0 = T[0], t1 = T.at(-1);
+    const vs = points.map((p) => p.v), min = Math.min(...vs), max = Math.max(...vs), raw = (max - min || max * 0.1 || 1) / 3, mag = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 5, 10].map((k) => k * mag).find((k) => k >= raw);
+    const lo = Math.floor(min / step) * step, hi = Math.ceil(max / step) * step;
+    const x = (t) => pl + ((t - t0) / (t1 - t0 || 1)) * (W - pl - pr), y = (v) => pt + (1 - (v - lo) / (hi - lo || 1)) * (H - pt - pb);
+    const svg = sv('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': `${label}: ${ft(vs[0])} on ${points[0].d}, ${ft(vs.at(-1))} on ${points.at(-1).d}, low ${ft(min)}, high ${ft(max)}` });
+    for (let g = lo; g <= hi + step / 2; g += step) svg.append(sv('line', { x1: pl, x2: W - pr, y1: y(g), y2: y(g), stroke: css('--grid') }), sv('text', { x: pl - 5, y: y(g) + 3, 'text-anchor': 'end' }, f(g)));
+    svg.append(sv('text', { x: pl, y: H - 4 }, dayTxt(points[0].d)), sv('text', { x: W - pr, y: H - 4, 'text-anchor': 'end' }, dayTxt(points.at(-1).d)));
+    svg.append(sv('path', { d: points.map((p, i) => `${i ? 'L' : 'M'}${x(T[i]).toFixed(1)},${y(p.v).toFixed(1)}`).join(''), fill: 'none', stroke: css('--form4'), 'stroke-width': 2, 'stroke-linejoin': 'round' }));
+    svg.append(sv('text', { x: W - pr + 8, y: y(vs.at(-1)) + 4, style: `fill:${css('--ink')};font-size:12px` }, ft(vs.at(-1))));
+    const dot = sv('circle', { r: 4, cx: x(t1), cy: y(vs.at(-1)), fill: css('--form4'), stroke: css('--surface'), 'stroke-width': 2 });
+    const cross = sv('line', { y1: pt, y2: H - pb, stroke: css('--axis'), style: 'display:none' }), hit = sv('rect', { x: pl, y: 0, width: W - pl - pr, height: H, fill: 'transparent' });
+    svg.append(cross, dot, hit);
+    hit.addEventListener('pointermove', (ev) => {
+      const t = t0 + ((ev.clientX - svg.getBoundingClientRect().left - pl) / (W - pl - pr)) * (t1 - t0);
+      let i = 0; for (let k = 1; k < T.length; k++) if (Math.abs(T[k] - t) < Math.abs(T[i] - t)) i = k;
+      cross.setAttribute('x1', x(T[i])); cross.setAttribute('x2', x(T[i])); cross.style.display = ''; dot.setAttribute('cx', x(T[i])); dot.setAttribute('cy', y(vs[i]));
+      showTip(ev.clientX, ev.clientY, [el('div', { class: 'v' }, ft(vs[i])), el('div', { class: 'k' }, points[i].d)]);
+    });
+    hit.addEventListener('pointerleave', () => { cross.style.display = 'none'; dot.setAttribute('cx', x(t1)); dot.setAttribute('cy', y(vs.at(-1))); hideTip(); });
+    box.replaceChildren(svg);
+  });
+  return box;
+}
+/** Columns side by side per row. rows: [{label, note, ...values}], keys: [[field, name, css colour]]; labels the last column of a single series. */
+function columns(rows, keys, { every = 1, H = 170 } = {}) {
+  const box = el('div', { class: 'ixc' });
+  if (!rows.length) { box.append(el('div', { class: 'empty' }, 'No data yet.')); return box; }
+  requestAnimationFrame(() => {
+    const W = Math.max(240, box.clientWidth), pl = 34, pt = 14, pb = 20, max = Math.max(...rows.flatMap((r) => keys.map(([k]) => r[k]))), raw = max / 3, mag = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 5, 10].map((k) => k * mag).find((k) => k >= raw), hi = Math.ceil(max / step) * step;
+    const y = (v) => pt + (1 - v / hi) * (H - pt - pb), band = (W - pl - 12) / rows.length, bw = Math.min(24, (band * 0.8) / keys.length - 2);
+    const svg = sv('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': rows.map((r) => `${r.note}: ${keys.map(([k, n]) => `${n} ${r[k].toFixed(1)}`).join(', ')}`).join('; ') });
+    for (let g = 0; g <= hi + step / 2; g += step) svg.append(sv('line', { x1: pl, x2: W, y1: y(g), y2: y(g), stroke: css(g ? '--grid' : '--axis') }), sv('text', { x: pl - 5, y: y(g) + 3, 'text-anchor': 'end' }, fmt(g)));
+    rows.forEach((r, i) => {
+      const cx = pl + band * (i + 0.5), x0 = cx - (keys.length * (bw + 2) - 2) / 2;
+      keys.forEach(([k, , c], j) => { const h = y(0) - y(r[k]); if (h > 0.5) svg.append(sv('path', { d: roundTop(x0 + j * (bw + 2), y(r[k]), bw, h, Math.min(4, h, bw / 2)), fill: css(c) })); });
+      if (keys.length === 1) svg.append(sv('text', { x: cx, y: y(r[keys[0][0]]) - 4, 'text-anchor': 'middle', style: `fill:${css('--ink')}` }, fmt(Math.round(r[keys[0][0]]))));
+      if ((rows.length - 1 - i) % every === 0) svg.append(sv('text', { x: cx, y: H - 4, 'text-anchor': 'middle' }, r.label));
+      const hit = sv('rect', { x: cx - band / 2, y: 0, width: band, height: H, fill: 'transparent' }); svg.append(hit);
+      hit.addEventListener('pointermove', (ev) => showTip(ev.clientX, ev.clientY, [el('div', { class: 'k' }, r.note), ...keys.map(([k, n, c]) => el('div', { class: 'row' }, el('span', { class: 'key', style: `background:var(${c})` }), `${n} ${r[k].toFixed(1)}`))]));
+      hit.addEventListener('pointerleave', hideTip);
+    });
+    box.replaceChildren(svg);
+  });
+  return keys.length < 2 ? box : el('div', {}, box, el('div', { class: 'legend' }, keys.map(([, n, c]) => el('span', {}, el('span', { class: 'sw', style: `background:var(${c})` }), n))));
+}
+const LEAN = { tight: ['▲', 'tighter supply', '--serious'], loose: ['▼', 'looser supply', '--good'], either: ['◆', 'either way', '--ink-3'] };
+const leanTag = (l) => el('span', { class: 'badge', style: `border-color:var(${LEAN[l][2]});color:var(--ink)` }, `${LEAN[l][0]} ${LEAN[l][1]}`);
+const moz = (v, d = 1) => v == null ? '—' : v.toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d });
+const sMoz = (v, d = 1) => v == null ? '—' : `${Math.round(v) > 0 ? '+' : Math.round(v) < 0 ? '−' : ''}${moz(Math.abs(v), d)}`;
+const t2m = (t) => t * 0.0321507465; // metric tons → million oz
+const monTxt = (d) => new Date(d + 'T12:00:00Z').toLocaleDateString([], { month: 'short', year: 'numeric', timeZone: 'UTC' });
+let AG_KEY = '', AG_IN = null; // redraw only on new numbers, so the sliders keep their state across the 5 s refresh
+function renderSilver(s) {
+  const A = s.silver, card = $('silverCard');
+  if (!A?.reference) { card.style.display = 'none'; return; }
+  card.style.display = '';
+  const key = JSON.stringify([A.spot, A.sources, innerWidth]);
+  if (key === AG_KEY) return;
+  AG_KEY = key;
+  const B = A.balance, R = A.reference, U = R.usa, last = U.at(-1), kpi = (l, v, sub) => el('div', { class: 'pk-kpi' }, el('div', { class: 'l' }, l), el('div', { class: 'v' }, v), el('div', { class: 's' }, sub));
+  const th = (cols) => el('thead', {}, el('tr', {}, cols.map(([t, n]) => el('th', { class: n ? 'num' : '' }, t))));
+  const a = (t, u) => el('a', { href: u, target: '_blank', rel: 'noopener noreferrer' }, t);
+
+  // Whole million oz per line, so the headline, the tile and the sliders add up to the same number.
+  const start = B && Object.fromEntries(['mine', 'scrap', 'imports', 'exports', 'use'].map((k) => [k, Math.round(t2m(B[k]))])), net = B && start.mine + start.scrap + start.imports - start.exports - start.use;
+  if (B) {
+    const n = net, span = `${monTxt(B.from)} to ${monTxt(B.to)}`;
+    $('agVerdict').replaceChildren(el('b', {}, Math.abs(n) < 10 ? 'United States: supply about matches ordinary use' : n < 0 ? 'United States: less silver is coming in than it normally uses' : 'United States: more silver is coming in than it normally uses'),
+      `At the pace of ${span}, mines, recycling and net imports ${n < 0 ? 'fall short of' : 'exceed'} ordinary use by about ${moz(Math.abs(n), 0)} million oz a year. ${n < 0 ? 'The gap has to come out of US stocks such as the COMEX vaults, or imports must rise.' : 'The extra goes into US stocks such as the COMEX vaults.'} This is a US picture, and the trade data runs months behind; metal leaving the US is still in the world market.`);
+  } else $('agVerdict').replaceChildren('Waiting for the USGS monthly data.');
+
+  const f = A.flows.at(-1), mm = A.futures.managedNet.at(-1);
+  $('agKpis').replaceChildren(
+    kpi('Spot price', A.spot ? money2(A.spot.price) : '—', A.spot ? `per oz · ${ago(A.spot.at)}` : 'no data'),
+    kpi('US balance', B ? `${sMoz(net, 0)} Moz` : '—', 'a year at the recent pace'),
+    kpi('US net imports', f ? `${sMoz(t2m(f.imports - f.exports))} Moz` : '—', f ? monTxt(f.d) : 'no data'),
+    kpi('SLV fund holds', A.slv.latest ? `${moz(A.slv.latest.v, 0)} Moz` : '—', A.slv.latest ? `${pctTxt(A.slv.changePct)} on the quarter · ${dayTxt(A.slv.latest.d)}` : 'no data'),
+    kpi('Hedge funds', mm ? `${mm.v < 0 ? 'net short' : 'net long'}` : '—', mm ? `${fmt(Math.abs(mm.v))} contracts · ${dayTxt(mm.d)}` : 'no data'));
+
+  $('agFlows').replaceChildren(columns(A.flows.map((x) => ({ label: new Date(x.d + 'T12:00:00Z').toLocaleDateString([], { month: 'short', year: '2-digit', timeZone: 'UTC' }), note: monTxt(x.d), im: t2m(x.imports), ex: t2m(x.exports) })), [['im', 'Imports', '--form4'], ['ex', 'Exports', '--congress']], { every: 4 }));
+  $('agSlv').replaceChildren(dateLine(A.slv.series, { label: 'Silver held by SLV, million oz', f: (v) => fmt(Math.round(v)), tip: (v) => fmt(Math.round(v)) }));
+  $('agComex').replaceChildren(columns(U.map((y) => ({ label: String(y.year), note: `End of ${y.year}${y.estimate ? ' (estimate)' : ''}`, v: t2m(y.comexYearEnd) })), [['v', 'COMEX', '--form4']]));
+  $('agPrice').replaceChildren(A.spotDays.length >= 5 ? dateLine(A.spotDays, { label: 'Silver spot price', f: (v) => `$${v.toFixed(v < 100 ? 1 : 0)}`, tip: (v) => `$${v.toFixed(2)}`, H: 150 }) : el('div', { class: 'empty' }, `The chart starts after 5 days of our own readings (${A.spotDays.length} so far).`));
+  $('agFunds').replaceChildren(dateLine(A.futures.managedNet, { label: 'Managed money net position', f: (v) => `${Math.round(v / 1000)}K`, tip: (v) => `${v < 0 ? '−' : ''}${fmt(Math.abs(v))}`, H: 150 }));
+  $('agLondonBox').style.display = A.london ? '' : 'none';
+  if (A.london) $('agLondon').replaceChildren(dateLine(A.london.series, { label: 'Silver in London vaults, million oz', f: (v) => fmt(Math.round(v)), tip: (v) => fmt(Math.round(v)), H: 150 }));
+
+  // The model: a year of US flows, in million oz, starting from the recent pace.
+  if (B) {
+    const FIELDS = [['mine', 'Mine production', 1], ['scrap', 'Recycling', 1], ['imports', 'Imports', 1], ['exports', 'Exports', -1], ['use', 'Use by industry and investors', -1]];
+    const stock = t2m(last.comexYearEnd);
+    if (!AG_IN) AG_IN = { ...start };
+    const out = el('div', { class: 'ag-v', style: 'margin-top:8px', 'aria-live': 'polite' });
+    const solve = () => {
+      const v = AG_IN, n = v.mine + v.scrap + v.imports - v.exports - v.use;
+      out.replaceChildren(el('b', {}, `${Math.abs(n) < 10 ? 'About balanced' : n < 0 ? 'Shortage' : 'Surplus'}: ${sMoz(n, 0)} million oz a year`),
+        n < -10 ? `A full year of this equals ${Math.round((-n / stock) * 100)}% of the ${moz(stock, 0)} million oz COMEX held at the end of ${last.year}.` : n > 10 ? 'Metal would build up in US vaults.' : 'US stocks would hold about steady.');
+    };
+    const inputs = FIELDS.map(([k, label, sign]) => {
+      const o = el('output', {}, moz(AG_IN[k], 0)), i = el('input', { type: 'range', min: 0, max: Math.max(50, Math.round(start[k] * 2)), step: 1, 'aria-label': `${label}, million oz a year`, oninput: (e) => { AG_IN[k] = Number(e.target.value); o.textContent = moz(AG_IN[k], 0); solve(); } });
+      i.value = AG_IN[k];
+      return el('label', { class: 'ag-in' }, el('span', {}, `${sign > 0 ? '+' : '−'} ${label}`), i, o);
+    });
+    $('agReset').onclick = () => { AG_IN = null; AG_KEY = ''; renderSilver(STATE); };
+    $('agModel').replaceChildren(...inputs, out, el('p', { class: 'pk-note' }, `Million oz a year. Starts from ${monTxt(B.from)} to ${monTxt(B.to)} scaled to 12 months; recycling is the ${last.year} estimate, and use is the 2021–2024 average, before metal was stockpiled in the US. Rough: that average is what USGS calls apparent consumption, which includes investor buying and some movement of vault stock.`));
+    solve();
+  } else $('agModel').replaceChildren(el('div', { class: 'empty' }, 'Waiting for the USGS monthly data.'));
+
+  $('agUsa').replaceChildren(el('table', {}, th([['Year'], ['Mined', 1], ['Recycled', 1], ['Imports', 1], ['Exports', 1], ['Used or stored', 1]]), el('tbody', {}, U.map((y) => el('tr', {}, el('td', {}, `${y.year}${y.estimate ? ' est.' : ''}`), ...[y.mine, y.scrap, y.imports, y.exports, y.consumption].map((t) => el('td', { class: 'num' }, moz(t2m(t), 0))))))),
+    el('p', { class: 'pk-note' }, `The US imported ${R.netImportReliancePct}% of the silver it consumed in ${last.year}, when a rush of metal into US vaults swelled the total. These are the yearly figures as published in early 2026; the monthly chart includes later revisions, notably higher 2025 exports.`));
+  const old = (x) => (Date.now() - Date.parse(x.asOf)) / 86400000 > (x.maxAgeDays ?? 45); // summaries are written by hand: say so when one has aged
+  $('agReports').replaceChildren(...R.reports.map((x) => el('div', { class: 'ag-v' }, el('b', {}, x.title), el('div', { style: 'margin:3px 0' }, leanTag(x.lean)), `${x.text} `,
+    el('div', { style: 'color:var(--ink-3);font-size:11px;margin-top:3px' }, `${old(x) ? '⚠ May be out of date · ' : ''}as of ${dayTxt(x.asOf)} · `, ...x.links.flatMap(([t, u], i) => [i ? ' · ' : '', a(`${t} ↗`, u)])))));
+  const M = R.worldMine, top = M.rows[0][1];
+  $('agMines').replaceChildren(el('div', { class: 'bars', style: 'margin-top:4px' }, M.rows.map(([n, v]) => el('div', { class: 'bar-row', title: `${n}: ${fmt(v)} tons, ${Math.round((v / M.total) * 100)}% of world mine production` }, el('div', {}, el('div', { class: 'lbl' }, n), el('div', { class: 'bar-track' }, el('div', { class: 'bar-fill', style: `width:${(v / top) * 100}%` }))), el('div', { style: 'text-align:right' }, moz(t2m(v), 0))))), el('p', { class: 'pk-note' }, `World total: ${moz(t2m(M.total), 0)} million oz.`));
+  $('agFactors').replaceChildren(el('ul', { class: 'ag-list' }, R.factors.map((x) => el('li', {}, leanTag(x.effect), ' ', x.text, ' ', el('a', { href: x.link, target: '_blank', rel: 'noopener noreferrer', style: 'font-size:11px;white-space:nowrap' }, `source, ${dayTxt(x.asOf)}`)))));
+
+  const bad = Object.entries(A.sources).filter(([, v]) => !v.ok);
+  const list = [a('gold-api.com (spot)', 'https://gold-api.com'), a('USGS monthly silver survey', 'https://www.usgs.gov/centers/national-minerals-information-center/silver-statistics-and-information'), a('USGS Mineral Commodity Summaries 2026', 'https://pubs.usgs.gov/periodicals/mcs2026/mcs2026-silver.pdf'), a('SEC filings of iShares Silver Trust', 'https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=0001330568&type=10-Q'), a('CFTC Commitments of Traders', 'https://www.cftc.gov/MarketReports/CommitmentsofTraders/index.htm'), ...(A.london ? [a('LBMA', 'https://www.lbma.org.uk/prices-and-data/london-vault-data')] : [])];
+  $('agSources').replaceChildren('Sources: ', ...list.flatMap((n, i) => i ? [' · ', n] : [n]), '. Report summaries are in our own words; follow the links for the figures. Calculations are ours and are not endorsed by any source.', bad.length ? el('span', { style: 'color:var(--ink)' }, ` ⚠ Not updated on the last try: ${bad.map(([k, v]) => v.error ? `${k} (${v.error})` : k).join('; ')}.`) : '');
+}
+
 function renderDipPaper(s) {
   const D = s.dipPaper;
   if (!D) return;
@@ -1623,7 +1792,7 @@ async function refresh() {
     if (first) { if (tapeItems.length < 8) for (const x of s.funnel.slice(0, 16 - tapeItems.length).reverse()) tapeItems.push(tapeForSignal({ ...x })); renderTape(); }
     first = false;
     renderHeader(s); layoutFunnel(); renderStages(s); renderFunnelTable(s); renderSelected(); renderSignalsTape(s); renderNoise(s); renderHeat(s); renderTimeline(s);
-    renderCongress(s); renderAgents(s); renderWatchlist(s); renderFinance(s); renderPolyBest(s); renderPolyWatch(s); renderPolyBets(s); renderPolyCompleted(s); renderTrades(s); renderBriefs(s); renderLog(s); renderDips(s); renderHighlights(s); renderPicks(s); renderDipPaper(s); renderTrack(s); renderBacktest(s); renderCosts(s);
+    renderCongress(s); renderAgents(s); renderWatchlist(s); renderFinance(s); renderPolyBest(s); renderPolyWatch(s); renderPolyBets(s); renderPolyCompleted(s); renderTrades(s); renderBriefs(s); renderLog(s); renderDips(s); renderHighlights(s); renderPicks(s); renderDipPaper(s); renderTrack(s); renderBacktest(s); renderCosts(s); renderSilver(s);
   } catch (e) { console.warn('state refresh failed', e); }
 }
 refresh(); setInterval(refresh, window.PUBLIC_VIEW ? 30000 : 5000); // public visitors: a gentler refresh

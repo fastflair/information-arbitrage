@@ -178,6 +178,7 @@
     "port": 8788,
     "host": "127.0.0.1"
   },
+  "silver": { "enabled": true, "public": true },
   "related": {
     "_comment": "Stock-trade review (dashboard only, never scored): Polymarket searches per sector. Edit freely.",
     "maxMarkets": 8,

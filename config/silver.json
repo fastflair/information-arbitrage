@@ -1,0 +1,24 @@
+{
+  "_comment": "Annual figures from the USGS Mineral Commodity Summaries 2026 (US public domain), metric tons of silver. Update by hand each February. \"reports\" are short summaries in our own words of sources whose data needs a licence: keep them rounded, dated and linked, and never paste their tables or feed them automatically.",
+  "usa": [
+    { "year": 2021, "mine": 1020, "scrap": 908, "imports": 6160, "exports": 137, "consumption": 7950, "comexYearEnd": 11064 },
+    { "year": 2022, "mine": 1010, "scrap": 1090, "imports": 4490, "exports": 276, "consumption": 6310, "comexYearEnd": 9299 },
+    { "year": 2023, "mine": 1020, "scrap": 1150, "imports": 4950, "exports": 73, "consumption": 7070, "comexYearEnd": 8643 },
+    { "year": 2024, "mine": 1050, "scrap": 955, "imports": 4430, "exports": 113, "consumption": 6320, "comexYearEnd": 9910 },
+    { "year": 2025, "estimate": true, "mine": 1100, "scrap": 1000, "imports": 7600, "exports": 300, "consumption": 9400, "comexYearEnd": 15000 }
+  ],
+  "netImportReliancePct": 77,
+  "worldMine": { "year": 2025, "total": 26000, "rows": [["Mexico", 6300], ["Peru", 3600], ["China", 3400], ["Bolivia", 1500], ["Chile", 1400], ["Poland", 1300], ["Russia", 1200], ["United States", 1100], ["Australia", 1000], ["Argentina", 800], ["India", 800]] },
+  "factors": [
+    { "effect": "loose", "text": "Solar makers are cutting the silver in each panel, and analysts at Metals Focus expect a small world surplus in 2027 after six years of deficits.", "asOf": "2026-11-05", "link": "https://www.fxstreet.com/analysis/why-the-silver-price-case-now-rests-on-investors-202611052034" },
+    { "effect": "either", "text": "US tariffs: silver joined the critical minerals list in Nov 2025, but the Section 232 action of Jan 2026 chose negotiations over duties. A tariff scare pulls metal into the US; its fading lets it flow back out.", "asOf": "2026-01-14", "link": "https://www.thompsonhine.com/insights/no-section-232-tariff-now-on-processed-critical-minerals-and-their-derivative-products/" },
+    { "effect": "either", "text": "Most silver is a by-product of lead, zinc, copper and gold mines, so mine supply reacts slowly to the silver price, up or down.", "asOf": "2026-02-01", "link": "https://pubs.usgs.gov/periodicals/mcs2026/mcs2026-silver.pdf" },
+    { "effect": "either", "text": "Fund flows can outweigh everything else in a year. Funds that buy lock metal away; funds that sell release it.", "asOf": "2026-11-06", "link": "https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=0001330568&type=10-Q" }
+  ],
+  "reports": [
+    { "title": "COMEX vaults (New York)", "asOf": "2026-12-29", "lean": "tight", "text": "Silver ready for delivery fell by about a quarter in December, and all silver in the vaults by about an eighth. Metal leaving a vault is not proof it was used up.", "links": [["The Vault Report", "https://thevaultreport.com/comex"], ["CME", "https://www.cmegroup.com/solutions/clearing/operations-and-deliveries/nymex-delivery-notices.html"]] },
+    { "title": "London vaults", "asOf": "2026-11-30", "lean": "tight", "text": "Stocks slipped about 3% in November but stayed well above their 2025 low. The December figure is due in the second week of January and will help show whether COMEX metal moved there.", "links": [["LBMA", "https://www.lbma.org.uk/prices-and-data/london-vault-data"]] },
+    { "title": "Shanghai exchange", "asOf": "2026-12-31", "lean": "loose", "text": "Warehouse stocks grew during December. They are small next to London and COMEX.", "links": [["SHFE", "https://www.shfe.com.cn/eng/reports/StatisticalData/WeeklyData/"]] },
+    { "title": "World supply and demand", "asOf": "2026-11-12", "maxAgeDays": 180, "lean": "either", "text": "The industry's main survey sees 2026 as the sixth deficit in a row, but a much smaller one than in 2022 to 2024. Once fund selling is counted, the year looks close to balanced.", "links": [["Silver Institute", "https://silverinstitute.org/all-world-silver-surveys/"], ["news coverage", "https://www.fxstreet.com/analysis/silver-has-a-sixth-deficit-and-a-small-surplus-at-the-same-time-202611151742"]] }
+  ]
+}

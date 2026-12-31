@@ -162,6 +162,27 @@ At first start it reads 15 days of trades in open military markets to learn what
 New accounts were no more common among $1,000+ buyers where the event happened (3–9%) than where it did not (0–23%), so a single new account proves nothing.
 INTEL is a reason to look; BET is a pointer to a bet, **not a tested edge**: three events are too few to measure a return.
 
+## Silver supply panel (`src/data/silver.ts`)
+
+Spot price, US supply against ordinary use, fund holdings and futures positioning, with a what-if model of a US shortage or surplus. Display only: it
+sends no alerts, changes no scores, and is **not a tested trading signal**. `node --experimental-strip-types src/main.ts silver` refreshes and prints it.
+It is on the public page (`silver.public` in `config/app.json`), so it only uses sources that allow that:
+
+| Number | Source | Why it may be shown | Updated |
+|---|---|---|---|
+| Spot price; we keep one a day | gold-api.com | its terms permit commercial use | 5 min |
+| US mine output, imports, exports | USGS monthly silver survey | US public domain | monthly, about 4 months behind |
+| US by year, COMEX year-end stock, mines by country | `config/silver.json`, typed in from USGS Mineral Commodity Summaries | US public domain | by hand, each February |
+| Ounces held by SLV | SEC filings | public filings | quarterly |
+| Hedge-fund net position | CFTC | US public domain | weekly |
+| London vaults | LBMA | no reuse terms found, so **private page only** | monthly |
+
+* **US balance** = mine output + recycling + imports − exports − ordinary use. The first, third and fourth are the last 6 months scaled to a year; ordinary use is the
+  2021–2024 average of USGS apparent consumption. It is rough, and it is a US figure: metal that leaves the US is still in the world market.
+* **COMEX, London and Shanghai stocks and the World Silver Survey are summarized and linked, not reproduced.** Showing that data on a public or commercial page
+  needs a licence or written permission (CME also forbids automated access). The summaries are the `reports` list in `config/silver.json`: written by hand, in our own
+  words, rounded and dated. The panel marks one as possibly out of date after 45 days (or its own `maxAgeDays`). Never paste those tables in or fill them from a feed.
+
 ## When an alert fires
 
 * **Stock signals** (Form 4, Congress, dips): score ≥ `minScore` (80).

@@ -46,6 +46,8 @@ export interface AppConfig {
     exit?: { stopPct: number | null; trailPct: number | null; takePct: number | null; maxHoldDays: number | null; trend: 'none' | 'sma5' | 'sma10' | 'ma20' | 'ma50'; onSignalLoss: boolean;
       trendConfirm?: 1 | 2; macd?: 'none' | 'hist' | 'int5' | 'int10'; rsi?: 'none' | 'drop70' | 'over80'; atrTrail?: number | null; breakevenPct?: number | null; notWorkingDays?: number | null; gainUnder?: 10 | 20 | 50 | 200 | null; stalledDays?: 15 | 20 | null; rsi2Over?: number | null; downDays?: number | null } };
   dashboard: { enabled: boolean; port: number; host: string };
+  /** Silver supply panel (src/data/silver.ts). `public`: also show it to visitors of the public read-only page, without the LBMA figures (default no). */
+  silver?: { enabled?: boolean; public?: boolean };
   related: { maxMarkets: number; eventsPerQuery: number; sectorQueries: Record<string, string[]> };
   cappz: { port: number; host: string; includeCongress: boolean; offer: Record<string, unknown> };
   mm: { gamma: number; kappa: number; orderSize: number; maxInventory: number; feeRate: number; refreshSeconds: number };

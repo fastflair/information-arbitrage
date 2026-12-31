@@ -48,6 +48,7 @@ CREATE INDEX IF NOT EXISTS poly_bets_status ON poly_bets (status, token_id);
 CREATE TABLE IF NOT EXISTS poly_research (token_id TEXT PRIMARY KEY, condition_id TEXT NOT NULL, title TEXT, outcome TEXT, slug TEXT, kind TEXT,
   at TEXT NOT NULL, price REAL, book_prob REAL, book_src TEXT, book_market TEXT, book_at TEXT, llm_prob REAL, llm_conf TEXT, llm_summary TEXT,
   llm_factors TEXT, llm_risks TEXT, llm_model TEXT, llm_at TEXT, sources TEXT, error TEXT, won INTEGER);
+CREATE TABLE IF NOT EXISTS silver_series (series TEXT NOT NULL, day TEXT NOT NULL, value REAL NOT NULL, derived INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (series, day));
 CREATE TABLE IF NOT EXISTS mm_fills (id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT, market TEXT, token_id TEXT, outcome TEXT, side TEXT, price REAL, size REAL);
 `;
 

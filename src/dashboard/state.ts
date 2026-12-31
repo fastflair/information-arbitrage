@@ -13,12 +13,13 @@ import { picksView } from '../bots/picks.ts';
 import { dipPaperView } from '../bots/dipPaper.ts';
 import { polyBetsView } from '../bots/polyBets.ts';
 import { cachedStatus, endedAt, outcomeWon, phaseOf } from '../data/marketStatus.ts';
+import { silverView } from '../data/silver.ts';
 import { signalUsUrl } from './wallet.ts';
 
 const iso = (msAgo: number) => new Date(Date.now() - msAgo).toISOString();
 export const family = (source: string) => (source === 'house' || source === 'senate' ? 'congress' : source);
 
-export function buildState(ctx: Ctx) {
+export function buildState(ctx: Ctx, isPublic = false) {
   const { db, cfg } = ctx;
   const q = <T>(sql: string, ...p: Array<string | number>) => db.raw.prepare(sql).all(...p) as T[];
   const day = new Date().toISOString().slice(0, 10);
@@ -132,6 +133,7 @@ export function buildState(ctx: Ctx) {
     picks: picksView(ctx),
     dipPaper: dipPaperView(ctx),
     trackRecord: db.kvGet('trackrecord'),
+    silver: cfg.silver?.enabled === false || (isPublic && !cfg.silver?.public) ? null : silverView(ctx, isPublic),
     health: db.kvGet<{ issues: unknown[] }>('health:issues')?.issues ?? [],
     costs: [
       { feed: 'SEC EDGAR (Form 4)', cost: 0 }, { feed: 'House Clerk PTRs', cost: 0 }, { feed: 'Senate eFD', cost: 0 },
