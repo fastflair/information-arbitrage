@@ -60,6 +60,17 @@ test('cluster: a surge over the normal level, not a count; no verdict without hi
   assert.equal(findCluster([...now, ...before(5)], 'Cuba', 'escalation', T0, OLD, O), null);
   assert.equal(findCluster(now, 'Cuba', 'escalation', T0, T0 - 2 * 86_400, O), null);
 });
+test('one-sided only: hedging accounts are left out, and a split or minority side gives no warning', () => {
+  const up = (n: number) => Array.from({ length: n }, (_, i) => bet(i + 1, { firstTs: T0 - 60 * (i + 1) })), down = (n: number, usd = 450) => Array.from({ length: n }, (_, i) => bet(500 + i, { direction: 'calm', tokenId: 'no', usd, firstTs: T0 - 60 * (i + 1) }));
+  const at = (bets: MilitaryBet[], dir: string) => findCluster(bets, 'Cuba', dir, T0, OLD, O);
+  const lopsided = [...up(47), ...down(5)];
+  assert.equal(at(lopsided, 'escalation')?.wallets, 47); assert.equal(at(lopsided, 'calm'), null);
+  const split = [...up(10), ...down(12)];
+  assert.equal(at(split, 'escalation'), null); assert.equal(at(split, 'calm'), null);
+  assert.equal(at([...up(10), ...down(1, 5000)], 'escalation'), null); // few accounts, but most of the money
+  assert.equal(at(up(O.intelMinWallets).map((b, i) => ({ ...b, hedged: i === 0 })), 'escalation'), null);
+  assert.equal(isStandout(bet(1, { usd: 1127, shares: 9951, hedged: true }), 0.5, O), false);
+});
 test('military signals alert whatever the whale bar, unless found late; messages say what happened', async () => {
   const cfg = { minScore: 80, whales: { minScore: 90, alertMinWallets: 4 } } as unknown as Ctx['cfg'], none = { related: [], prioritySectors: [], clusterDays: 7 };
   const prices = { now: async () => null, on: async () => null, mid: async () => 0.13 };
@@ -78,7 +89,9 @@ test('military signals alert whatever the whale bar, unless found late; messages
 test('live: fills add up, old accounts are ignored, the cluster warns once, and repeats do not', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'mil-')), db = openDb(dir), realFetch = globalThis.fetch, asked: string[] = [];
   globalThis.fetch = (async (u: string | URL | Request) => {
-    const w = new URL(String(u)).searchParams.get('address')!; asked.push(w);
+    const q = new URL(String(u)).searchParams;
+    if (q.get('user')) return new Response(JSON.stringify({ data: q.get('user') === '0xearlier' ? [{ side: 'BUY', outcome: 'No', price: 0.88, size: 50, timestamp: T0 - 1700, title: 'US strike on Cuba by January 31?', slug: 's2' }] : [] }), { status: 200 });
+    const w = q.get('address')!; asked.push(w);
     return new Response(JSON.stringify({ createdAt: new Date((w.startsWith('0xold') ? T0 - 400 * 86_400 : T0 - 1800) * 1000).toISOString() }), { status: 200 });
   }) as typeof fetch;
   try {
@@ -90,8 +103,14 @@ test('live: fills add up, old accounts are ignored, the cluster warns once, and 
     w.onTrade(tr('0xold1', 5000, 'c')); w.onTrade(tr('0xsmall', 20, 'd')); w.onTrade(tr('0xsell', 5000, 'e', { side: 'SELL' }));
     w.onTrade(tr('0xgame', 5000, 'f', { title: 'Counter-Strike: A vs B' }));
     for (let i = 0; i < O.intelMinWallets; i++) w.onTrade(tr(`0xnew${i}`, 500, `n${i}`));
+    // Hedges: the other leg at 88¢ on the stream, or only in the account's earlier trades. Neither may alert.
+    w.onTrade(tr('0xhedge', 2000, 'h1')); w.onTrade(tr('0xhedge', 900, 'h2', { tokenId: 'no', outcome: 'No', price: 0.88 }));
+    w.onTrade(tr('0xearlier', 2000, 'h3'));
     await new Promise((r) => setTimeout(r, 4500));
-    const bets = militaryBets(ctx, 0);
+    const all = militaryBets(ctx, 0), bets = all.filter((b) => !b.hedged);
+    assert.deepEqual(all.filter((b) => b.hedged).map((b) => b.wallet).sort(), ['0xearlier', '0xhedge']);
+    w.onTrade(tr('0xnew0', 50, 'late', { tokenId: 'no', outcome: 'No', price: 0.9 })); // hedged after its bet was recorded
+    assert.equal(militaryBets(ctx, 0).filter((b) => b.hedged).length, 3);
     assert.equal(bets.length, O.intelMinWallets + 1);
     assert.equal(Math.round(bets.find((b) => b.wallet === '0xbig')!.usd), 1200);
     assert.deepEqual(got.map((s) => s.data.kind).sort(), ['military-bet', 'military-intel']);

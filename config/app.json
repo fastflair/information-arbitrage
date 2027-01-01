@@ -125,7 +125,7 @@
       "maxPrice": 0.6,
       "maxPriorTrades": 15
     },
-    "military": { "enabled": true, "betMinUsd": 1000, "betMinUsdBusy": 5000, "intelMinWallets": 5, "intelMinUsd": 1500, "intelSurge": 3 }
+    "military": { "enabled": true, "betMinUsd": 1000, "betMinUsdBusy": 5000, "intelMinWallets": 5, "intelMinUsd": 1500, "intelSurge": 3, "intelOneSided": 3 }
   },
   "llm": {
     "dailyTokenBudget": 2000000

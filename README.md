@@ -147,10 +147,14 @@ captures, blockades and ceasefires, looks up the age of each account that buys $
 * **🛰️ MILITARY INTEL:** 5+ accounts under a day old, $1,500+ together, on the same side (escalation or calm) of the same theater within 24 h, **and at least
   3× that theater's normal daily number** over the previous 14 days. One warning a day per theater and side, unless the number doubles.
 
+**One-sided bets only.** An account that bought both escalation and calm in the same theater (any market, any price) is hedging and is left out of both alerts.
+INTEL also needs the crowd to lean one way: at least 3× the new accounts and 3× the dollars of the opposite side (`intelOneSided`), so a split theater, or the small side of a lopsided one, sends nothing.
+
 At first start it reads 15 days of trades in open military markets to learn what is normal (several minutes); after that, an hourly scan fills any gap in the stream.
 `node --experimental-strip-types src/main.ts military 48` lists the new-account bets on record (`--scan` reads the markets first). Settings: `whales.military` in `config/app.json`.
 
-**How far to trust it** (checked on 8 markets; the thresholds were chosen on the same data, so expect worse live):
+**How far to trust it** (checked on 8 markets; the thresholds were chosen on the same data, so expect worse live;
+measured before the one-sided rule of 1 Jan 2027, which can only remove alerts or delay them):
 
 | Market | Outcome | INTEL warnings before the event or market end | BET alerts |
 |---|---|---|---|

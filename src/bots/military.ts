@@ -6,6 +6,8 @@
  * new-wallet rule (≥ $10K from one wallet) sees none of that, so this watch works on small bets and looks at two things:
  *   bet    — one new account whose own bet stands out (a tip-off to look at the bet itself)
  *   intel  — several new accounts on the same side of the same theater within a day or so (a warning about the event)
+ * Only one-sided bets count: an account that bought both directions in a theater is hedging and is left out, and a theater
+ * where new accounts are split between escalation and calm gives no warning for either side.
  * Everything is public data; an account's age is the `createdAt` of its public profile. New does not mean informed:
  * these markets also draw new users whenever they are in the news.
  */
@@ -23,6 +25,8 @@ export const MILITARY_DEFAULTS = {
   betMinUsd: 1000, betMinUsdBusy: 5000, busyPerDay: 3, betMaxAgeHours: 6, betMaxPrice: 0.35,
   /** Intelligence alert: new accounts and dollars on one side of a theater in the window, and at least `intelSurge` × the normal number. */
   intelWindowHours: 24, intelMinWallets: 5, intelMinUsd: 1500, intelSurge: 3, intelCooldownHours: 24,
+  /** One-sided: the side needs at least this many times the new accounts AND the dollars of the opposite side in the window. */
+  intelOneSided: 3,
   /** "Normal" = the average day over this many days before the window (needs `baselineMinDays` of history; never below 0.5 a day). */
   baselineDays: 14, baselineMinDays: 3,
 };
@@ -78,10 +82,12 @@ export function betDirection(m: MilitaryMarket, outcome: string): 'escalation' |
 export interface MilitaryBet {
   wallet: string; tokenId: string; conditionId: string; title: string; outcome: string; slug: string; eventSlug: string;
   theater: string; direction: 'escalation' | 'calm'; usd: number; shares: number; firstTs: number; lastTs: number; ageHours: number;
+  /** The account also bought the opposite direction in this theater, at any price: a hedge, never counted. */
+  hedged?: boolean;
 }
 export const betPrice = (b: Pick<MilitaryBet, 'usd' | 'shares'>) => b.usd / b.shares;
 
-const inside = (b: MilitaryBet, theater: string, direction: string, o: MilitaryOpts) => b.theater === theater && b.direction === direction && b.ageHours <= o.maxAgeHours;
+const inside = (b: MilitaryBet, theater: string, direction: string, o: MilitaryOpts) => b.theater === theater && b.direction === direction && !b.hedged && b.ageHours <= o.maxAgeHours;
 
 /**
  * Pure: new accounts per day on this side of this theater before the window, or null without enough history.
@@ -95,16 +101,20 @@ export function normalPerDay(bets: MilitaryBet[], theater: string, direction: st
 
 /** Pure: does one account's bet stand out by itself? */
 export const isStandout = (b: MilitaryBet, normal: number | null, o: MilitaryOpts) =>
-  b.usd >= (normal !== null && normal <= o.busyPerDay ? o.betMinUsd : o.betMinUsdBusy) && b.ageHours <= o.betMaxAgeHours && betPrice(b) <= o.betMaxPrice;
+  !b.hedged && b.usd >= (normal !== null && normal <= o.busyPerDay ? o.betMinUsd : o.betMinUsdBusy) && b.ageHours <= o.betMaxAgeHours && betPrice(b) <= o.betMaxPrice;
 
 export interface Cluster { theater: string; direction: 'escalation' | 'calm'; bets: MilitaryBet[]; wallets: number; usd: number; normal: number }
-/** Pure: the new accounts that arrived on one side of one theater in the window ending at `nowSec`, if that is a surge. */
+/** Pure: the new accounts that arrived on one side of one theater in the window ending at `nowSec`, if that is a surge and the other side is quiet. */
 export function findCluster(bets: MilitaryBet[], theater: string, direction: string, nowSec: number, historySince: number, o: MilitaryOpts): Cluster | null {
   const normal = normalPerDay(bets, theater, direction, nowSec, historySince, o);
   if (normal === null) return null;
-  const inWin = bets.filter((b) => inside(b, theater, direction, o) && b.firstTs > nowSec - o.intelWindowHours * 3600 && b.firstTs <= nowSec);
-  const wallets = new Set(inWin.map((b) => b.wallet)).size, usd = inWin.reduce((a, b) => a + b.usd, 0);
+  const side = (dir: string) => {
+    const inWin = bets.filter((b) => inside(b, theater, dir, o) && b.firstTs > nowSec - o.intelWindowHours * 3600 && b.firstTs <= nowSec);
+    return { inWin, wallets: new Set(inWin.map((b) => b.wallet)).size, usd: inWin.reduce((a, b) => a + b.usd, 0) };
+  };
+  const { inWin, wallets, usd } = side(direction), other = side(direction === 'calm' ? 'escalation' : 'calm');
   if (wallets < o.intelMinWallets || usd < o.intelMinUsd || wallets < o.intelSurge * normal * (o.intelWindowHours / 24)) return null;
+  if (wallets < o.intelOneSided * other.wallets || usd < o.intelOneSided * other.usd) return null;
   return { theater, direction: direction as Cluster['direction'], bets: inWin.sort((a, b) => b.usd - a.usd), wallets, usd, normal };
 }
 
@@ -126,7 +136,7 @@ async function accountCreated(wallet: string): Promise<number | null> {
 
 const rowToBet = (r: Record<string, any>): MilitaryBet => ({
   wallet: r.wallet, tokenId: r.token_id, conditionId: r.condition_id, title: r.title, outcome: r.outcome, slug: r.slug, eventSlug: r.event_slug,
-  theater: r.theater, direction: r.direction, usd: r.usd, shares: r.shares, firstTs: r.first_ts, lastTs: r.last_ts, ageHours: r.age_hours,
+  theater: r.theater, direction: r.direction, usd: r.usd, shares: r.shares, firstTs: r.first_ts, lastTs: r.last_ts, ageHours: r.age_hours, hedged: !!r.hedged,
 });
 /** New-account bets recorded since `sinceSec`, newest first. */
 export const militaryBets = (ctx: Ctx, sinceSec: number): MilitaryBet[] =>
@@ -169,6 +179,7 @@ export function createMilitaryWatch(ctx: Ctx, onSignals: (s: Signal[]) => Promis
   const markets = new Map<string, MilitaryMarket | null>();                    // title → classification
   const created = new Map<string, number | null>();                            // wallet → account creation
   const sums = new Map<string, { t: WhaleTrade; m: MilitaryMarket; dir: 'escalation' | 'calm'; usd: number; shares: number; firstTs: number; lastTs: number }>();
+  const sides = new Map<string, { dirs: Set<string>; lastTs: number }>();      // wallet|theater → directions bought, at any price and size
   const seen = new Map<string, number>();                                      // trade → time (the stream and the scan overlap)
   const queued = new Set<string>();
   let queue: Promise<unknown> = Promise.resolve(), scanning = false;
@@ -180,19 +191,51 @@ export function createMilitaryWatch(ctx: Ctx, onSignals: (s: Signal[]) => Promis
     if (scanning) return; // positions still waiting for their account check
     const old = Date.now() / 1000 - (o.intelWindowHours + 2) * HOUR;
     for (const [k, v] of sums) if (v.lastTs < old) sums.delete(k);
+    for (const [k, v] of sides) if (v.lastTs < old) sides.delete(k);
     for (const [k, ts] of seen) if (ts < old) seen.delete(k);
     if (markets.size > 100_000) markets.clear();
     if (created.size > 50_000) created.clear();
   }, 10 * 60_000);
   prune.unref();
 
-  /** Add a trade to its wallet's position; true when the position needs an account-age check. */
-  function add(t: WhaleTrade): string | null {
-    if (!o.enabled || t.side !== 'BUY' || t.price < o.minPrice || t.price > o.maxPrice) return null;
+  /** Market (null = not military) and direction of a trade. */
+  function classify(t: WhaleTrade): { m: MilitaryMarket; dir: 'escalation' | 'calm' } | null {
     let m = markets.get(t.title);
     if (m === undefined) { m = noiseMarket(t, ctx.cfg.whales.excludeSlugPrefixes) ? null : militaryMarket(t.title); markets.set(t.title, m); }
     const dir = m && betDirection(m, t.outcome);
-    if (!m || !dir) return null;
+    return m && dir ? { m, dir } : null;
+  }
+
+  /** Remember which way a wallet bought; a bet already on record for the opposite direction becomes a hedge. */
+  function noteSide(wallet: string, theater: string, dir: string, ts: number): void {
+    const k = `${wallet}|${theater}`, s = sides.get(k) ?? { dirs: new Set<string>(), lastTs: ts };
+    s.lastTs = Math.max(s.lastTs, ts); sides.set(k, s);
+    if (s.dirs.has(dir)) return;
+    s.dirs.add(dir);
+    if (db.raw.prepare('SELECT 1 FROM military_bets WHERE wallet = ? AND theater = ? AND direction <> ? LIMIT 1').get(wallet, theater, dir)) {
+      s.dirs.add(dir === 'calm' ? 'escalation' : 'calm');
+      db.raw.prepare('UPDATE military_bets SET hedged = 1 WHERE wallet = ? AND theater = ?').run(wallet, theater);
+    }
+  }
+
+  /** A new account's earlier buys, so an opposite bet made before this process started (or missed by the stream) is known. */
+  async function readSides(wallet: string): Promise<void> {
+    const j = await getJson<{ data: any[] }>(`${DATA_API}/trades?user=${wallet}&limit=1000`, { retries: 2 });
+    for (const r of j.data ?? []) {
+      if (r.side !== 'BUY') continue;
+      const c = classify({ tx: r.transaction_hash, tokenId: r.token_id, wallet, conditionId: r.condition_id, outcome: r.outcome, side: r.side, size: Number(r.size), price: Number(r.price), ts: Number(r.timestamp), title: r.title, slug: r.slug, eventSlug: r.event_slug ?? '' });
+      if (c) noteSide(wallet, c.m.theater, c.dir, Number(r.timestamp));
+    }
+  }
+
+  /** Add a trade to its wallet's position; true when the position needs an account-age check. */
+  function add(t: WhaleTrade): string | null {
+    if (!o.enabled || t.side !== 'BUY') return null;
+    const c = classify(t);
+    if (!c) return null;
+    const { m, dir } = c;
+    noteSide(t.wallet, m.theater, dir, t.ts); // before the price limits: the other leg of a hedge is often the expensive one
+    if (t.price < o.minPrice || t.price > o.maxPrice) return null;
     const id = `${t.tx}:${t.tokenId}:${t.wallet}:${t.size.toFixed(2)}:${t.price.toFixed(3)}`;
     if (seen.has(id)) return null;
     seen.set(id, t.ts);
@@ -208,17 +251,21 @@ export function createMilitaryWatch(ctx: Ctx, onSignals: (s: Signal[]) => Promis
     if (!s) return;
     const w = s.t.wallet;
     if (!created.has(w)) {
-      try { created.set(w, await accountCreated(w)); } catch { return; } // asked again at its next buy; a scan retries once
+      try {
+        const at = await accountCreated(w);
+        if (at !== null && (s.firstTs - at) / HOUR <= o.maxAgeHours) await readSides(w);
+        created.set(w, at);
+      } catch { return; } // asked again at its next buy; a scan retries once
     }
     const c = created.get(w);
     if (c === null || c === undefined) return;
     const ageHours = Math.max(0, (s.firstTs - c) / HOUR);
     if (ageHours > o.maxAgeHours) { created.set(w, null); return; }
-    const b: MilitaryBet = { wallet: w, tokenId: s.t.tokenId, conditionId: s.t.conditionId, title: s.t.title, outcome: s.t.outcome, slug: s.t.slug, eventSlug: s.t.eventSlug, theater: s.m.theater, direction: s.dir, usd: s.usd, shares: s.shares, firstTs: s.firstTs, lastTs: s.lastTs, ageHours };
+    const b: MilitaryBet = { wallet: w, tokenId: s.t.tokenId, conditionId: s.t.conditionId, title: s.t.title, outcome: s.t.outcome, slug: s.t.slug, eventSlug: s.t.eventSlug, theater: s.m.theater, direction: s.dir, usd: s.usd, shares: s.shares, firstTs: s.firstTs, lastTs: s.lastTs, ageHours, hedged: (sides.get(`${w}|${s.m.theater}`)?.dirs.size ?? 0) > 1 };
     // MAX: after a restart the sums start again from the last scan, so a stored total never shrinks.
-    db.raw.prepare(`INSERT INTO military_bets (wallet, token_id, condition_id, title, outcome, slug, event_slug, theater, direction, usd, shares, first_ts, last_ts, age_hours) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      ON CONFLICT (wallet, token_id) DO UPDATE SET shares = CASE WHEN excluded.usd > usd THEN excluded.shares ELSE shares END, usd = MAX(usd, excluded.usd), first_ts = MIN(first_ts, excluded.first_ts), last_ts = MAX(last_ts, excluded.last_ts), age_hours = MIN(age_hours, excluded.age_hours)`)
-      .run(b.wallet, b.tokenId, b.conditionId, b.title, b.outcome, b.slug, b.eventSlug, b.theater, b.direction, b.usd, b.shares, b.firstTs, b.lastTs, b.ageHours);
+    db.raw.prepare(`INSERT INTO military_bets (wallet, token_id, condition_id, title, outcome, slug, event_slug, theater, direction, usd, shares, first_ts, last_ts, age_hours, hedged) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT (wallet, token_id) DO UPDATE SET shares = CASE WHEN excluded.usd > usd THEN excluded.shares ELSE shares END, usd = MAX(usd, excluded.usd), first_ts = MIN(first_ts, excluded.first_ts), last_ts = MAX(last_ts, excluded.last_ts), age_hours = MIN(age_hours, excluded.age_hours), hedged = MAX(hedged, excluded.hedged)`)
+      .run(b.wallet, b.tokenId, b.conditionId, b.title, b.outcome, b.slug, b.eventSlug, b.theater, b.direction, b.usd, b.shares, b.firstTs, b.lastTs, b.ageHours, b.hedged ? 1 : 0);
     if (opt.dryRun || db.getSignal(`mil-b:${b.wallet}:${b.tokenId}`)) return;
     if (isStandout(b, normalPerDay(history(b.firstTs), b.theater, b.direction, b.firstTs, historySince(), o), o)) await onSignals([betSignal(b, Date.now() / 1000 - b.lastTs > LATE_SEC)]);
   }

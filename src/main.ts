@@ -141,7 +141,7 @@ switch (cmd) {
     console.log(`New accounts betting on military action, last ${hours} h`);
     for (const [k, bs] of [...groups].sort((a, b) => b[1].length - a[1].length)) {
       console.log(`\n${k}: ${new Set(bs.map((b) => b.wallet)).size} new accounts, $${Math.round(bs.reduce((a, b) => a + b.usd, 0)).toLocaleString()}`);
-      for (const b of bs.sort((x, y) => y.usd - x.usd).slice(0, 8)) console.log(`  ${new Date(b.lastTs * 1000).toISOString().slice(5, 16)}  $${String(Math.round(b.usd)).padStart(6)} @ ${(b.usd / b.shares).toFixed(3)}  account ${b.ageHours.toFixed(1).padStart(5)} h old  ${b.title} — ${b.outcome}  ${b.wallet.slice(0, 10)}`);
+      for (const b of bs.sort((x, y) => y.usd - x.usd).slice(0, 8)) console.log(`  ${new Date(b.lastTs * 1000).toISOString().slice(5, 16)}  $${String(Math.round(b.usd)).padStart(6)} @ ${(b.usd / b.shares).toFixed(3)}  account ${b.ageHours.toFixed(1).padStart(5)} h old  ${b.title} — ${b.outcome}  ${b.wallet.slice(0, 10)}${b.hedged ? '  HEDGED (both sides, not counted)' : ''}`);
     }
     break;
   }
