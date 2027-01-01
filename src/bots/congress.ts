@@ -195,10 +195,22 @@ export async function readHousePtr(ctx: Ctx, f: HouseFiling, members: Member[]):
   return out;
 }
 
+/**
+ * The filings to check on a live poll. The Clerk keeps one file per year and puts the new one up some days into January,
+ * while the last reports of December can still be added to the old one. So all of January (and as long as the cutoff lies
+ * in last year) both files are read, and in January only, a new year's file that does not exist yet is not an error.
+ */
+export async function liveHouseFilings(cutoff: string, now = new Date(), index = houseIndex): Promise<HouseFiling[]> {
+  const year = now.getUTCFullYear(), january = now.getUTCMonth() === 0;
+  const last = january || cutoff < `${year}-01-01` ? await index(year - 1) : [];
+  try { return [...last, ...(await index(year))]; }
+  catch (e) { if (january && /^HTTP 404 /.test((e as Error).message)) return last; throw e; }
+}
+
 async function runHouse(ctx: Ctx): Promise<Signal[]> {
   const { cfg, db, log } = ctx;
-  const filings = await houseIndex(new Date().getUTCFullYear());
   const cutoff = isoDaysAgo(cfg.congress.house.backfillDays).slice(0, 10);
+  const filings = await liveHouseFilings(cutoff);
   const fresh = filings.filter((f) => !db.isSeen('house', f.docId) && f.filingDate >= cutoff);
   for (const f of filings) if (f.filingDate < cutoff) db.markSeen('house', f.docId); // too old for live alerts (use `backfill` for history)
   const members = await loadMembers(db).catch(() => [] as Member[]);
