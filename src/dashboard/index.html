@@ -162,7 +162,8 @@
   .bar-row .lbl { color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .bar-track { height: 6px; background: var(--h0); border-radius: 0 4px 4px 0; margin-top: 3px; }
   .bar-fill { height: 6px; border-radius: 0 4px 4px 0; background: var(--form4); }
-  .split { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; } .split > * { overflow-x: auto; }
+  .sub2 { color: var(--ink-3); font-size: 11px; }
 
   /* Score breakdown */
   .bd-row { display: grid; grid-template-columns: minmax(0, 1fr) 160px 38px; gap: 8px; align-items: center; font-size: 12px; padding: 3px 0; }
@@ -200,6 +201,7 @@
     .split { grid-template-columns: minmax(0, 1fr); } .page .card { overflow-x: auto; }
     .rk-head, .rk-row { grid-template-columns: 34px minmax(0, 1fr) 104px 40px 14px; gap: 8px; } .rk-bar { width: 40px; }
     .rk-co { display: block; }
+    .open-t .sub2 { display: none; } .open-t td, .open-t th { padding-left: 3px; padding-right: 3px; }
   }
   button.chip { cursor: pointer; font: 11px var(--sans); }
   button.chip[aria-pressed="true"] { color: var(--ink); border-color: var(--ink-2); background: var(--surface-2); }
@@ -1042,14 +1044,31 @@ function hlResearchBlock(h) {
     ...(r.filings.length ? [el('div', { class: 'rk-sec' }, el('div', { class: 'rk-h' }, 'SEC filings, last 120 days'), el('ul', { class: 'rk-list' }, r.filings.map((f) => el('li', {}, el('span', { class: 'mute' }, `${f.date} `), el('a', { href: f.url, target: '_blank', rel: 'noopener' }, f.form), f.what ? el('span', { class: 'mute' }, ` · ${f.what}`) : ''))))] : []),
     el('div', { class: 'rk-foot' }, `Researched ${ago(r.at)}`));
 }
+/** The paper portfolio's open positions, best first: when the filing came out, when and at what price we bought, and the result so far. */
+function openStocks(s) {
+  const open = [...(s.picks?.open ?? [])].sort((a, b) => b.gain - a.gain);
+  if (!open.length) return [el('div', { class: 'empty' }, 'No open stocks right now.')];
+  const names = new Map(s.highlights.list.map((h) => [h.ticker, h.company])), up = open.filter((p) => p.gain > 0).length, avg = open.reduce((a, p) => a + p.gain, 0) / open.length;
+  const newest = open.map((p) => p.last_at ?? '').sort().at(-1);
+  const color = (g) => `color:var(${g > 0 ? '--good' : g < 0 ? '--neg' : '--ink'});font-weight:600`;
+  return [el('table', { class: 'open-t' }, el('thead', {}, el('tr', {}, [['Stock'], ['Filed'], ['Bought'], ['Buy price', 1], ['Price now', 1], ['Gain / loss', 1]].map(([t, n]) => el('th', { class: n ? 'num' : '' }, t)))),
+    el('tbody', {}, open.map((p) => { const f = p.filing;
+      return el('tr', f ? { class: 'clickable', title: 'Review the trade behind this stock', onclick: () => openReview(f.id) } : {},
+        el('td', {}, el('b', {}, p.ticker), el('div', { class: 'sub2' }, (names.get(p.ticker) ?? '').slice(0, 32))),
+        el('td', {}, f ? (f.link ? el('a', { href: f.link, target: '_blank', rel: 'noopener noreferrer', title: 'Open the filing', onclick: (e) => e.stopPropagation() }, dayTxt(f.filed)) : dayTxt(f.filed)) : '—', f ? el('div', { class: 'sub2' }, f.actor.slice(0, 32)) : null),
+        el('td', {}, dayTxt(p.entry_date), p.added_at ? el('div', { class: 'sub2' }, `more on ${dayTxt(p.added_at)}`) : null),
+        el('td', { class: 'num' }, money2(p.entry_price)), el('td', { class: 'num' }, money2(p.last_price)), el('td', { class: 'num', style: color(p.gain) }, sgn(p.gain))); }))),
+    el('p', { class: 'pk-note' }, `Paper portfolio, no real money. ${up} of ${open.length} are up; average ${sgn(avg)}. Prices ${newest ? `checked ${ago(newest)}` : 'not checked yet'}, every 30 minutes in market hours. Filed = the newest insider or Congress buy that was public when the stock was bought.`)];
+}
 function renderHighlights(s) {
   const H0 = s.highlights;
   if (!H0?.list?.length) { $('hlTabs').replaceChildren(); return $('highlights').replaceChildren(el('div', { class: 'empty' }, 'Builds with the dip bot (every 30 minutes), or run: node --experimental-strip-types src/main.ts highlights')); }
   const list = H0.list;
   const n = (a) => list.filter((h) => h.assessment === a).length;
   $('hlSub').textContent = `${list.length} stocks bought by insiders or members of Congress in the last ${s.highlightsDays ?? 120} days · score = price setup + catalyst · ranked ${ago(H0.at)} · not alerts`;
-  $('hlTabs').replaceChildren(...[['all', `All ${list.length}`], ['buy', `Buy candidates ${n('buy')}`], ['watch', `Watch ${n('watch')}`], ['pass', `Pass ${n('pass')}`]].map(([k, label]) =>
+  $('hlTabs').replaceChildren(...[['all', `All ${list.length}`], ['buy', `Buy candidates ${n('buy')}`], ['watch', `Watch ${n('watch')}`], ['pass', `Pass ${n('pass')}`], ['open', `Open ${s.picks?.open?.length ?? 0}`]].map(([k, label]) =>
     el('button', { class: 'tog', 'aria-pressed': String(hlTab === k), onclick: () => { hlTab = k; hlAll = false; renderHighlights(s); } }, label)));
+  if (hlTab === 'open') return $('highlights').replaceChildren(...openStocks(s));
   const rows = list.filter((h) => hlTab === 'all' || h.assessment === hlTab);
   if (!rows.length) return $('highlights').replaceChildren(el('div', { class: 'empty' }, `No ${HL_ASSESS[hlTab]?.toLowerCase() ?? ''} stocks right now.`));
   const shown = hlAll ? rows : rows.slice(0, 8);

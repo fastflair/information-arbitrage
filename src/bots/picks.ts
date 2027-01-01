@@ -262,12 +262,18 @@ export async function notePickSale(ctx: Ctx, ticker: string, note: { date: strin
 export const openPickTickers = (ctx: Ctx): Set<string> =>
   new Set((ctx.db.raw.prepare("SELECT ticker FROM picks WHERE status = 'open'").all() as Array<{ ticker: string }>).map((r) => r.ticker));
 
+/** The newest insider or Congress buy that was public when a pick was bought. Filings that came later are not what it was bought on. */
+export function filingBehind(db: Ctx['db'], ticker: string, foundAt: string) {
+  return (db.raw.prepare(`SELECT id, substr(filed_date, 1, 10) filed, actor, source, link FROM signals
+    WHERE ticker = ? AND side = 'buy' AND source IN ('house', 'senate', 'form4') AND (substr(filed_date, 1, 10) < ? OR (substr(filed_date, 1, 10) = ? AND detected_at <= ?))
+    ORDER BY filed_date DESC, usd_max DESC LIMIT 1`).get(ticker, foundAt.slice(0, 10), foundAt.slice(0, 10), foundAt) ?? null) as { id: string; filed: string; actor: string; source: string; link: string | null } | null;
+}
 /** Everything the dashboard and the morning digest show. */
 export function picksView(ctx: Ctx) {
   const { db } = ctx, r = picksRules(ctx), kv = db.kvGet<StateKv>('picks:state');
   const all = db.raw.prepare('SELECT * FROM picks ORDER BY found_at DESC').all() as unknown as Row[];
   const nav = db.raw.prepare('SELECT day, value, cash, spy, positions FROM pick_nav ORDER BY day').all() as Array<{ day: string; value: number; cash: number; spy: number | null; positions: number }>;
-  const open = all.filter((p) => p.status === 'open').map((p) => ({ ...p, notes: JSON.parse(p.notes), gain: (p.last_price ?? p.entry_price) / p.entry_price - 1, value: p.shares * (p.last_price ?? p.entry_price) }));
+  const open = all.filter((p) => p.status === 'open').map((p) => ({ ...p, filing: filingBehind(db, p.ticker, p.found_at), notes: JSON.parse(p.notes), gain: (p.last_price ?? p.entry_price) / p.entry_price - 1, value: p.shares * (p.last_price ?? p.entry_price) }));
   const closed = all.filter((p) => p.status === 'closed').map((p) => ({ ...p, notes: JSON.parse(p.notes) }));
   const last = nav.at(-1), value = last?.value ?? 100;
   const wins = closed.filter((p) => (p.ret ?? 0) > 0).length;
